@@ -274,6 +274,18 @@ The Quick note's window writes in the note's own live document (`components/note
 
 One that is emptied again is deleted with an op that says `ifBlank`. The server may have had words, a picture or a note under it from elsewhere, so it looks again (`syncer/blank.go`): a note with anything in it is kept and the device is told, and a blank one goes with its history. The trash leaves out notes with nothing in them, now or in their history. If something is written in one after it went, on a device that had not heard, it comes back.
 
+## Daily notes
+
+A daily note is a note with a `day`, such as 2026-12-22, set as it is made and never changed. Each person has one for a day in a notebook, and two devices that are both offline make the same one.
+
+- **IDs.** The note's ID is worked out from the notebook, the person and the day, and that of the subnotebook "Daily notes" from the notebook and the person (`syncer/daily.go`, `daily/ids.ts`). An ID whose row has moved to another notebook can't be written to again: the server answers `id_used_up`, and the device goes on with the next of nine.
+- **Two makings of a row can't undo each other.** How the note, the subnotebook and the template's fields start is sent under the earliest clock there is, so whatever a person did to them wins, whichever came first. A second edit, with the usual clock, says only that the row is there. The server knows nothing special of it: it is field by field, newest wins, as everywhere.
+- **A template's text is one fixed Yjs update** (`daily/start.ts`), whose client ID is worked out from what it says. Two devices put in the same update, and Yjs takes it once. Such an ID is past 32 bits, where no window and no server types, so nobody's typing is ever taken for it. If the template was changed between the two, both texts stay. `shared/seed-vectors.json` holds what these updates are: a build that made others would double the text between it and the one before.
+- **The day is its name** while its title is empty, everywhere a note is named. Nothing writes the date in the title. The app writes it as the person writes dates, the server as "Tuesday, December 22, 2026". The day is the device's local date, by a clock set right by the server's, and is a date, not a time: it reads the same in another time zone.
+- **The page is there before the note** (`daily/session.svelte.ts`). The engine makes the note before the first edit of it, or of anything on or under it (`sync/unmade.ts`), so no button can be forgotten. One that is left with nothing in it is let go of. For a daily note that is stricter than for a quick note: nothing but what its template gave, by text, tags and fields. The device asks, and the server has the last word (`untouchedDay`).
+- **The subnotebook** is private from the moment it is made, in a notebook that others are in, and can't be handed to anyone. A guest, who makes no subnotebooks, has their days in their Unfiled. While it is in the trash no other is made. A day's note in the trash with something in it isn't brought back by opening the day.
+- **An older build** knows no `day`, sends none and leaves it alone: it shows such a note as one without a title.
+
 ## Moving several notes
 
 What is picked in a list is kept by `components/notes/picking.svelte.ts`, on this device and for this visit only. Moves and deletions all go through `moveNotes` and `deleteNotes` (`sync/notes.ts`), whether they come from the bar, a key, a menu or a drag. They take the outermost of the notes given, with all that is under them, leave out locked ones and say which, and write in one step, so one Undo takes it all back. A drag to the left pane (`carrying.svelte.ts`) only chooses the place.

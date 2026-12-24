@@ -149,7 +149,19 @@ func untouchedDay(ctx context.Context, q querier, dialect db.Dialect, r *row, ro
 	if err != nil {
 		return false, err
 	}
-	return reflect.DeepEqual(doc, from), nil
+	return reflect.DeepEqual(saidIn(doc), saidIn(from)), nil
+}
+
+// saidIn is a text's blocks but for its empty lines: the editor puts one under a heading, and
+// they are nothing that anyone wrote. The app has the same (web/src/lib/sync/blankNotes.ts).
+func saidIn(doc *ydoc.Node) []*ydoc.Node {
+	var said []*ydoc.Node
+	for _, n := range doc.Content {
+		if n.Type != "paragraph" || !saysNothing(n) {
+			said = append(said, n)
+		}
+	}
+	return said
 }
 
 // dayFor works out the ID of a daily note that a script makes, and puts a new one with the

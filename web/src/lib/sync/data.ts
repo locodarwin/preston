@@ -1,5 +1,6 @@
 // What the UI can do to a notebook's data. Each call is a local edit that
 // syncs in the background; calls that make several edits undo as one.
+import { isDailyHome } from '../daily/where';
 import { rightNow } from './deviceClock';
 import { nextColor } from '../subnotebookColor';
 import { keyToPlace } from '../reorder';
@@ -87,7 +88,10 @@ export function setSubnotebookArchived(ws: string, subnotebookId: string, archiv
  * the notebook's, the same for everyone in it.
  */
 export function moveSubnotebook(ws: string, subnotebookId: string, by: -1 | 1): Promise<void> {
-	const list = replicaOf(ws).subnotebooks();
+	// The one that daily notes are in is not among those listed.
+	const list = replicaOf(ws)
+		.subnotebooks()
+		.filter((p) => !isDailyHome(ws, p.id));
 	const at = list.findIndex((p) => p.id === subnotebookId);
 	const to = at + by;
 	const key = at < 0 || to < 0 || to >= list.length ? null : keyToPlace(list, subnotebookId, to);

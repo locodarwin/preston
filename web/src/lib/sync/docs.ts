@@ -12,7 +12,7 @@ import {
 	removeAwarenessStates
 } from 'y-protocols/awareness';
 import { uuid } from '../uuid';
-import { isUnmade, makeNote, saysNothing } from './blankNotes';
+import { isUnmade, makeNote, saidIn, saysNothing } from './blankNotes';
 import { engine } from './engine.svelte';
 import { keepTyping } from '../recovered/keep';
 import { docRows, fromBase64, merged, putIn, toBase64, type DocRow } from './docRows';
@@ -40,6 +40,8 @@ export class LiveDoc {
 	/** Hears of each row made here. */
 	onsend: ((rowId: string) => void) | undefined;
 	#pending: Uint8Array[] = [];
+	/** A new day's template, which shows here and is in no row yet, and how it reads. */
+	#start: { data: string; says: string } | null = null;
 	#saving = new Steady(() => void this.flush());
 	#closed = false;
 	// A page going away (a reload, a closed tab, a phone putting it aside) never
@@ -92,6 +94,7 @@ export class LiveDoc {
 		// A new document has nothing to lose.
 		const first = !this.applied.size && !this.clients.size;
 		for (const r of fresh) this.applied.add(r.id);
+		if (fresh.some((r) => r.data === this.#start?.data)) this.#start = null;
 		let dropped: Dropped[] = [];
 		if (first) putIn(this.ydoc, fresh, FROM_ROWS);
 		else dropped = this.#receive(fresh);
@@ -110,6 +113,25 @@ export class LiveDoc {
 		}
 	}
 
+	/**
+	 * Shows what a new day starts with (daily/start.ts), unless the note says something. It is
+	 * nobody's typing, and is a row of the note only once something else is put in it.
+	 */
+	begin(data: string) {
+		if (!saysNothing(this.ydoc)) return;
+		Y.applyUpdate(this.ydoc, fromBase64(data), FROM_ROWS);
+		this.#start = { data, says: saidIn(this.fragment) };
+	}
+
+	/** Whether nothing has been typed in it, nor come from the note's rows: what it began with is all there is. */
+	get isOnlyBegun(): boolean {
+		return !this.#pending.length && (!!this.#start || !this.applied.size);
+	}
+	/** What it began with, until that is in the note. */
+	get begun(): string | null {
+		return this.#start?.data ?? null;
+	}
+
 	/** Puts in what a person wrote here without the editor (plainDoc.ts), as typing. */
 	write(data: string) {
 		Y.applyUpdate(this.ydoc, fromBase64(data));
@@ -124,15 +146,34 @@ export class LiveDoc {
 		this.#saving.stop();
 		if (!this.#pending.length) return;
 		if (isUnmade(this.id)) {
-			if (saysNothing(this.ydoc)) return;
+			if (saysNothing(this.ydoc) || saidIn(this.fragment) === this.#start?.says) return;
 			makeNote(this.id);
 		}
+		this.#sendStart();
 		const update = this.#pending.length === 1 ? this.#pending[0] : Y.mergeUpdates(this.#pending);
 		this.#pending = [];
 		const id = uuid();
 		this.applied.add(id);
 		this.onsend?.(id);
 		await this.send(id, toBase64(update));
+	}
+
+	/** What is typed builds on the template's text, so that goes first, unless it is there by now. */
+	#sendStart() {
+		const data = this.#start?.data;
+		this.#start = null;
+		if (
+			!data ||
+			engine
+				.replica(this.ws)
+				?.noteUpdates(this.id)
+				.some((r) => r.values.data === data)
+		)
+			return;
+		const id = uuid();
+		this.applied.add(id);
+		this.onsend?.(id);
+		void this.send(id, data);
 	}
 
 	/** Sends what is left and lets the document go. */

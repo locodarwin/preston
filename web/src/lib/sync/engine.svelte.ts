@@ -42,7 +42,9 @@ import { resetDoc } from './docResets.svelte';
 import { docKey } from './liveBody';
 import { keep, NO_REASON, noteOf, type Refused } from '../recovered/keep';
 import type { Restored } from '../recovered/restored';
+import { setUsedUp, USED_UP } from '../daily/usedUp';
 import { shownName } from '../noteName';
+import { makeFirst } from './unmade';
 import type { SubnotebookRole } from '../roles';
 
 /** Why what was written on a note that has gone is in Recovered text. */
@@ -1115,7 +1117,9 @@ class SyncEngine {
 			if (!replica) throw new Error('This notebook has not loaded yet.');
 			// Fields that depend on other rows, like a sort key after the last
 			// note, are worked out from the replica, which holds every earlier edit.
-			const values = typeof fields === 'function' ? fields(replica) : fields;
+			let values = typeof fields === 'function' ? fields(replica) : fields;
+			// What a note is made by comes after the note.
+			if (makeFirst(id, values) && typeof fields === 'function') values = fields(replica);
 			const old = replica.get(entity, id);
 			staged = replica.prepare(entity, id, values, opts.starts && !old);
 			if (replica.gone.size && replica.gone.has(noteOf(staged.op, replica) ?? ''))
@@ -1621,6 +1625,7 @@ class SyncEngine {
 			const as = redated.get(op.opId);
 			// What of it did not fit. The next pull brings the rest as it is.
 			if (isTaken && result.message) toasts.show(result.message);
+			if (!isTaken && result.code === USED_UP) setUsedUp(op.id);
 			if (isTaken && !as) continue;
 			const isLacking = !isTaken && result.code === 'not_allowed' && !result.row;
 			if (isLacking) lacking.add(op);
@@ -1869,7 +1874,11 @@ class SyncEngine {
 			.map((r) => ({
 				id: r.id,
 				subnotebookId: typeof r.values.subnotebook_id === 'string' ? r.values.subnotebook_id : null,
-				name: shownName({ title: String(r.values.title ?? ''), body: String(r.values.body ?? '') })
+				name: shownName({
+					title: String(r.values.title ?? ''),
+					body: String(r.values.body ?? ''),
+					day: typeof r.values.day === 'string' ? r.values.day : null
+				})
 			}));
 		if (!notes.length) return;
 		const isOn = (d: CommentDraft) => d.ws === ws && notes.some((n) => n.id === d.note);

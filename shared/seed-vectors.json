@@ -1,0 +1,13 @@
+{
+  "_comment": "Templates' texts as the one Yjs update that a new daily note starts with (web/src/lib/daily/start.ts), so that two devices apart put in the same. They stay as they are from build to build. Checked by the web app, and read by server/internal/ydoc/seed_test.go.",
+  "seeds": [
+    {
+      "markdown": "## Done\n\n## Next",
+      "update": "AQiv+pfurssRAAcBB2RlZmF1bHQDB2hlYWRpbmcHAK/6l+6uyxEABgQAr/qX7q7LEQEERG9uZSgAr/qX7q7LEQAFbGV2ZWwBfQKHr/qX7q7LEQADB2hlYWRpbmcHAK/6l+6uyxEHBgQAr/qX7q7LEQgETmV4dCgAr/qX7q7LEQcFbGV2ZWwBfQIA"
+    },
+    {
+      "markdown": "- [ ] Water the *plants*\n- [x] Post\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n> See [this](https://example.com/a?b=1 \"T\")\n\nÜber 🌊",
+      "update": "ATOwl4H7pZctAAcBB2RlZmF1bHQDCHRhc2tMaXN0BwCwl4H7pZctAAMIdGFza0l0ZW0HALCXgfully0BAwlwYXJhZ3JhcGgHALCXgfully0CBgQAsJeB+6WXLQMKV2F0ZXIgdGhlIIawl4H7pZctDQZpdGFsaWMCe32EsJeB+6WXLQ4GcGxhbnRzhrCXgfully0UBml0YWxpYwRudWxsKACwl4H7pZctAQdjaGVja2VkAXmHsJeB+6WXLQEDCHRhc2tJdGVtBwCwl4H7pZctFwMJcGFyYWdyYXBoBwCwl4H7pZctGAYEALCXgfully0ZBFBvc3QoALCXgfully0XB2NoZWNrZWQBeIewl4H7pZctAAMFdGFibGUHALCXgfully0fAwh0YWJsZVJvdwcAsJeB+6WXLSADC3RhYmxlSGVhZGVyBwCwl4H7pZctIQMJcGFyYWdyYXBoBwCwl4H7pZctIgYEALCXgfully0jAWEoALCXgfully0hB2NvbHNwYW4BfQEoALCXgfully0hB3Jvd3NwYW4BfQGHsJeB+6WXLSEDC3RhYmxlSGVhZGVyBwCwl4H7pZctJwMJcGFyYWdyYXBoBwCwl4H7pZctKAYEALCXgfully0pAWIoALCXgfully0nB2NvbHNwYW4BfQEoALCXgfully0nB3Jvd3NwYW4BfQGHsJeB+6WXLSADCHRhYmxlUm93BwCwl4H7pZctLQMJdGFibGVDZWxsBwCwl4H7pZctLgMJcGFyYWdyYXBoBwCwl4H7pZctLwYEALCXgfully0wATEoALCXgfully0uB2NvbHNwYW4BfQEoALCXgfully0uB3Jvd3NwYW4BfQGHsJeB+6WXLS4DCXRhYmxlQ2VsbAcAsJeB+6WXLTQDCXBhcmFncmFwaAcAsJeB+6WXLTUGBACwl4H7pZctNgEyKACwl4H7pZctNAdjb2xzcGFuAX0BKACwl4H7pZctNAdyb3dzcGFuAX0Bh7CXgfully0fAwpibG9ja3F1b3RlBwCwl4H7pZctOgMJcGFyYWdyYXBoBwCwl4H7pZctOwYEALCXgfully08BFNlZSCGsJeB+6WXLUAEbGlua3R7ImhyZWYiOiJodHRwczovL2V4YW1wbGUuY29tL2E/Yj0xIiwidGFyZ2V0IjoiX2JsYW5rIiwicmVsIjoibm9vcGVuZXIgbm9yZWZlcnJlciBub2ZvbGxvdyIsImNsYXNzIjpudWxsLCJ0aXRsZSI6IlQifYSwl4H7pZctQQR0aGlzhrCXgfully1FBGxpbmsEbnVsbIewl4H7pZctOgMJcGFyYWdyYXBoBwCwl4H7pZctRwYEALCXgfully1ICsOcYmVyIPCfjIoA"
+    }
+  ]
+}

@@ -61,7 +61,8 @@ const namesOf = (row: Row): string =>
 	(readOf(row).names ??= readNames({
 		title: words(row.values.title),
 		body: words(row.values.body),
-		aliases: list(row.values.aliases)
+		aliases: list(row.values.aliases),
+		day: words(row.values.day)
 	}));
 
 const fieldOf = (row: Row) => ({

@@ -1,7 +1,7 @@
 // Keeps the writing in edits that are about to be taken back, before they
 // are. Loaded with the engine, so it is small and reads no live document:
 // read.ts does that afterward, and can be tried again if it fails.
-import { noteName } from '../noteName';
+import { noteName, titled } from '../noteName';
 import type { Entity, Values } from '../sync/entities';
 import type { Picture } from '../sync/db';
 import { docKey } from '../sync/liveBody';
@@ -185,7 +185,9 @@ function namesFrom(ws: string, shelf: Shelf, refused: Refused[], replica?: Names
 	const nameOf = (kind: Named, id: string): string => {
 		const v = valuesOf(kind === 'template' ? 'note_template' : kind, id);
 		if (!v) return shelf.was(ws, `${kind}:${id}`)?.name ?? '';
-		return kind === 'note' ? noteName(str(v.title), str(v.body)) : str(v.name).trim();
+		return kind === 'note'
+			? noteName(titled({ title: str(v.title), body: '', day: str(v.day) }, true), str(v.body))
+			: str(v.name).trim();
 	};
 	/** The subnotebook a note is in, or that it was in this person's Unfiled. */
 	const whereIs = (kind: RecoveredKind, id: string): string => {

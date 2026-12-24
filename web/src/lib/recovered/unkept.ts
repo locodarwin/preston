@@ -2,7 +2,7 @@
 // signed out (leftOnPage.svelte.ts). Loaded with the app: once the session is over
 // the server may be out of reach.
 import * as Y from 'yjs';
-import { noteName } from '../noteName';
+import { noteName, titled } from '../noteName';
 import type { CommentDraft } from '../sync/commentDrafts';
 import type { Pending } from '../sync/db';
 import { merged, putIn } from '../sync/docRows';
@@ -54,7 +54,13 @@ export async function inWords(
 		const text = (v: unknown) => (typeof v === 'string' ? v : '');
 		found.push({
 			...{ user, ws: c.ws, key: `comment:${c.on}:${c.at}`, kind: 'comment' },
-			...{ name: noteName(text(note?.title), text(note?.body)), where: '' },
+			...{
+				name: noteName(
+					titled({ title: text(note?.title), body: '', day: text(note?.day) }, true),
+					text(note?.body)
+				),
+				where: ''
+			},
 			...{ at: new Date(c.at).toISOString(), why: WHY },
 			...{ parts: [{ label: 'Comment', text: c.text }], ops: [], updates: [] }
 		});

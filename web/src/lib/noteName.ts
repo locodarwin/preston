@@ -4,8 +4,25 @@
 // (server/internal/notename), step for step, and shared/name-vectors.json holds
 // the two to the same answers.
 
+import { formatDate } from './dates';
+
 /** What a note with neither a title nor words is shown as. It is not its name. */
 export const UNTITLED = 'Untitled note';
+
+/** What a note's name is made of: its title and text, and the day it is the daily note of. */
+export interface Named {
+	title: string;
+	body: string;
+	day?: string | null;
+}
+
+/** A day as a daily note is called by it. With its year if it isn't this one, or always. */
+export const dayName = (day: string, always = false): string =>
+	formatDate(day, { weekday: 'long', month: 'long', ...(always ? { year: true } : {}) });
+
+/** A note's title, or for a daily note without one its day. */
+export const titled = (note: Named, always = false): string =>
+	note.day && !squeeze(note.title) ? dayName(note.day, always) : note.title;
 
 /** The longest name made from text, in characters. */
 const MAX_NAME = 80;
@@ -67,8 +84,13 @@ export function noteName(title: string, body: string): string {
 }
 
 /** What a note is shown as: its name, or UNTITLED when there is nothing to call it by. */
-export function shownName(note: { title: string; body: string }): string {
-	return noteName(note.title, note.body) || UNTITLED;
+export function shownName(note: Named): string {
+	return noteName(titled(note), note.body) || UNTITLED;
+}
+
+/** The same where it is kept or looked for: a day has its year, as on the server. */
+export function fullName(note: Named): string {
+	return noteName(titled(note, true), note.body) || UNTITLED;
 }
 
 /**

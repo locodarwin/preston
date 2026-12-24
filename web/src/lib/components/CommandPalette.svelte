@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import SearchIcon from '@lucide/svelte/icons/search';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Archive from '@lucide/svelte/icons/archive';
 	import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
 	import FileText from '@lucide/svelte/icons/file-text';
@@ -72,6 +73,7 @@
 
 	const commands: Item[] = [
 		registry('note.quick', Plus),
+		registry('note.today', CalendarDays),
 		registry('note.tag', Tag),
 		registry('subnotebook.new', Notebook),
 		registry('go.notebook', Notebook),

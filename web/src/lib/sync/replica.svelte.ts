@@ -570,6 +570,18 @@ export class Replica {
 		);
 	}
 
+	/** The same as notes. */
+	liveNoteList(): Note[] {
+		return this.liveNotes().map(toPage);
+	}
+
+	/** The live daily notes, but for those of a subnotebook in the trash. */
+	dayNotes(): Note[] {
+		return this.liveNotes()
+			.filter((r) => typeof r.values.day === 'string')
+			.map(toPage);
+	}
+
 	/** How many live notes a place has. */
 	noteCount(subnotebookId: string | null): number {
 		return this.#liveIn(this.#byPlace, subnotebookId ?? '').length;

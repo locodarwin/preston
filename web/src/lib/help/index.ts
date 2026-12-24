@@ -142,6 +142,32 @@ export const HELP: Topic[] = [
 		related: ['notes', 'unfiled', 'subnotebooks']
 	},
 	{
+		slug: 'daily-notes',
+		title: 'Daily notes',
+		summary: 'A note for each day, one key away. Only you see them.',
+		keywords: ['daily notes', 'today', 'journal', 'diary', 'day', 'date'],
+		sections: [
+			{ id: 'today', title: "Today's note", keywords: ['midnight', 'time zone', 'two devices'] },
+			{ id: 'days', title: 'Other days', keywords: ['yesterday', 'earlier', 'next', 'title'] },
+			{
+				id: 'template',
+				title: 'A template for new days',
+				keywords: ['template', 'start with', 'headings']
+			},
+			{
+				id: 'on-this-day',
+				title: 'On this day',
+				keywords: ['a year ago', 'earlier years', 'anniversary']
+			},
+			{
+				id: 'where',
+				title: 'Where they are',
+				keywords: ['subnotebook', 'private', 'who can see', 'rename', 'trash']
+			}
+		],
+		related: ['unfiled', 'notes', 'subnotebooks']
+	},
+	{
 		slug: 'unfiled',
 		title: 'Unfiled',
 		summary: 'Write something down now, and put it in a subnotebook later. Only you see it.',
@@ -810,7 +836,7 @@ export const HELP_GROUPS: HelpGroup[] = [
 	{
 		id: 'notes',
 		title: 'Your notes',
-		topics: ['notes', 'unfiled', 'tags', 'search', 'subnotebooks', 'files']
+		topics: ['notes', 'unfiled', 'daily-notes', 'tags', 'search', 'subnotebooks', 'files']
 	},
 	{ id: 'writing', title: 'Writing', topics: ['writing', 'spelling', 'history', 'trash'] },
 	{ id: 'step', title: 'Staying in step', topics: ['offline-and-sync', 'notifications'] },

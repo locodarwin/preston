@@ -55,6 +55,7 @@ export const COMMANDS = [
 		scope: 'anywhere',
 		keys: ['n']
 	},
+	{ id: 'note.today', name: "Today's note", scope: 'anywhere', keys: ['d'] },
 	{
 		id: 'note.tag',
 		name: 'Add a tag',

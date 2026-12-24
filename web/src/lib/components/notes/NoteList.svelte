@@ -8,7 +8,8 @@
 	import { menu, type MenuSource } from '../../contextMenu.svelte';
 	import type { CommandId } from '../../keys/commands';
 	import { keymap } from '../../keys/keymap.svelte';
-	import { noteTitle, placeHref } from '../../notes';
+	import { formatDate } from '../../dates';
+	import { dayHref, noteTitle, placeHref } from '../../notes';
 	import type { Note } from '../../sync/entities';
 	import { carrying, type Load } from './carrying.svelte';
 	import type { Pick } from './picking.svelte';
@@ -30,6 +31,8 @@
 		pick?: Pick | null;
 		/** What dragging a note takes to a place in the left pane. */
 		carry?: (noteId: string) => Load | null;
+		/** For daily notes, those that are under one of them, and are listed after it. */
+		under?: ReadonlySet<string>;
 	}
 	let {
 		notes,
@@ -41,8 +44,15 @@
 		oncommand,
 		touch = false,
 		pick = null,
-		carry
+		carry,
+		under
 	}: Props = $props();
+
+	/** A day of another year in the days, short enough that its year shows. */
+	const dayAlone = (n: Note) =>
+		under && n.day && !n.title.trim() && !n.day.startsWith(`${now.getFullYear()}-`)
+			? formatDate(n.day, { weekday: 'short', year: true })
+			: undefined;
 
 	let root = $state<HTMLElement>();
 	let focused = $state<string | null>(null);
@@ -136,9 +146,9 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<ul class="list" class:touch aria-label={label} bind:this={root} {onkeydown}>
+<ul class="list" class:touch class:days={!!under} aria-label={label} bind:this={root} {onkeydown}>
 	{#each notes as note (note.id)}
-		{@const title = noteTitle(note)}
+		{@const title = dayAlone(note) ?? noteTitle(note)}
 		<li
 			class:on={note.id === current}
 			class:picked={pick?.has(note.id)}
@@ -157,7 +167,12 @@
 			{/if}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- placeHref resolves it -->
 			<a
-				href={placeHref(null, note.id)}
+				href={!under
+					? placeHref(null, note.id)
+					: note.day
+						? dayHref(note.day)
+						: dayHref(null, note.id)}
+				class:under={under?.has(note.id)}
 				draggable="false"
 				data-note-row={note.id}
 				aria-current={note.id === current ? 'page' : undefined}
@@ -180,7 +195,12 @@
 				{#if note.lockedBy}<span class="icon"
 						><Lock size={12} /><span class="visually-hidden">Locked</span></span
 					>{/if}
-				<time class="when" datetime={note.createdAt}>{ago(new Date(note.createdAt), now)}</time>
+				{#if !under}<time class="when" datetime={note.createdAt}
+						>{ago(new Date(note.createdAt), now)}</time
+					>
+				{:else if note.day && note.title.trim()}<time class="when" datetime={note.day}
+						>{formatDate(note.day, {}, undefined, now)}</time
+					>{/if}
 			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</li>
@@ -217,6 +237,10 @@
 	.box input {
 		margin: 0;
 	}
+	/* A day's box is its mark, or the day would not fit. */
+	.days .box + a .kind {
+		display: none;
+	}
 	a {
 		display: flex;
 		flex: 1;
@@ -232,6 +256,9 @@
 	}
 	li:hover {
 		background: var(--surface-2);
+	}
+	a.under {
+		padding-left: var(--space-7);
 	}
 	li:hover a {
 		color: var(--text-primary);

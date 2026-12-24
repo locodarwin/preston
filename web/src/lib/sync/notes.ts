@@ -13,6 +13,7 @@ import { uuid } from '../uuid';
 import { keyAfter, keyIn, replicaOf, setDeleted, setSubnotebookDeleted } from './data';
 import { engine, type EditOptions } from './engine.svelte';
 import type { FieldKind, Note, NoteTemplate, TemplateField, Values } from './entities';
+import { makeNote } from './unmade';
 import { noteFieldId } from './workedids';
 
 /** Whoever is signed in. */
@@ -51,6 +52,7 @@ export async function createNote(
 	opts: { undoable?: boolean } = {}
 ): Promise<string> {
 	const id = note.id ?? uuid();
+	if (note.parentId) makeNote(note.parentId);
 	const template = note.template ?? null;
 	const above = note.parentId ? replicaOf(ws).note(note.parentId) : undefined;
 	const parentId = above?.id ?? null;
@@ -78,7 +80,12 @@ export async function createNote(
 }
 
 /** Gives a note the fields it lacks of those given, after the ones it has. */
-function addFields(ws: string, noteId: string, fields: TemplateField[]) {
+export function addFields(
+	ws: string,
+	noteId: string,
+	fields: TemplateField[],
+	opts: EditOptions = {}
+) {
 	for (const f of fields) {
 		const id = noteFieldId(noteId, f.id);
 		const old = replicaOf(ws).get('note_field', id);
@@ -91,10 +98,10 @@ function addFields(ws: string, noteId: string, fields: TemplateField[]) {
 				'note_field',
 				id,
 				{ note_id: noteId, field_id: f.id, kind: f.kind, value: '', ...looks },
-				{ starts: true }
+				{ ...opts, starts: true }
 			);
 		// By itself, so that it is there also when it was taken off the note there.
-		void engine.mutate(ws, 'note_field', id, { ...(old ? looks : {}), deleted_at: null });
+		void engine.mutate(ws, 'note_field', id, { ...(old ? looks : {}), deleted_at: null }, opts);
 	}
 }
 
@@ -305,6 +312,7 @@ function keyStep(list: { id: string; sortKey: string }[], id: string, by: -1 | 1
 }
 
 export async function moveField(ws: string, noteId: string, fieldId: string, by: -1 | 1) {
+	makeNote(noteId);
 	const key = keyStep(replicaOf(ws).noteFields(noteId), fieldId, by);
 	if (key) await engine.mutate(ws, 'note_field', fieldId, { sort_key: key });
 }
@@ -321,6 +329,7 @@ export function tagsLeftOut(ws: string, noteId: string, template: NoteTemplate):
  * What it says stays: only fields of the old one that were never filled in go.
  */
 export function setNoteTemplate(ws: string, noteId: string, template: NoteTemplate | null) {
+	makeNote(noteId);
 	const replica = replicaOf(ws);
 	const keep = new Set((template?.fields ?? []).map((f) => f.id));
 	const had = replica.note(noteId)?.tags ?? [];

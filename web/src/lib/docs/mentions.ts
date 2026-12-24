@@ -2,7 +2,8 @@
 // notes to link to, or a new one under this, and
 // narrows them as more is typed.
 import type { Editor } from '@tiptap/core';
-import { noteHref, noteTitle, whereIs } from '../notes';
+import { fullName } from '../noteName';
+import { noteHref, whereIs } from '../notes';
 import type { Replica } from '../sync/replica.svelte';
 
 /** A note a link can point at. */
@@ -53,7 +54,8 @@ export function linkChoices(
 		.allNotes()
 		.filter((note) => note.id !== except)
 		.map((note) => {
-			const title = noteTitle(note);
+			// It is what a link will say, whatever year it is read in.
+			const title = fullName(note);
 			const ranks = [title, ...note.aliases].map((n) => rank(n, q)).filter((r) => r !== null);
 			return { note, title, r: ranks.length ? Math.min(...ranks) : null };
 		})

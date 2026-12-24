@@ -14,6 +14,7 @@ Preston is an app for taking notes. It runs on your own server or NAS, or as a d
 - **A subnotebook** holds the notes and files on one subject. It can be open to everyone in the notebook, or private to the people named in it.
 - **A note** can have other notes under it, as deep as you like. A note without a title goes by its first line.
 - **Unfiled** is where a note goes that isn't in a subnotebook yet. Each person has their own, and nobody else sees what is in it.
+- **Today** has a note for each day, one key away. It is made when you first write in it, and only you see it.
 - **Quick note** opens a small window to write in. What you write there is an ordinary note in Unfiled, or in a subnotebook you pick.
 
 Notes have links to each other, comments, history, templates, fields, pictures, drawings and files, and several people can write in one at the same time.

@@ -1,13 +1,15 @@
 // What of a note is searched, folded: its name and other names, its tags as
 // #house/roof, its fields, and its text as it reads. The server reads the same
 // (server/internal/find/read.go).
-import { eachLine, noteName, squeeze } from '../noteName';
+import { eachLine, noteName, squeeze, titled } from '../noteName';
 import { fold } from './fold';
 
 /** What of a note is read. */
 export interface Readable {
 	title: string;
 	body: string;
+	/** The day a daily note is of, which names it while it has no title. */
+	day?: string | null;
 	aliases: string[];
 	tags: string[];
 	fields: { name: string; kind: string; value: string }[];
@@ -44,8 +46,8 @@ export function fieldLines(field: Readable['fields'][number]): string[] {
 
 export const readText = (body: string): string => fold(textLines(body).join('\n'));
 
-export const readNames = (note: Pick<Readable, 'title' | 'body' | 'aliases'>): string =>
-	fold(`\n${[noteName(note.title, note.body), ...note.aliases.map(squeeze)].join('\n')}\n`);
+export const readNames = (note: Pick<Readable, 'title' | 'body' | 'aliases' | 'day'>): string =>
+	fold(`\n${[noteName(titled(note, true), note.body), ...note.aliases.map(squeeze)].join('\n')}\n`);
 
 export const readAbout = (note: Pick<Readable, 'tags' | 'fields'>): string =>
 	fold([...note.tags.map((t) => `#${t}`), ...note.fields.flatMap(fieldLines)].join('\n'));

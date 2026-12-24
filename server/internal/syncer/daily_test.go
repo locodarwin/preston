@@ -2,6 +2,7 @@ package syncer_test
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -248,6 +249,22 @@ func TestAnUntouchedDayLeavesNothing(t *testing.T) {
 			"a letter typed and taken out again": {func(id string) []syncer.Op {
 				typed := edit(t, 500, "## Done\n\nx\n\n## Next", seed)
 				return []syncer.Op{row(id, seed), row(id, typed), row(id, edit(t, 501, "## Done\n\n## Next", seed, typed))}
+			}, false},
+			// As the app makes them, which puts an empty line under a heading.
+			"a letter typed under it in the app, and taken out again": {func(id string) []syncer.Op {
+				var rows []syncer.Op
+				for _, u := range []string{
+					"AQTGzNyF7MEEAAcBB2RlZmF1bHQDB2hlYWRpbmcHAMbM3IXswQQABgQAxszchezBBAEERG9uZSgAxszchezBBAAFbGV2ZWwBfQIA",
+					"AQOVs76aDACHxszchezBBAADCXBhcmFncmFwaAcAlbO+mgwABgQAlbO+mgwBAXgA",
+					"AAGVs76aDAECAQ==",
+				} {
+					update, err := base64.StdEncoding.DecodeString(u)
+					if err != nil {
+						t.Fatal(err)
+					}
+					rows = append(rows, row(id, update))
+				}
+				return rows
 			}, false},
 			"a letter in its template's text": {func(id string) []syncer.Op {
 				return []syncer.Op{row(id, seed), row(id, edit(t, 502, "## Done!\n\n## Next", seed))}

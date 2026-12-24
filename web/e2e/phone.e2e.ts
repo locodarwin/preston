@@ -52,7 +52,13 @@ test('the tab bar has Search, and Settings is behind the gear', async ({ page })
 test('the notebook has the sidebar’s rows above its subnotebooks', async ({ page }) => {
 	await page.goto('/');
 	const rows = page.getByRole('navigation', { name: 'In this notebook' });
-	await expect(rows.getByRole('link')).toHaveText([/^Unfiled/, 'Files', 'Archive', 'Trash']);
+	await expect(rows.getByRole('link')).toHaveText([
+		/^Unfiled/,
+		'Today',
+		'Files',
+		'Archive',
+		'Trash'
+	]);
 	for (const name of ['Archive', 'Trash']) {
 		await rows.getByRole('link', { name }).tap();
 		await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();

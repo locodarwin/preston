@@ -3,6 +3,7 @@
 // are run by the list's own handler.
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
+import { today } from '../daily/today.svelte';
 import { quickNote } from '../quickNote.svelte';
 import { canOrganize } from '../roles';
 import { session } from '../session.svelte';
@@ -10,7 +11,7 @@ import { engine } from '../sync/engine.svelte';
 import { appearance } from '../theme/appearance.svelte';
 import { toasts } from '../toasts.svelte';
 import { ui } from '../ui.svelte';
-import { tagHref } from '../notes';
+import { dayHref, tagHref } from '../notes';
 import type { CommandId } from './commands';
 import { here } from './here.svelte';
 
@@ -18,6 +19,11 @@ export const ACTIONS: Partial<Record<CommandId, () => unknown>> = {
 	palette: () => ui.open('palette'),
 	search: () => ui.search(),
 	'note.quick': quickNote,
+	'note.today': () => {
+		today.look();
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- dayHref resolves it
+		return goto(dayHref(null));
+	},
 	// A guest makes no subnotebooks.
 	'subnotebook.new': () =>
 		(!session.notebook || canOrganize(session.notebook.role)) && ui.newSubnotebook(),

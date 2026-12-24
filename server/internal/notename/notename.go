@@ -79,7 +79,7 @@ func OfDay(day string) []string {
 	if err != nil {
 		return nil
 	}
-	return []string{t.Format("Monday, January 2, 2006"), t.Format("Monday 2 January 2006"), t.Format("Monday, 2006-01-02")}
+	return []string{t.Format("Monday, January 2, 2006"), t.Format("Monday 2 January 2006"), t.Format("Monday, 2 January 2006"), t.Format("Monday, 2006-01-02")}
 }
 
 // Lines hands over the lines of a Markdown text one by one as they read

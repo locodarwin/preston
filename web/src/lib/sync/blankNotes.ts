@@ -8,28 +8,7 @@ import { engine } from './engine.svelte';
 import { FRAGMENT } from './liveBody';
 import { waiting } from './waiting.svelte';
 
-/** What makes each note that is open and not made yet. */
-const unmade = new Map<string, () => void>();
-
-/**
- * Says that a note open here is made only once there is something in it: whoever
- * puts something there calls makeNote first. Returns how to say it no longer is.
- */
-export function notMadeYet(noteId: string, make: () => void): () => void {
-	unmade.set(noteId, make);
-	return () => {
-		if (unmade.get(noteId) === make) unmade.delete(noteId);
-	};
-}
-
-export const isUnmade = (noteId: string): boolean => unmade.has(noteId);
-
-/** Makes a note that is about to have something, if it isn't there yet. It is there when this returns. */
-export function makeNote(noteId: string) {
-	const make = unmade.get(noteId);
-	unmade.delete(noteId);
-	make?.();
-}
+export { isUnmade, makeNote, notMadeYet } from './unmade';
 
 /**
  * The parts of a text that say nothing by themselves: a paragraph, or a list with
@@ -61,6 +40,18 @@ function holdsNothing(part: XmlFragment): boolean {
 			(d) => typeof d.insert === 'string' && !d.insert.trim()
 		);
 	});
+}
+
+/**
+ * What a text says and how, but for its empty lines: the editor puts one under a heading, and
+ * they are nothing that anyone wrote.
+ */
+export function saidIn(text: XmlFragment): string {
+	return text
+		.toArray()
+		.filter((p) => !('nodeName' in p) || p.nodeName !== 'paragraph' || !holdsNothing(p))
+		.map(String)
+		.join('');
 }
 
 /**
