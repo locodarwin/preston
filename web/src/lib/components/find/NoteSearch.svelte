@@ -250,6 +250,9 @@
 				</button>
 			{/each}
 		</div>
+		{#if done && !shown.length}
+			<p class="none">{asks ? 'No notes found.' : 'There are no notes yet.'}</p>
+		{/if}
 		<ul id="{uid}-results" role="listbox" aria-label="Notes">
 			{#each shown.slice(0, growing.limit) as hit, i (hit.id)}
 				<!-- The field has the keys. -->
@@ -268,9 +271,6 @@
 			{/each}
 			<li class="end" role="presentation" use:growing.more></li>
 		</ul>
-		{#if done && !shown.length}
-			<p class="none">{asks ? 'No notes found.' : 'There are no notes yet.'}</p>
-		{/if}
 		<footer>
 			<span class="count"
 				>{done || shown.length ? `${howMany(shown.length)}, from this device` : ''}</span
@@ -449,7 +449,7 @@
 	}
 	.none {
 		margin: 0;
-		padding: 0 var(--space-5) var(--space-5);
+		padding: var(--space-4) var(--space-5) var(--space-2);
 		color: var(--text-secondary);
 	}
 	footer {
@@ -570,7 +570,6 @@
 			background: none;
 		}
 		.none {
-			flex: 1;
 			padding: var(--space-4);
 		}
 		.keys {

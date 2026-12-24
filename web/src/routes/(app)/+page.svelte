@@ -130,6 +130,8 @@
 	}
 	.places {
 		display: grid;
+		/* A long name is cut, not the page made wider. */
+		grid-template-columns: minmax(0, 1fr);
 		padding: var(--space-2) var(--space-3);
 		border-bottom: var(--border-width) solid var(--border);
 	}
