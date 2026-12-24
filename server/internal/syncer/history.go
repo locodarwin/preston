@@ -195,7 +195,7 @@ func (s *Service) attachedAs(ctx context.Context, q querier, userID, notebookID,
 		return nil, apperr.New(apperr.Invalid, "attachment_id must be an ID of letters, digits and dashes.")
 	}
 	e := entities["note_attachment"]
-	if err := checkNewID(e, &row{id: id}, notebookID, true); err != nil {
+	if err := checkNewID(e, &row{id: id}, notebookID, "", true); err != nil {
 		return nil, rejectionError(err)
 	}
 	r, err := loadRow(ctx, q, s.st.DB().Dialect, e, id)

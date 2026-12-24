@@ -12,7 +12,7 @@
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import PanelRight from '@lucide/svelte/icons/panel-right';
 	import X from '@lucide/svelte/icons/x';
-	import { tick, untrack, type Snippet } from 'svelte';
+	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
 	import { page as route } from '$app/state';
 	import { aboveKeyboard } from '../../aboveKeyboard';
 	import { announce } from '../../announce.svelte';
@@ -29,7 +29,7 @@
 	import { layout, NOTE_WIDTH, NOTE_SIDE_MIN } from '../../layout.svelte';
 	import { slugOf } from '../../mentions';
 	import { mergeWords, showIn } from '../../mergeWords';
-	import { UNTITLED } from '../../noteName';
+	import { dayName, UNTITLED } from '../../noteName';
 	import { isLocked, LOCKED_MESSAGE, lockReason } from '../../noteLock';
 	import { noteHref, noteTitle, placeName } from '../../notes';
 	import { anchored } from '../../popover';
@@ -47,6 +47,7 @@
 		setPicture,
 		tagsLeftOut
 	} from '../../sync/notes';
+	import { isUnmade } from '../../sync/unmade';
 	import { toasts } from '../../toasts.svelte';
 	import { immersive } from '../../ui.svelte';
 	import { uuid } from '../../uuid';
@@ -56,6 +57,7 @@
 	import LinkedFrom from '../doc/LinkedFrom.svelte';
 	import Splitter from '../Splitter.svelte';
 	import NoteContents from './NoteContents.svelte';
+	import type { Unmade } from './days';
 	import { freshNote, type TextPlace } from './fresh.svelte';
 	import NoteAbout from './NoteAbout.svelte';
 	import { above } from './noteList';
@@ -86,6 +88,11 @@
 		ontemplate?: (id: string) => void;
 		/** The list of notes, for the panel beside the note. */
 		tree: Snippet;
+		/** For a day that is not written in yet: what it starts with, and why some things can't be done. */
+		unmade?: Unmade;
+		/** Shown over the title, and at the end of the note. */
+		over?: Snippet;
+		end?: Snippet;
 	}
 
 	let {
@@ -102,7 +109,10 @@
 		onremove,
 		ontag,
 		ontemplate,
-		tree
+		tree,
+		unmade,
+		over,
+		end
 	}: Props = $props();
 
 	// The note's width: as dragged, up to the space there is, so the edge never
@@ -137,10 +147,12 @@
 	});
 	const replica = $derived(engine.replica(ws));
 	const subnotebookId = $derived(note.subnotebookId);
-	const placeTitle = $derived(replica ? placeName(replica, subnotebookId) : '');
+	const placeTitle = $derived(
+		unmade ? unmade.place : replica ? placeName(replica, subnotebookId) : ''
+	);
 	// What the reader may do here. The server holds everyone to it.
-	const editable = $derived(mayEdit(ws, subnotebookId));
-	const commentable = $derived(mayComment(ws, subnotebookId));
+	const editable = $derived(!!unmade || mayEdit(ws, subnotebookId));
+	const commentable = $derived(!!unmade || mayComment(ws, subnotebookId));
 	const byId = $derived(new Map(notes.map((p) => [p.id, p])));
 	const currentId = $derived(note.id);
 	const title = $derived(noteTitle(note));
@@ -157,8 +169,8 @@
 			? `Locked by ${who}, ${formatDate(new Date(note.lockedAt))}`
 			: `Locked by ${who}`;
 	});
-	const deleteReason = $derived(lockReason(notes, note.id, 'delete'));
-	const moveReason = $derived(lockReason(notes, note.id, 'move'));
+	const deleteReason = $derived(unmade?.why ?? lockReason(notes, note.id, 'delete'));
+	const moveReason = $derived(unmade?.why ?? lockReason(notes, note.id, 'move'));
 	// The path to the note, from the top down.
 	const path = $derived(above(byId, note));
 
@@ -388,8 +400,7 @@
 	let titleWas = '';
 	/** Whether a phone's keyboard is at a word in it: it is not to be changed under that. */
 	let composing = $state(false);
-	function followTitle() {
-		const title = note.title;
+	function followTitle(title: string) {
 		const isNews = title !== titleWas.trim();
 		let next = draft;
 		if (retitled) next = isNews ? mergeWords(titleWas, draft, title) : draft;
@@ -408,7 +419,7 @@
 				// Another note: what was typed for the last one is saved first.
 				if (retitled) saveTitle(true);
 				draft = titleWas = title;
-			} else if (!isBusy) followTitle();
+			} else if (!isBusy) followTitle(title);
 			titleOfShown = id;
 			typedFor = id;
 		});
@@ -421,24 +432,32 @@
 	/**
 	 * One that is empty is saved only once the field is left. It is being typed anew: with
 	 * none the note goes by its first line for a moment, and links to it with it.
+	 *
+	 * It reads the note's row and not `note`, which is no more once the note has gone to the
+	 * trash elsewhere: what was typed until then goes along with it, as its text does.
 	 */
 	function saveTitle(left = false) {
 		saving.stop();
-		if (typedFor === note.id && note.title !== titleWas.trim()) {
+		const p = replica?.note(typedFor);
+		if (typedFor === titleOfShown && p && p.title !== titleWas.trim()) {
 			// Once the word is done.
 			if (composing && !left) return saving.typed();
-			followTitle();
+			followTitle(p.title);
 		}
 		if (!left && !draft.trim()) return;
 		retitled = false;
 		titleWas = draft;
-		const p = replica?.note(typedFor);
-		if (p && !isLocked(p) && editable && draft.trim() !== p.title)
-			void setNoteTitle(ws, p.id, draft, { typing: true });
+		// A day not written in yet is made by its title too, also by one typed as it was left.
+		const isNew = isUnmade(typedFor) && !!draft.trim();
+		if (isNew || (p && !isLocked(p) && mayEdit(ws, p.subnotebookId) && draft.trim() !== p.title))
+			void setNoteTitle(ws, typedFor, draft, { typing: true });
 	}
 
 	$effect(() => openText({ save: () => saving.save() }));
 	$effect(() => openText({ save: () => retitled && saveTitle(true), leaving: true }));
+	onDestroy(() => {
+		if (retitled) saveTitle(true);
+	});
 
 	/** Saves what was typed here, before a lock that would refuse its last words. */
 	export async function flush() {
@@ -634,7 +653,7 @@
 				: []),
 			...remark,
 			...change,
-			{ id: 'link', label: 'Copy link', run: copyLink },
+			{ id: 'link', label: 'Copy link', run: copyLink, unavailable: unmade?.why },
 			{
 				id: 'toolbar',
 				label: 'Show the formatting toolbar',
@@ -663,7 +682,9 @@
 							}
 						}
 					]),
-			...(editable ? [{ id: 'history', label: 'History', run: () => (historyOpen = true) }] : []),
+			...(editable && !unmade
+				? [{ id: 'history', label: 'History', run: () => (historyOpen = true) }]
+				: []),
 			...(fixed || !files.length
 				? []
 				: [
@@ -905,13 +926,15 @@
 					/>
 				</div>
 			{/if}
+			{@render over?.()}
 			<svelte:element this={heading} class="visually-hidden">{title}</svelte:element>
 			<!-- One line of text, but as high as it is when it wraps: a long title is seen whole. -->
 			<textarea
 				class="title"
 				rows="1"
 				aria-label="Title"
-				placeholder={UNTITLED}
+				placeholder={note.day ? dayName(note.day) : UNTITLED}
+				class:day={!!note.day}
 				maxlength="200"
 				readonly={fixed}
 				title={locked ? 'This note is locked. Unlock it to rename it.' : undefined}
@@ -927,7 +950,7 @@
 				oncompositionend={() => (composing = false)}
 				onblur={() => {
 					if (retitled) saveTitle(true);
-					else draft = note.title;
+					else draft = replica?.note(typedFor)?.title ?? draft;
 					engine.typed();
 				}}
 				onkeydown={(e) => {
@@ -979,7 +1002,14 @@
 				{#if note.pictureId}
 					<NotePicture {ws} {note} locked={fixed} onchange={() => (picturing = true)} />
 				{/if}
-				{#key currentId}<NoteAbout {ws} {note} locked={fixed} {naming} {phone} />{/key}
+				{#key currentId}<NoteAbout
+						{ws}
+						{note}
+						starts={unmade?.fields}
+						locked={fixed}
+						{naming}
+						{phone}
+					/>{/key}
 			</div>
 			{#key currentId}
 				<DocEditor
@@ -989,6 +1019,7 @@
 					label="Note"
 					placeholder="Start writing, or type / for a list, table or image."
 					note
+					begin={unmade?.begin}
 					showHere={false}
 					bind:source
 					bind:here
@@ -1004,6 +1035,7 @@
 				{/await}
 			{/if}
 			<LinkedFrom {ws} id={currentId} />
+			{@render end?.()}
 		</div>
 		{#if sideShown}
 			<div
@@ -1447,6 +1479,11 @@
 		font-size: var(--text-3xl);
 		font-weight: var(--heading-weight);
 		line-height: 1.2;
+	}
+	/* A day is its note's name, and reads as one, until another is being typed. */
+	.title.day:not(:focus)::placeholder {
+		color: inherit;
+		opacity: 1;
 	}
 	.title:focus-visible {
 		outline: none;

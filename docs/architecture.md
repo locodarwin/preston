@@ -285,6 +285,18 @@ The Quick note's window writes in the note's own live document (`components/note
 
 One that is emptied again is deleted with an op that says `ifBlank`. The server may have had words, a picture or a note under it from elsewhere, so it looks again (`syncer/blank.go`): a note with anything in it is kept and the device is told, and a blank one goes with its history. The trash leaves out notes with nothing in them, now or in their history. If something is written in one after it went, on a device that had not heard, it comes back.
 
+## Daily notes
+
+A daily note is a note with a `day`, such as 2026-12-22, set as it is made and never changed. Each person has one for a day in a notebook, and two devices that are both offline make the same one.
+
+- **IDs.** The note's ID is worked out from the notebook, the person and the day, and that of the subnotebook "Daily notes" from the notebook and the person (`syncer/daily.go`, `daily/ids.ts`). An ID can't be written to again once its row has moved to another notebook or out of the person's sight, or was deleted for good: `gone_days` keeps the IDs of those, since a device may have the old rows still, and would show them with the new. The server answers `id_used_up`, and the device goes on with the next of nine, taking along what was written there and not sent (`daily/again.ts`). A purge tells every device to let go of a day it took.
+- **Two makings of a row can't undo each other.** How the note, the subnotebook and the template's fields start is sent under the earliest clock there is, so whatever a person did to them wins, whichever came first. A second edit, with the usual clock, says only that the row is there. The server knows nothing special of it: it is field by field, newest wins, as everywhere.
+- **A template's text is one fixed Yjs update** (`daily/start.ts`), whose client ID is worked out from what it says. Two devices put in the same update, and Yjs takes it once. Such an ID is past 32 bits, where no window and no server types, so nobody's typing is ever taken for it. If the template was changed between the two, both texts stay. `shared/seed-vectors.json` holds what these updates are: a build that made others would double the text between it and the one before.
+- **The day is its name** while its title is empty, everywhere a note is named. Nothing writes the date in the title. The app writes it as the person writes dates, the server as "Tuesday, December 22, 2026". The day is the device's local date, by a clock set right by the server's, and is a date, not a time: it reads the same in another time zone.
+- **The page is there before the note** (`daily/session.svelte.ts`). The engine makes the note before the first edit of it, or of anything on or under it (`sync/unmade.ts`), so no button can be forgotten. One that is left with nothing in it is let go of. For a daily note that is stricter than for a quick note: nothing but what its template gave, by text, tags and fields. The device asks, and the server has the last word (`untouchedDay`).
+- **The subnotebook** is private from the moment it is made, in a notebook that others are in, and can't be handed to anyone. A guest, who makes no subnotebooks, has their days in their Unfiled. While it is in the trash no other is made. A day's note in the trash with something in it isn't brought back by opening the day.
+- **An older build** knows no `day`, sends none and leaves it alone: it shows such a note as one without a title.
+
 ## Moving several notes
 
 What is picked in a list is kept by `components/notes/picking.svelte.ts`, on this device and for this visit only. Moves and deletions all go through `moveNotes` and `deleteNotes` (`sync/notes.ts`), whether they come from the bar, a key, a menu or a drag. They take the outermost of the notes given, with all that is under them, leave out locked ones and say which, and write in one step, so one Undo takes it all back. A drag to the left pane (`carrying.svelte.ts`) only chooses the place.
@@ -453,6 +465,23 @@ A subnotebook has a short history of its own: that it was handed over, made priv
 ## Files in and out
 
 Taking a notebook or subnotebook out whole and bringing it into another notebook, in this Preston or another, comes in a later step. The model leaves room for it. Every row names what it belongs to by ID, so a copy is all rows of a subnotebook with new IDs, as is made already for an owner who leaves. The place of a note is two fields, so a bundle can be brought into a notebook, a subnotebook, under a note or into Unfiled by setting those of its top notes. Templates and files are referred to and can be left out or brought along.
+
+### Word and Excel files
+
+They are anyone's, so nothing in one runs, fetches anything or holds the page up. Both are read in a worker (`web/src/lib/files/worker.ts`) that is ended after 10 seconds, with limits on the file (25 MB), on one part of it (50 MB) and on all parts read (100 MB), counted as they unpack, whatever the zip says. XML with a document type is refused.
+
+- Excel (`sheets.ts`): the worker gives back plain data, and the page draws a table of it, some rows at a time: at most 2,000 rows and 200 columns of a sheet, and 100,000 cells of a workbook.
+- Word (`word.ts`, `drawWord.ts`, `WordView.svelte`): docx-preview draws it, in the page, where it can't be interrupted. It never sees the file. The worker writes a new one of only the parts that are drawn, once their elements, letters, depth, styles, lists and pictures are within limits. Every element docx-preview asks for is made by us from a list of allowed ones, and drawing ends past 60,000 of them or 1.5 seconds. Its CSS is read by the browser and only rules for the document's own classes that name no address are kept. The frame it is drawn in runs no scripts, and its own content policy allows only the file's pictures and the app's fonts.
+
+`e2e/office.e2e.ts` opens a file that points at another server in every way we know and expects no request, and files made to be slow, which must not hold the page up for 2 seconds.
+
+### What takes up room, and Tidy
+
+A device knows its own copy and no more, so `GET /notebooks/{notebookId}/untidy` (`server/internal/syncer/tidy.go`) says what is gone for good and what is empty in its history too. It says nothing of what is there but out of the person's sight, and only looks. Without a connection, `/tidy` lists what the device has in the trash, and `/files/space` its files and old versions by size.
+
+What uses a file is known in one place, `web/src/lib/files/uses.ts`: Files, its Used in, What takes up room and Tidy all ask it. A file is used when it is attached to a note, or when its address or that of one of its versions is in the text of a note, a field, a comment, a template or a subnotebook's description. Of what a note said before, and of notes out of the person's sight, `GET /notebooks/{notebookId}/file-uses` says that a file is used and not where. It is asked again as Delete is pressed; when it can't be reached, the question says that it isn't known.
+
+A note is called empty only when both agree. The server holds it to the rule for a note it lets go of (`leftNothing`), and it must have rested an hour. The device then looks at its own rows, at text still on its way out or in, and at notes under it (`web/src/lib/tidy/tidy.ts`). Moving them to the trash asks the server again first, and each op says `ifBlank`, so the server looks a last time as it does it, and `keepHistory`, so Undo has everything. Words that another device wrote in one meanwhile bring it back.
 
 ## Starting
 

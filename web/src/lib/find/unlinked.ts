@@ -1,7 +1,7 @@
 // Where a note's name, or another of its names, stands in a text without a link to it.
 // The same is asked of the Markdown that a device keeps of each note, to show where, and
 // of the live document, to put the link there (linkNames.ts).
-import { APART, eachLine, noteName, squeeze } from '../noteName';
+import { APART, eachLine, noteName, squeeze, titled, type Named } from '../noteName';
 import { aroundPlace } from './excerpt';
 import { fold, foldPlaces } from './fold';
 
@@ -24,8 +24,8 @@ const NO_SPACES = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao
 const LETTER = /[\p{L}\p{N}\p{M}]/u;
 
 /** The names a note is looked for by, folded, the longest first. */
-export function namesToFind(note: { title: string; body: string; aliases: string[] }): string[] {
-	const names = [noteName(note.title, note.body), ...note.aliases.map(squeeze)].map(fold);
+export function namesToFind(note: Named & { aliases: string[] }): string[] {
+	const names = [noteName(titled(note, true), note.body), ...note.aliases.map(squeeze)].map(fold);
 	return [...new Set(names)]
 		.filter((n) => LETTER.test(n) && [...n].length >= (NO_SPACES.test(n) ? 2 : LEAST))
 		.sort((a, b) => b.length - a.length);

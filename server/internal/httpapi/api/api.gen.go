@@ -721,6 +721,24 @@ func (e GivenSubnotebookRole) Valid() bool {
 	}
 }
 
+// Defines values for LostFileKind.
+const (
+	LostFileKindFile    LostFileKind = "file"
+	LostFileKindPicture LostFileKind = "picture"
+)
+
+// Valid indicates whether the value is a known member of the LostFileKind enum.
+func (e LostFileKind) Valid() bool {
+	switch e {
+	case LostFileKindFile:
+		return true
+	case LostFileKindPicture:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NoteFieldKind.
 const (
 	NoteFieldKindChoice    NoteFieldKind = "choice"
@@ -2930,6 +2948,15 @@ type FileUpload struct {
 	Version SyncRow `json:"version"`
 }
 
+// FileUses defines model for FileUses.
+type FileUses struct {
+	// Files The files that are used, by themselves or by the address of one of their versions.
+	Files []string `json:"files"`
+
+	// Versions The versions of files whose own address is used.
+	Versions []string `json:"versions"`
+}
+
 // FileVersion One upload of a file's bytes. Fetch them from /notebooks/{notebookId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one.
 type FileVersion struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
@@ -3097,6 +3124,24 @@ type LinkedImage struct {
 	Url string `json:"url"`
 }
 
+// LostFile defines model for LostFile.
+type LostFile struct {
+	Id      string       `json:"id"`
+	InTrash bool         `json:"in_trash"`
+	Kind    LostFileKind `json:"kind"`
+	NoteId  string       `json:"note_id"`
+}
+
+// LostFileKind defines model for LostFile.Kind.
+type LostFileKind string
+
+// LostLink defines model for LostLink.
+type LostLink struct {
+	InTrash  bool   `json:"in_trash"`
+	NoteId   string `json:"note_id"`
+	TargetId string `json:"target_id"`
+}
+
 // Member defines model for Member.
 type Member struct {
 	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
@@ -3135,7 +3180,10 @@ type Note struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 
 	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	CreatedBy string     `json:"created_by"`
+	CreatedBy string `json:"created_by"`
+
+	// Day The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes.
+	Day       *string    `json:"day"`
 	DeletedAt *time.Time `json:"deleted_at"`
 	Id        *string    `json:"id,omitempty"`
 
@@ -3145,7 +3193,7 @@ type Note struct {
 	// LockedBy Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null).
 	LockedBy *string `json:"locked_by"`
 
-	// Name What the note is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either.
+	// Name What the note is called: its title, or while it has none the day it is the daily note of (Tuesday, December 22, 2026), the first line of its text, or Untitled note while there is no text either.
 	Name *string `json:"name,omitempty"`
 
 	// ParentId The note it is under, in the same place, or null at the top. Notes go 64 deep at most.
@@ -3271,10 +3319,13 @@ type NoteCreate struct {
 	Body *string `json:"body,omitempty"`
 
 	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	CreatedBy *string    `json:"created_by,omitempty"`
+	CreatedBy *string `json:"created_by,omitempty"`
+
+	// Day The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes.
+	Day       *string    `json:"day,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 
-	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
+	// Id Made from the notebook, created_by and day, for a daily note; leave it out. For any other row: a new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
 	Id *string `json:"id,omitempty"`
 
 	// LockedAt When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
@@ -4036,6 +4087,9 @@ type Preferences struct {
 	// CustomTheme One of your own themes (GET /me/themes), or a theme one of your notebooks offers (its notebook_theme rows), by its id, in lowercase, or null for the built-in theme alone. Set theme to the custom theme's base with it, so an app that cannot show the custom one shows the nearest built-in. It may name a theme not saved yet, or one since deleted or unpublished; the app then shows theme.
 	CustomTheme *openapi_types.UUID `json:"customTheme"`
 
+	// DailyTemplates The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none.
+	DailyTemplates map[string]string `json:"dailyTemplates"`
+
 	// DateFormat "Nov 3", "3 Nov" or "2026-11-03"; auto follows the device.
 	DateFormat PreferencesDateFormat `json:"dateFormat"`
 	Density    PreferencesDensity    `json:"density"`
@@ -4093,6 +4147,9 @@ type PreferencesPatch struct {
 
 	// CustomTheme One of your own themes (GET /me/themes), or a theme one of your notebooks offers (its notebook_theme rows), by its id, in lowercase, or null for the built-in theme alone. Set theme to the custom theme's base with it, so an app that cannot show the custom one shows the nearest built-in. It may name a theme not saved yet, or one since deleted or unpublished; the app then shows theme.
 	CustomTheme *openapi_types.UUID `json:"customTheme,omitempty"`
+
+	// DailyTemplates The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none.
+	DailyTemplates *map[string]string `json:"dailyTemplates,omitempty"`
 
 	// DateFormat "Nov 3", "3 Nov" or "2026-11-03"; auto follows the device.
 	DateFormat *PreferencesPatchDateFormat `json:"dateFormat,omitempty"`
@@ -4592,9 +4649,12 @@ type SyncOp struct {
 	Hlc string `json:"hlc"`
 	Id  string `json:"id"`
 
-	// IfBlank True for an op that puts a note in the trash only if there is nothing in it. The server decides: with anything in the note, a title, a word, a picture or a note under it, whoever put it there, the note stays, and the next pull says so. The same for a note_field that goes only if it is not filled in.
-	IfBlank *bool  `json:"ifBlank,omitempty"`
-	OpId    string `json:"opId"`
+	// IfBlank True for an op that puts a note in the trash only if there is nothing in it. The server decides: with anything in the note, a title, a word, a picture or a note under it, whoever put it there, the note stays, and the next pull says so. Its history goes with it, unless keepHistory is true. The same for a note_field that goes only if it is not filled in.
+	IfBlank *bool `json:"ifBlank,omitempty"`
+
+	// KeepHistory With ifBlank, true to keep the note's history as any other deleted note's.
+	KeepHistory *bool  `json:"keepHistory,omitempty"`
+	OpId        string `json:"opId"`
 
 	// Restore True for a row of a document (note_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written.
 	Restore *bool `json:"restore,omitempty"`
@@ -4605,7 +4665,7 @@ type SyncOp struct {
 
 // SyncResult defines model for SyncResult.
 type SyncResult struct {
-	// Code Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; note_locked is a change to a locked note; doc_full is a row of a document (a note) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows.
+	// Code Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; note_locked is a change to a locked note; doc_full is a row of a document (a note) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows; id_used_up is a daily note, or the subnotebook of them, whose ID belongs to one that was moved away or deleted for good, which the app answers by making it under the next ID.
 	Code *string `json:"code,omitempty"`
 
 	// Hlc The clock an applied op's fields were given, where that is not the op's own. It replaced something dated in the future, written while the server's own clock was ahead.
@@ -4779,6 +4839,18 @@ type TokenReach struct {
 // TokenRequest defines model for TokenRequest.
 type TokenRequest struct {
 	Token string `json:"token"`
+}
+
+// Untidy defines model for Untidy.
+type Untidy struct {
+	// EmptyNotes Notes the caller may delete that have no title, word, tag or anything else in them, now or in their history, and haven't changed for an hour. Daily notes are never among them.
+	EmptyNotes []string `json:"empty_notes"`
+
+	// Files Pictures and files that a note shows or links to and that are gone, or in the trash.
+	Files []LostFile `json:"files"`
+
+	// Links Links in notes to a note that is gone for good, or in the trash.
+	Links []LostLink `json:"links"`
 }
 
 // UpdateNotice A newer release of Preston than the one running, from GitHub, which the server asks once a day when PRESTON_UPDATE_CHECK is on (it is off unless set). Absent when none is known.
@@ -5712,6 +5784,9 @@ type ListNotesParams struct {
 
 	// CreatedBy Only rows whose created_by is this.
 	CreatedBy *string `form:"created_by,omitempty" json:"created_by,omitempty"`
+
+	// Day Only rows whose day is this; empty for none.
+	Day *string `form:"day,omitempty" json:"day,omitempty"`
 
 	// TemplateId Only rows whose template_id is this; empty for none.
 	TemplateId *string `form:"template_id,omitempty" json:"template_id,omitempty"`
@@ -6785,6 +6860,9 @@ type ServerInterface interface {
 
 	// (POST /notebooks/{notebookId}/file-uploads)
 	UploadFile(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (GET /notebooks/{notebookId}/file-uses)
+	GetFileUses(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
 	// ListFileVersions List file versions
 	// (GET /notebooks/{notebookId}/file-versions)
 	ListFileVersions(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListFileVersionsParams)
@@ -7100,6 +7178,9 @@ type ServerInterface interface {
 
 	// (GET /notebooks/{notebookId}/trash)
 	ListTrash(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (GET /notebooks/{notebookId}/untidy)
+	GetUntidy(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
 
 	// (GET /openapi.json)
 	GetOpenApi(w http.ResponseWriter, r *http.Request)
@@ -9542,6 +9623,32 @@ func (siw *ServerInterfaceWrapper) UploadFile(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UploadFile(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFileUses operation middleware
+func (siw *ServerInterfaceWrapper) GetFileUses(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFileUses(w, r, notebookId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13464,6 +13571,19 @@ func (siw *ServerInterfaceWrapper) ListNotes(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "day" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "day", r.URL.Query(), &params.Day, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "day"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "day", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "template_id" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "template_id", r.URL.Query(), &params.TemplateId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -15391,6 +15511,32 @@ func (siw *ServerInterfaceWrapper) ListTrash(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetUntidy operation middleware
+func (siw *ServerInterfaceWrapper) GetUntidy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUntidy(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOpenApi operation middleware
 func (siw *ServerInterfaceWrapper) GetOpenApi(w http.ResponseWriter, r *http.Request) {
 
@@ -15632,6 +15778,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/file-versions/{fileVersionId}/file", wrapper.DownloadFileVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/file-saves", wrapper.SaveToFiles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/files-usage", wrapper.GetFilesUsage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/untidy", wrapper.GetUntidy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/file-uses", wrapper.GetFileUses)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/tokens", wrapper.ListApiTokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/tokens", wrapper.CreateApiToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/tokens/{tokenId}", wrapper.RevokeApiToken)

@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { untrack, type Component } from 'svelte';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Archive from '@lucide/svelte/icons/archive';
 	import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
 	import LifeBuoy from '@lucide/svelte/icons/life-buoy';
@@ -261,7 +262,7 @@
 			icon: Inbox,
 			count: replica?.noteCount(null) ?? 0
 		},
-		// The daily note's row goes here.
+		{ href: resolve('/(app)/today'), label: 'Today', icon: CalendarDays },
 		{ href: resolve('/(app)/files'), label: 'Files', icon: Folder },
 		{ href: resolve('/(app)/archive'), label: 'Archive', icon: Archive },
 		{ href: resolve('/(app)/trash'), label: 'Trash', icon: Trash2 }
@@ -359,7 +360,8 @@
 							label={item.label}
 							icon={item.icon}
 							count={item.count}
-							current={page.url.pathname === item.href}
+							current={page.url.pathname === item.href ||
+								page.url.pathname.startsWith(`${item.href}/`)}
 							{collapsed}
 							{...item.href === resolve('/(app)/unfiled') ? carrying.place(null) : {}}
 						/>

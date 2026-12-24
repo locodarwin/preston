@@ -269,6 +269,8 @@ func (g *gen) paths(entities []syncer.EntityInfo) string {
 		if !e.ServerCreated {
 			desc := fmt.Sprintf("Makes %s %s through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other %s. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.", article(one), one, one)
 			switch {
+			case e.Type == "Note":
+				desc += " One with a day is the caller's note for it: if they have one, that is answered with 200 as it is, and nothing in it changes. If it is in the trash, the answer is 409."
 			case e.MayBeDrawn:
 				desc += fmt.Sprintf(" One whose ID is made from %s answers 200 with the row it has when it is made again, changed as given and brought back if it was deleted.", e.MadeFrom)
 			case e.MadeFrom != "":

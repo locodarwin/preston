@@ -14,16 +14,18 @@
 	interface Props {
 		ws: string;
 		note: Note;
+		/** The fields of a note not made yet, which it will have. */
+		starts?: NoteField[];
 		locked: boolean;
 		/** Whether the row of names shows with none in it, ready for one. */
 		naming: boolean;
 		phone: boolean;
 	}
-	let { ws, note, locked, naming, phone }: Props = $props();
+	let { ws, note, starts, locked, naming, phone }: Props = $props();
 
 	const replica = $derived(engine.replica(ws));
 	const template = $derived(replica?.template(note.templateId));
-	const fields = $derived(replica?.noteFields(note.id) ?? []);
+	const fields = $derived(starts ?? replica?.noteFields(note.id) ?? []);
 	const named = $derived(naming || note.aliases.length > 0);
 	const choicesOf = (f: NoteField) => template?.fields.find((t) => t.id === f.fieldId)?.choices;
 

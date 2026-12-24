@@ -100,7 +100,10 @@
 			ed.setEditable(on);
 			ed.view.dom.setAttribute('aria-readonly', String(!on));
 			if (!on && md !== null) ed.commands.setContent(md, { contentType: 'markdown' });
-			if (on) ed.commands.focus('end');
+			if (!on) return;
+			// At once: Tiptap waits a frame, and a key typed before that would be a shortcut's.
+			ed.view.focus();
+			ed.commands.focus('end');
 		});
 	});
 

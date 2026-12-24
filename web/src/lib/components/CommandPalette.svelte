@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import SearchIcon from '@lucide/svelte/icons/search';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Archive from '@lucide/svelte/icons/archive';
 	import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
 	import FileText from '@lucide/svelte/icons/file-text';
@@ -16,6 +17,8 @@
 	import Settings from '@lucide/svelte/icons/settings';
 	import Tag from '@lucide/svelte/icons/tag';
 	import Sun from '@lucide/svelte/icons/sun';
+	import HardDrive from '@lucide/svelte/icons/hard-drive';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import SunMoon from '@lucide/svelte/icons/sun-moon';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Type from '@lucide/svelte/icons/type';
@@ -73,11 +76,14 @@
 
 	const commands: Item[] = [
 		registry('note.quick', Plus),
+		registry('note.today', CalendarDays),
 		registry('note.tag', Tag),
 		registry('subnotebook.new', Notebook),
 		registry('go.notebook', Notebook),
 		registry('go.unfiled', Inbox),
 		registry('go.files', Folder),
+		registry('go.space', HardDrive),
+		registry('go.tidy', Sparkles),
 		registry('go.tags', Tag),
 		registry('go.archive', Archive),
 		registry('go.trash', Trash2),

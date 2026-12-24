@@ -4,7 +4,8 @@
 // one there, both kept, or skipped), which can stand for the rest of the
 // batch. Each upload is pulled in once it lands, so it shows at once.
 
-import { freeName, sameName, sizeWords, type Picked } from './files';
+import { freeName, sameName, type Picked } from './files';
+import { sizeWords } from './sizes';
 import { engine } from './sync/engine.svelte';
 import type { StoredFile } from './sync/entities';
 import {

@@ -2,6 +2,7 @@
 	// The notes of a subnotebook in a tree, or a person's unfiled ones in a list,
 	// which folds away, beside the note shown. On a phone the list and the note
 	// take the screen in turn.
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
@@ -31,12 +32,15 @@
 		setNoteLock,
 		whatGoes
 	} from '../../sync/notes';
+	import { makeNote } from '../../sync/unmade';
 	import { toasts } from '../../toasts.svelte';
 	import { under } from '../../tree';
 	import { typing } from '../../ui.svelte';
 	import Button from '../Button.svelte';
 	import EmptyState from '../EmptyState.svelte';
+	import SheetButton from '../SheetButton.svelte';
 	import Splitter from '../Splitter.svelte';
+	import type { Days } from './days';
 	import { freshNote } from './fresh.svelte';
 	import { lastNote, rememberNote } from './lastNote';
 	import { leavesOthers } from './leaving';
@@ -65,25 +69,35 @@
 		/** The template asked for: its ID, or "list" for all of them. */
 		template?: string | null;
 		heading?: 'h1' | 'h2' | 'h3';
+		/** For this person's daily notes: the days, and the one shown (DailyNotes.svelte). */
+		days?: Days | null;
 		/** Goes elsewhere here, by its address; resolves once it is shown. */
 		go: (
 			to: { note?: string | null; template?: string | null; thread?: null },
 			replace?: boolean
 		) => Promise<void> | void;
 	}
-	let { ws, subnotebookId, noteId, template = null, heading = 'h2', go }: Props = $props();
+	let {
+		ws,
+		subnotebookId,
+		noteId,
+		template = null,
+		heading = 'h2',
+		days = null,
+		go
+	}: Props = $props();
 
 	const phoneQuery = new MediaQuery('max-width: 720px');
 	const phone = $derived(phoneQuery.current);
 	const replica = $derived(engine.replica(ws));
 	/** Templates are the whole notebook's, so its guests only use them. */
 	const organize = $derived(!session.notebook || canOrganize(session.notebook.role));
-	const editable = $derived(mayEdit(ws, subnotebookId));
-	const unfiled = $derived(subnotebookId === null);
-	const notes = $derived(replica?.notes(subnotebookId) ?? []);
+	const editable = $derived(!!days || mayEdit(ws, subnotebookId));
+	const unfiled = $derived(!days && subnotebookId === null);
+	const notes = $derived(days?.list ?? replica?.notes(subnotebookId) ?? []);
 	/** In the order they are listed. */
 	const listed = $derived(unfiled ? (replica?.unfiled() ?? []) : notes);
-	const place = $derived(replica ? placeName(replica, subnotebookId) : '');
+	const place = $derived(days ? 'Daily notes' : replica ? placeName(replica, subnotebookId) : '');
 	const emptyHint = $derived(
 		unfiled
 			? 'A quick note starts here, and stays until you move it to a subnotebook.'
@@ -96,6 +110,7 @@
 	// first. A phone starts with the list.
 	const note = $derived.by((): Note | undefined => {
 		if (template) return undefined;
+		if (days) return days.note;
 		// One that someone moves elsewhere stays open: it may be in the middle of a sentence.
 		const at = untrack(() => shown);
 		const moved = at && (noteId ? noteId === at : !phone) ? replica?.note(at) : undefined;
@@ -110,14 +125,15 @@
 		);
 	});
 	$effect(() => {
-		if (note && note.subnotebookId === subnotebookId) rememberNote(where, note.id);
+		if (note && !days && note.subnotebookId === subnotebookId) rememberNote(where, note.id);
 	});
 	/** The note on the screen, unless it is this person who takes it elsewhere. */
 	let shown: string | null = null;
 	let told: string | null = null;
 	$effect(() => {
 		shown = note?.id ?? null;
-		const to = note && note.subnotebookId !== subnotebookId ? note.subnotebookId : undefined;
+		const to =
+			note && !days && note.subnotebookId !== subnotebookId ? note.subnotebookId : undefined;
 		if (to === undefined || !note || !replica) return void (told = null);
 		if (told === `${note.id} ${to}`) return;
 		told = `${note.id} ${to}`;
@@ -125,7 +141,7 @@
 	});
 	/** The notes beside one: those here, or those where it was moved to. */
 	const beside = (p: Note): Note[] =>
-		p.subnotebookId === subnotebookId ? notes : (replica?.notes(p.subnotebookId) ?? []);
+		!days && p.subnotebookId === subnotebookId ? notes : (replica?.notes(p.subnotebookId) ?? []);
 	// Words of this person's that lose their place on a note are kept, the note open or not.
 	$effect(() => {
 		const notebook = ws;
@@ -152,7 +168,9 @@
 			return null;
 		}
 	}
-	const listShown = $derived(phone ? !note && !template && !noteId : treeOpen);
+	const listShown = $derived(
+		phone ? (days ? days.listed : !note && !noteId) && !template : treeOpen
+	);
 	let view = $state<{
 		flush(): Promise<void>;
 		rename(): void;
@@ -161,6 +179,7 @@
 	}>();
 	let hideButton = $state<HTMLButtonElement>();
 	async function toggleTree() {
+		if (phone && days) return void days.showList();
 		if (phone) return void go({ note: null, template: null, thread: null });
 		treeOpen = !treeOpen;
 		try {
@@ -201,7 +220,8 @@
 		if (found) announce(`${found.length} ${found.length === 1 ? 'note' : 'notes'} found`, 500);
 	});
 
-	const open = (id: string) => go({ note: id, template: null, thread: null });
+	const open = (id: string) =>
+		days ? days.open(id) : go({ note: id, template: null, thread: null });
 	const openTemplates = (id = 'list') => go({ template: id });
 
 	// Making a note. One in Unfiled starts at once; one in a subnotebook asks what
@@ -213,24 +233,30 @@
 		await open(id);
 	}
 	async function newNote(over: Note | null) {
+		if (days && !over) return days.showToday();
 		// Under one that was moved elsewhere while it was open: there.
-		if (over && over.subnotebookId !== subnotebookId)
+		if (!days && over && over.subnotebookId !== subnotebookId)
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- placeHref resolves it
 			return void goto(placeHref(over.subnotebookId, over.id));
 		if (!editable) return;
-		if (!unfiled) return void (making = { under: over });
-		await made(await createNote(ws, { subnotebookId, parentId: over?.id ?? null }), false, '');
+		if (days && over) makeNote(over.id);
+		if (over ? over.subnotebookId : !unfiled) return void (making = { under: over });
+		await made(
+			await createNote(ws, { subnotebookId: null, parentId: over?.id ?? null }),
+			false,
+			''
+		);
 	}
 	/** A note beside the one shown, or under it when that is a note of notes. */
 	function newHere() {
-		if (unfiled) return void newNote(null);
+		if (unfiled || days) return void newNote(null);
 		const kids = note && notes.some((p) => p.parentId === note.id);
 		void newNote((kids ? note : notes.find((p) => p.id === note?.parentId)) ?? null);
 	}
 
 	// Picking several, to move or delete them together.
 	const picking = new Picking(
-		() => (!editable ? [] : unfiled ? listed : treeOrder(notes)),
+		() => (!editable ? [] : unfiled || days ? listed : treeOrder(notes)),
 		(n) => announce(n ? `${n} selected` : 'None selected')
 	);
 	const pick = $derived(editable ? picking : null);
@@ -245,8 +271,9 @@
 			pickBar()
 		);
 	function tagOne(p: Note, by: Element | null) {
-		if (isLocked(p)) toasts.show(LOCKED_MESSAGE);
-		else askTags([p.id], by);
+		if (isLocked(p)) return void toasts.show(LOCKED_MESSAGE);
+		makeNote(p.id);
+		askTags([p.id], by);
 	}
 	/** Those picked, else the note the keyboard is on in the list, else the one shown. */
 	function tagHere() {
@@ -331,7 +358,8 @@
 		const parentId = to.note?.id ?? null;
 		const were = what.some((p) => picking.has(p.id));
 		const elsewhere = 'name' in to || moved.some((p) => p.subnotebookId !== to.subnotebookId);
-		const leaves = elsewhere && gone.leaves ? note : undefined;
+		// A day is shown wherever its note is.
+		const leaves = elsewhere && gone.leaves && !days ? note : undefined;
 		const next = elsewhere ? rowAfter(ids) : undefined;
 		if (note && ids.has(note.id)) await view?.flush();
 		if (leaves) shown = null;
@@ -401,7 +429,7 @@
 		);
 		await done;
 		settle(were, stayed);
-		if (leaves)
+		if (leaves && !note?.day)
 			await go(
 				{ note: moved.length === 1 ? moved[0].parentId : null, template: null, thread: null },
 				true
@@ -550,11 +578,12 @@
 <svelte:window onkeydown={keys} />
 
 {#snippet list(pick: Picking | null = null)}
-	{#if unfiled}
+	{#if unfiled || days}
 		<NoteList
 			notes={listed}
 			current={note?.id ?? null}
-			label="Unfiled notes"
+			label={days ? 'Days' : 'Unfiled notes'}
+			under={days?.under}
 			{colors}
 			menuOf={noteMenu}
 			{pick}
@@ -607,9 +636,16 @@
 				<svelte:element this={phone ? heading : 'span'} class="name"
 					>{unfiled
 						? `${notes.length.toLocaleString('en-US')} ${notes.length === 1 ? 'note' : 'notes'}`
-						: 'Notes'}</svelte:element
+						: days
+							? 'Days'
+							: 'Notes'}</svelte:element
 				>
-				{#if editable && !unfiled && notes.length}
+				{#if days?.menu}
+					<SheetButton class="tool" label="More for daily notes" sheet={phone} menu={days.menu}
+						><Ellipsis size={phone ? 20 : 15} /></SheetButton
+					>
+				{/if}
+				{#if editable && !unfiled && !days && notes.length}
 					<button
 						class="tool"
 						type="button"
@@ -626,8 +662,8 @@
 					<button
 						class="tool new"
 						type="button"
-						aria-label="New note"
-						title="New note"
+						aria-label={days ? "Today's note" : 'New note'}
+						title={days ? "Today's note" : 'New note'}
 						onclick={newHere}><Plus size={phone ? 20 : 15} /></button
 					>
 				{/if}
@@ -683,9 +719,9 @@
 					{@render list(pick)}
 				{:else}
 					<p class="none">
-						No notes yet.
+						{days ? 'No days yet. The first starts with what you write today.' : 'No notes yet.'}
 						<!-- A phone has only this list, with nothing beside it to say what goes here. -->
-						{#if phone}
+						{#if phone && !days}
 							{emptyHint}
 							{#if editable}<Button variant="primary" onclick={() => void newNote(null)}
 									>Write the first note</Button
@@ -751,6 +787,9 @@
 			ontag={tagOne}
 			ontemplate={organize ? (id) => void openTemplates(id) : undefined}
 			tree={list}
+			unmade={days?.unmade}
+			over={days?.over}
+			end={days?.end}
 		/>
 	{:else if !listShown || !phone}
 		<div class="screen">
@@ -759,7 +798,9 @@
 					<Button onclick={() => void toggleTree()}>Show the list of notes</Button>
 				</p>
 			{/if}
-			{#if noteId && missing?.deletedAt}
+			{#if days && !noteId}
+				{@render days.gone?.()}
+			{:else if noteId && missing?.deletedAt}
 				<EmptyState
 					page={heading === 'h1'}
 					title="This note is in the trash"
@@ -804,12 +845,12 @@
 
 <CarriedNotes />
 
-{#if making && subnotebookId !== null}
+{#if making && (making.under?.subnotebookId ?? subnotebookId) !== null}
 	{@const m = making}
 	{#await part( () => import('./NewNote.svelte'), () => (making = null) ) then { default: NewNote }}
 		<NewNote
 			{ws}
-			{subnotebookId}
+			subnotebookId={(m.under?.subnotebookId ?? subnotebookId)!}
 			under={m.under}
 			onclose={() => (making = null)}
 			onmade={(id, named, body) => void made(id, named, body)}

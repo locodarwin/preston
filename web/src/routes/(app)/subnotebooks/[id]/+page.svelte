@@ -10,6 +10,8 @@
 	import PlaceHead from '#lib/components/PlaceHead.svelte';
 	import SubnotebookTabs from '#lib/components/SubnotebookTabs.svelte';
 	import { subnotebookActions } from '#lib/contextMenu.svelte.js';
+	import { isDailyHome } from '#lib/daily/where.js';
+	import { dayHref } from '#lib/notes.js';
 	import { pagePart } from '#lib/pagePart.js';
 	import { mayEdit, mayRun } from '#lib/subnotebookRole.js';
 	import { session } from '#lib/session.svelte.js';
@@ -29,6 +31,19 @@
 	});
 	/** A note open on a phone has the screen, with its own way back to the list, and is what the page is about. */
 	const reading = $derived(phone.current && tab === 'notes' && !!(asked || template));
+
+	// The one that this person's daily notes are in has a page of its own, but for its files.
+	$effect(() => {
+		if (!subnotebook || subnotebook.deletedAt || tab === 'files' || template) return;
+		if (!isDailyHome(ws, subnotebook.id)) return;
+		const day = engine.replica(ws)?.note(asked ?? '')?.day ?? null;
+		// With what a notification or a link to a heading points at.
+		const thread = asked && page.url.searchParams.get('thread');
+		const on = thread ? `&thread=${encodeURIComponent(thread)}` : '';
+		const to = dayHref(day, asked) + on + page.url.hash;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- dayHref resolves it
+		void goto(to, { replace: true });
+	});
 
 	/** Goes elsewhere in the subnotebook, by its address. */
 	function go(to: Record<string, string | null>, replace = false) {

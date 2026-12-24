@@ -3,6 +3,7 @@
 	import Notebook from '@lucide/svelte/icons/notebook';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { isDailyHome } from '../daily/where';
 	import { menu, subnotebookActions } from '../contextMenu.svelte';
 	import { subnotebookColor } from '../subnotebookColor';
 	import { canOrganize } from '../roles';
@@ -14,7 +15,10 @@
 	import { carrying } from './notes/carrying.svelte';
 
 	const ws = $derived(session.notebook?.id ?? '');
-	const subnotebooks = $derived(engine.replica(ws)?.subnotebooks() ?? []);
+	const subnotebooks = $derived(
+		// Daily notes have Today, further up.
+		(engine.replica(ws)?.subnotebooks() ?? []).filter((p) => !isDailyHome(ws, p.id))
+	);
 	const organize = $derived(!session.notebook || canOrganize(session.notebook.role));
 </script>
 

@@ -111,6 +111,17 @@
 		{/if}
 	</section>
 
+	<section class="half">
+		<h2>Tidy up</h2>
+		<p class="hint">Find links that lead nowhere, missing files and empty notes.</p>
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, with the notebook after it -->
+		<p class="to">
+			<a href={`${resolve('/(app)/tidy')}?ws=${ws.id}`}>Tidy {ws.name}</a>
+			<a href={`${resolve('/(app)/files/space')}?ws=${ws.id}`}>See what takes up room</a>
+		</p>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+	</section>
+
 	{#if !ws.isPersonal}
 		<section class="half">
 			<h2>Your membership</h2>
@@ -144,3 +155,20 @@
 		{/if}
 	{/if}
 {/if}
+
+<style>
+	.to {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-4);
+		margin: 0;
+	}
+	.to a {
+		display: inline-flex;
+		align-items: center;
+		color: var(--accent-text);
+	}
+	.to a:hover {
+		text-decoration: underline;
+	}
+</style>

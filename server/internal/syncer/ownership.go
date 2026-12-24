@@ -315,6 +315,9 @@ func (s *Service) handOver(ctx context.Context, notebookID, subnotebookID, toID,
 		if p.values["owner_id"] == toID {
 			return nil
 		}
+		if owner, _ := p.values["owner_id"].(string); by != "" && isDaily(subnotebookID, notebookID, owner) {
+			return apperr.New(apperr.Invalid, "Daily notes are one person's own. Move the notes to a subnotebook and hand that over.")
+		}
 		done = true
 		reset, err = s.give(ctx, q, tx, p, HandedOver{NotebookID: notebookID, To: toID, By: by}, true)
 		return err
@@ -583,6 +586,16 @@ func (s *Service) dropSubnotebook(ctx context.Context, q store.Queries, tx *sql.
 	reset, err := leaveNotebook(ctx, q, notebookID, subnotebookID)
 	if err != nil {
 		return nil, err
+	}
+	// Other people's daily notes that were moved into it.
+	days, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT id FROM notes WHERE subnotebook_id = ? AND day IS NOT NULL"), subnotebookID)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range days {
+		if err := s.rememberDay(ctx, tx, notebookID, id, s.now()); err != nil {
+			return nil, err
+		}
 	}
 	_, err = tx.ExecContext(ctx, rebind(d.Dialect, "DELETE FROM subnotebooks WHERE id = ?"), subnotebookID)
 	return reset, err

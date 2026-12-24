@@ -6,8 +6,8 @@
 //   in all; the worker keeps its core and the kinds most used (flowchart,
 //   sequence, state, class and entity relationship) with the app, and each
 //   of the rest once it is first drawn.
-// - Files' viewer of PDFs, with pdf.js and its worker: none of it is kept
-//   until a PDF is opened.
+// - Files' viewers of PDFs, with pdf.js and its worker, and of Word documents,
+//   with docx-preview: neither is kept until one of its files is opened.
 //
 // And writes _app/parts.json, the list of the rest.
 //
@@ -33,7 +33,7 @@ const COMMON =
 	/node_modules\/mermaid\/dist\/chunks\/[^/]+\/(flowDiagram|sequenceDiagram|stateDiagram(-v2)?|classDiagram(-v2)?|erDiagram|dagre)-[A-Z0-9]+\.mjs$/;
 // Files' viewers that load their own libraries.
 const VIEWERS = keys.filter((k) =>
-	/src\/lib\/components\/files\/viewers\/PdfView\.svelte$/.test(k)
+	/src\/lib\/components\/files\/viewers\/(Pdf|Word)View\.svelte$/.test(k)
 );
 
 /** Every module reached from these, by static imports and, if asked, dynamic ones. */

@@ -2,6 +2,7 @@
 	// The notebook's own page: its subnotebooks. A phone, which has no sidebar, gets
 	// the sidebar's rows above them.
 	import Archive from '@lucide/svelte/icons/archive';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Folder from '@lucide/svelte/icons/folder';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -13,6 +14,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import SubnotebookTable from '#lib/components/notebook/SubnotebookTable.svelte';
 	import { menu, searchActions } from '#lib/contextMenu.svelte.js';
+	import { isDailyHome } from '#lib/daily/where.js';
 	import { searchHref, UNFILED } from '#lib/notes.js';
 	import { canOrganize } from '#lib/roles.js';
 	import { session } from '#lib/session.svelte.js';
@@ -24,7 +26,9 @@
 	const ws = $derived(session.notebook?.id ?? '');
 	const name = $derived(session.notebook?.name ?? 'Notebook');
 	const replica = $derived(engine.replica(ws));
-	const subnotebooks = $derived(replica?.subnotebooks() ?? []);
+	const subnotebooks = $derived(
+		(replica?.subnotebooks() ?? []).filter((p) => !isDailyHome(ws, p.id))
+	);
 	const searches = $derived(replica?.searches() ?? []);
 	const organize = $derived(!session.notebook || canOrganize(session.notebook.role));
 	const places = $derived([
@@ -34,6 +38,7 @@
 			icon: Inbox,
 			count: replica?.noteCount(null) ?? 0
 		},
+		{ href: resolve('/(app)/today'), label: 'Today', icon: CalendarDays, count: 0 },
 		{ href: resolve('/(app)/files'), label: 'Files', icon: Folder, count: 0 },
 		{ href: resolve('/(app)/archive'), label: 'Archive', icon: Archive, count: 0 },
 		{ href: resolve('/(app)/trash'), label: 'Trash', icon: Trash2, count: 0 }

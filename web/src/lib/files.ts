@@ -7,7 +7,8 @@ import { formatClock, formatDate } from './dates';
 import type { PaletteColor } from './theme/palette';
 
 /** What opens a file: each kind has its viewer, loaded only when one opens. */
-export type FileKind = 'pdf' | 'image' | 'markdown' | 'text' | 'audio' | 'video' | 'other';
+export type FileKind =
+	'pdf' | 'word' | 'excel' | 'image' | 'markdown' | 'text' | 'audio' | 'video' | 'other';
 
 /** A file's extension, lower case, without the dot; '' when it has none. */
 export function extensionOf(name: string): string {
@@ -16,6 +17,9 @@ export function extensionOf(name: string): string {
 	return dot > 0 ? base.slice(dot + 1).toLowerCase() : '';
 }
 
+// Not the kinds of before 2007, .doc and .xls, which are something else altogether.
+const WORD = new Set(['docx', 'docm', 'dotx', 'dotm']);
+const EXCEL = new Set(['xlsx', 'xlsm', 'xltx', 'xltm']);
 const IMAGES = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp', 'ico']);
 const AUDIO = new Set(['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac', 'opus', 'weba']);
 const VIDEO = new Set(['mp4', 'webm', 'ogv', 'mov', 'm4v']);
@@ -78,6 +82,8 @@ export function kindOf(name: string, mime = ''): FileKind {
 	const ext = extensionOf(name);
 	const base = (name.split('/').pop() ?? '').toLowerCase();
 	if (ext === 'pdf' || mime === 'application/pdf') return 'pdf';
+	if (WORD.has(ext)) return 'word';
+	if (EXCEL.has(ext)) return 'excel';
 	if (ext === 'md' || ext === 'markdown' || mime === 'text/markdown') return 'markdown';
 	if (IMAGES.has(ext) || (mime.startsWith('image/') && !ext)) return 'image';
 	if (AUDIO.has(ext) || mime.startsWith('audio/')) return 'audio';
@@ -107,6 +113,8 @@ export const editable = (kind: FileKind) => kind === 'text' || kind === 'markdow
 /** What a kind is called, for the details and screen readers. */
 export const KIND_NAMES: Record<FileKind, string> = {
 	pdf: 'PDF',
+	word: 'Word document',
+	excel: 'Excel workbook',
 	image: 'Picture',
 	markdown: 'Markdown',
 	text: 'Text',
@@ -117,6 +125,8 @@ export const KIND_NAMES: Record<FileKind, string> = {
 
 const BADGE_COLORS: Record<FileKind, PaletteColor | null> = {
 	pdf: 'red',
+	word: 'blue',
+	excel: 'green',
 	image: 'amber',
 	markdown: 'purple',
 	text: 'cyan',
@@ -133,17 +143,6 @@ export function badgeOf(name: string, mime = ''): { text: string; color: Palette
 	if (lower.endsWith('.tar.gz')) text = 'tar.gz';
 	if (!text) text = kind === 'other' ? 'file' : kind;
 	return { text: text.slice(0, 6).toUpperCase(), color: BADGE_COLORS[kind] };
-}
-
-/** A number of bytes as people read it. */
-export function sizeWords(n: number): string {
-	if (n < 1024) return `${n} B`;
-	if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
-	if (n < 1024 * 1024 * 1024) {
-		const mb = n / 1024 / 1024;
-		return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
-	}
-	return `${(n / 1024 / 1024 / 1024).toFixed(1)} GB`;
 }
 
 /** The name and the extension (with its dot), as "Plan" and ".docx". */

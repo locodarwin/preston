@@ -15,6 +15,8 @@ describe('places', () => {
 			'/unfiled',
 			'/files',
 			'/archive',
+			'/files/space',
+			'/tidy',
 			'/trash',
 			'/tags',
 			'/tags/house/roof'

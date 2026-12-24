@@ -15,8 +15,10 @@
 		menuOf?: MenuSource;
 		tabs?: Snippet;
 		tools?: Snippet;
+		/** At the far end, on a wide screen. */
+		end?: Snippet;
 	}
-	let { title, phone, only = '', menuOf, tabs, tools }: Props = $props();
+	let { title, phone, only = '', menuOf, tabs, tools, end }: Props = $props();
 </script>
 
 <header class="page" class:wide={!phone} use:menu={menuOf ?? (() => null)}>
@@ -28,11 +30,15 @@
 	<h1>{title}</h1>
 	{#if only}<LockChip label={only} />{/if}
 	{#if tabs && !phone}{@render tabs()}{/if}
-	{#if tools}<div class="tools" class:apart={!tabs || phone}>{@render tools()}</div>{/if}
+	{#if tools}<div class="tools" class:apart={(!tabs && !end) || phone}>{@render tools()}</div>{/if}
+	{#if end && !phone}<div class="end">{@render end()}</div>{/if}
 </header>
 {#if tabs && phone}{@render tabs()}{/if}
 
 <style>
+	.end {
+		margin-left: auto;
+	}
 	.page {
 		flex: none;
 		padding: 0 var(--space-3) 0 var(--space-5);

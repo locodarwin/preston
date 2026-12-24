@@ -70,6 +70,7 @@ function toPage(r: Row): Note {
 		createdBy: text(v.created_by),
 		createdAt: hlcTime(r.clocks.created_by),
 		templateId: textOrNull(v.template_id),
+		day: textOrNull(v.day),
 		title: text(v.title),
 		body: text(v.body),
 		aliases: texts(v.aliases),
@@ -184,6 +185,8 @@ export interface Op {
 	restore?: true;
 	/** Puts a note in the trash only if the server finds nothing in it. */
 	ifBlank?: true;
+	/** With ifBlank: the note's history stays. */
+	keepHistory?: true;
 }
 
 export interface OpResult {
@@ -567,6 +570,18 @@ export class Replica {
 			(a, b) =>
 				(a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0) || bySortKey(b, a)
 		);
+	}
+
+	/** The same as notes. */
+	liveNoteList(): Note[] {
+		return this.liveNotes().map(toPage);
+	}
+
+	/** The live daily notes, but for those of a subnotebook in the trash. */
+	dayNotes(): Note[] {
+		return this.liveNotes()
+			.filter((r) => typeof r.values.day === 'string')
+			.map(toPage);
 	}
 
 	/** How many live notes a place has. */

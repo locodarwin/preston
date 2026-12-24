@@ -127,7 +127,9 @@ const (
 )
 
 // noteNameDoc says what a note's name is.
-const noteNameDoc = "What the note is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either."
+const noteNameDoc = "What the note is called: its title, or while it has none the day it is the daily note of (Tuesday, December 22, 2026), the first line of its text, or Untitled note while there is no text either."
+
+const dayDoc = "The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes."
 
 // ownerDoc says whose a subnotebook is, for the API reference.
 const ownerDoc = "Whose it is: whoever made it, until they hand it to someone else (PUT /notebooks/{notebookId}/subnotebooks/{subnotebookId}/owner). In a subnotebook that is not private, the notebook's owners and admins can do what its owner can."
@@ -216,6 +218,7 @@ var entities = map[string]*entity{
 			{name: "parent_id", kind: kRef, ref: "note", nullable: true, doc: "The note it is under, in the same place, or null at the top. Notes go 64 deep at most."},
 			{name: "created_by", kind: kSelf, required: true, immutable: true},
 			{name: "changed_by", kind: kUser, nullable: true, serverSet: true, doc: changedByDoc},
+			{name: "day", kind: kString, nullable: true, immutable: true, max: 10, check: validDay, doc: dayDoc},
 			{name: "template_id", kind: kRef, ref: "note_template", nullable: true, doc: "The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note."},
 			{name: "title", kind: kString, max: 200, def: "", doc: "The title it was given, or empty. name says what it is called without one."},
 			{name: "body", kind: kText, max: 1_000_000, def: "", doc: noteBodyDoc},

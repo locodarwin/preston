@@ -23,6 +23,12 @@ export function placeHref(subnotebookId: string | null, noteId?: string | null):
 	return noteId ? `${base}?note=${noteId}` : base;
 }
 
+/** A day's note, or another one among the daily notes. */
+export function dayHref(day: string | null, noteId?: string | null): string {
+	const base = resolve('/(app)/today');
+	return day ? `${base}?day=${day}` : noteId ? `${base}?note=${noteId}` : base;
+}
+
 /** Where a note is shown now, or null for a note this device does not have. */
 export function noteAddress(replica: Replica, noteId: string): string | null {
 	const note = replica.note(noteId);
@@ -35,8 +41,10 @@ export const tagHref = (tag = ''): string => resolve('/(app)/tags/[...tag]', { t
 /** The address of a saved search. */
 export const searchHref = (id: string): string => resolve('/(app)/searches/[id]', { id });
 
-/** What a note is called: its title, or the first line of its text. */
-export const noteTitle = (note: Pick<Note, 'title' | 'body'>): string => shownName(note);
+/** What a note is called: its title, a daily note's day, or the first line of its text. */
+export const noteTitle = (
+	note: Pick<Note, 'title' | 'body'> & Partial<Pick<Note, 'day'>>
+): string => shownName(note);
 
 /** What a note's place is called: a subnotebook's name, one in the trash too, or Unfiled. */
 export function placeName(replica: Replica, subnotebookId: string | null): string {

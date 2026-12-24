@@ -70,6 +70,9 @@ type Op struct {
 	// IfBlank says a note is to go in the trash, or a field off its note, only if there
 	// is nothing in it, which the server decides (blank.go).
 	IfBlank bool `json:"ifBlank,omitempty"`
+	// KeepHistory has a note that goes for having nothing in it keep its history, as
+	// any other in the trash does: Tidy, which did not see it emptied, says so.
+	KeepHistory bool `json:"keepHistory,omitempty"`
 
 	// trusted ops come from the server itself (an upload creating its
 	// attachment row) and may set server-only fields.
@@ -857,14 +860,33 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	if r.exists && r.notebookID == notebookID && isEmptied(e, r) {
 		// Gone for good, but for a picture: what is written in it is refused as for
 		// any other that is gone, and the device keeps it.
+		if op.synced() && makesDaily(e, op, notebookID, v.userID) {
+			return usedUp()
+		}
 		taken, before = true, members
 		r = &row{id: op.ID, values: map[string]any{}, clocks: map[string]string{}}
+	}
+	if op.synced() && makesDaily(e, op, notebookID, v.userID) {
+		gone := r.exists && r.notebookID != notebookID
+		if !r.exists {
+			if gone, err = isGoneDay(ctx, tx, d.Dialect, r.id); err != nil {
+				return err
+			}
+		}
+		if gone {
+			return usedUp()
+		}
 	}
 	if r.exists && (e.privateTo != "" || r.notebookID == notebookID) && !v.sees(before) {
 		// Nobody is to learn what is in a list of someone else's, or a
 		// subnotebook they are not in, where the ID of a word can be worked out to ask
 		// for it: the op goes as it would on a row that is not there, until
 		// it would be saved.
+		if op.synced() && makesDaily(e, op, notebookID, v.userID) {
+			// It is worked out from who they are, and so no news to them: the note of their
+			// day that someone moved out of their sight.
+			return usedUp()
+		}
 		taken, before = true, members
 		r = &row{id: op.ID, values: map[string]any{}, clocks: map[string]string{}}
 	}
@@ -1014,6 +1036,9 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	}
 	if e.name == "subnotebook" {
 		v.ownNew(r, op, &accepted, &news)
+		if err := s.keepDailyPrivate(ctx, tx, v, r, op, notebookID, &accepted, &news); err != nil {
+			return err
+		}
 	}
 	// Who may write it comes first: a refusal after looking at what the
 	// row names (does that note exist, what is it called) would tell
@@ -1040,7 +1065,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		if err := checkOneList(e, r); err != nil {
 			return err
 		}
-		return checkNewID(e, r, notebookID, !op.trusted && !op.derived && !op.serverID)
+		return checkNewID(e, r, notebookID, v.userID, !op.trusted && !op.derived && !op.serverID)
 	}
 	if hidden != nil && v.inNotebook() {
 		if err := wellMade(); err != nil {
@@ -1106,7 +1131,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	if e.name == "note" && len(news) > 0 && !touched.IsZero() {
 		nowChangedBy(v.userID, r, clock, op.derived, &accepted)
 	}
-	nothing, err := wasNothing(ctx, tx, d.Dialect, e, r)
+	nothing, err := wereNothing(ctx, tx, d.Dialect, e, r)
 	if err != nil {
 		return err
 	}
@@ -1166,10 +1191,15 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			return err
 		}
 	}
-	if err := s.afterApply(ctx, q, tx, v, notebookID, e, r, accepted, news, previous, !r.exists, op, now); err != nil || nothing == "" {
+	if err := s.afterApply(ctx, q, tx, v, notebookID, e, r, accepted, news, previous, !r.exists, op, now); err != nil {
 		return err
 	}
-	return s.wake(ctx, q, tx, v.userID, notebookID, nothing, op.HLC, after, now)
+	for _, id := range nothing {
+		if err := s.wake(ctx, q, tx, v.userID, notebookID, id, op.HLC, after, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // follow sets fields on a row as part of what an op of hlc did to another,

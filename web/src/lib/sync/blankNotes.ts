@@ -8,28 +8,7 @@ import { engine } from './engine.svelte';
 import { FRAGMENT } from './liveBody';
 import { waiting } from './waiting.svelte';
 
-/** What makes each note that is open and not made yet. */
-const unmade = new Map<string, () => void>();
-
-/**
- * Says that a note open here is made only once there is something in it: whoever
- * puts something there calls makeNote first. Returns how to say it no longer is.
- */
-export function notMadeYet(noteId: string, make: () => void): () => void {
-	unmade.set(noteId, make);
-	return () => {
-		if (unmade.get(noteId) === make) unmade.delete(noteId);
-	};
-}
-
-export const isUnmade = (noteId: string): boolean => unmade.has(noteId);
-
-/** Makes a note that is about to have something, if it isn't there yet. It is there when this returns. */
-export function makeNote(noteId: string) {
-	const make = unmade.get(noteId);
-	unmade.delete(noteId);
-	make?.();
-}
+export { isUnmade, makeNote, notMadeYet } from './unmade';
 
 /**
  * The parts of a text that say nothing by themselves: a paragraph, or a list with
@@ -64,11 +43,24 @@ function holdsNothing(part: XmlFragment): boolean {
 }
 
 /**
+ * What a text says and how, but for its empty lines: the editor puts one under a heading, and
+ * they are nothing that anyone wrote.
+ */
+export function saidIn(text: XmlFragment): string {
+	return text
+		.toArray()
+		.filter((p) => !('nodeName' in p) || p.nodeName !== 'paragraph' || !holdsNothing(p))
+		.map(String)
+		.join('');
+}
+
+/**
  * Whether a note has nothing but its text, as far as this device knows: no title or
  * other name, no picture or lock, nothing on it or on its way, and no note under it. Its
- * tags are not looked at: they are about what is in it.
+ * tags are not looked at: they are about what is in it. For many notes at once, give what
+ * parentsIn found.
  */
-export function hasOnlyText(ws: string, noteId: string): boolean {
+export function hasOnlyText(ws: string, noteId: string, parents?: Set<string>): boolean {
 	const replica = engine.replica(ws);
 	const note = replica?.note(noteId);
 	if (!replica || !note) return true;
@@ -82,8 +74,16 @@ export function hasOnlyText(ws: string, noteId: string): boolean {
 		!replica
 			.rowsOnNote(noteId)
 			.some((r) => r.entity !== 'note_update' && r.values.deleted_at == null) &&
-		!replica.everyNote(note.subnotebookId).some((p) => p.parentId === noteId)
+		!(parents ?? parentsIn(ws, note.subnotebookId)).has(noteId)
 	);
+}
+
+/** The notes of a subnotebook, or of Unfiled, that have another under them, one in the trash too. */
+export function parentsIn(ws: string, subnotebookId: string | null): Set<string> {
+	const parents = new Set<string>();
+	for (const n of engine.replica(ws)?.everyNote(subnotebookId) ?? [])
+		if (n.parentId) parents.add(n.parentId);
+	return parents;
 }
 
 /**

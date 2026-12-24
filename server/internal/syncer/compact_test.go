@@ -149,9 +149,10 @@ func TestCheckSchema(t *testing.T) {
 // The tags of notes and templates came in 1: an app from before them names none, so its
 // edits leave them alone (TestAnOlderDeviceLeavesTagsAlone, TestTagsOfATemplateMerge).
 // Then who last changed a note, which only the server sets, and saved searches, which such
-// an app passes over.
+// an app passes over. Then the day of a daily note, which such an app neither sends nor
+// changes: it shows the note as one without a title (TestADayOnAnOlderDevice).
 var fingerprints = map[int]string{
-	1: "3a56bfbc420fcdf1",
+	1: "bbeda53da65649a5",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

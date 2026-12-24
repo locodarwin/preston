@@ -2,13 +2,37 @@
 // notes to link to, or a new one under this, and
 // narrows them as more is typed.
 import type { Editor } from '@tiptap/core';
-import { noteHref, noteTitle, whereIs } from '../notes';
+import { formatDate } from '../dates';
+import { fullName, squeeze, type Named } from '../noteName';
+import { noteHref, whereIs } from '../notes';
 import type { Replica } from '../sync/replica.svelte';
+
+/** The ways of writing a day that the server knows (notename.OfDay). */
+const KNOWN = (['month-day', 'day-month', 'iso'] as const).map((dateFormat) => ({
+	...{ dateFormat, weekStart: 'auto', clock: 'auto' }
+})) as Parameters<typeof formatDate>[2][];
+
+/**
+ * What a new link to a note says: its full name, which the server changes as the note gets
+ * another. It knows a day in English only: shown any other way, the day is written as
+ * 2026-12-22, which reads the same everywhere.
+ */
+export function linkWords(note: Named): string {
+	const name = fullName(note);
+	if (!note.day || squeeze(note.title)) return name;
+	const day = note.day;
+	const isKnown = KNOWN.some(
+		(style) => formatDate(day, { weekday: 'long', month: 'long', year: true }, style) === name
+	);
+	return isKnown ? name : day;
+}
 
 /** A note a link can point at. */
 export interface LinkChoice {
 	id: string;
 	title: string;
+	/** What the link will say. */
+	words: string;
 	href: string;
 	/** Where it is: a subnotebook's name, or Unfiled. */
 	where: string;
@@ -53,7 +77,7 @@ export function linkChoices(
 		.allNotes()
 		.filter((note) => note.id !== except)
 		.map((note) => {
-			const title = noteTitle(note);
+			const title = fullName(note);
 			const ranks = [title, ...note.aliases].map((n) => rank(n, q)).filter((r) => r !== null);
 			return { note, title, r: ranks.length ? Math.min(...ranks) : null };
 		})
@@ -63,6 +87,7 @@ export function linkChoices(
 		.map(({ note, title }) => ({
 			id: note.id,
 			title,
+			words: linkWords(note),
 			href: noteHref(note),
 			where: whereIs(replica, note)
 		}));

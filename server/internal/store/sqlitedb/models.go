@@ -169,6 +169,12 @@ type Folder struct {
 	UpdatedAt     time.Time
 }
 
+type GoneDay struct {
+	ID         string
+	NotebookID string
+	GoneAt     time.Time
+}
+
 type InstanceSetting struct {
 	Key       string
 	Value     string
@@ -247,6 +253,7 @@ type Note struct {
 	UpdatedAt     time.Time
 	Tags          string
 	ChangedBy     sql.NullString
+	Day           sql.NullString
 }
 
 type NoteAttachment struct {

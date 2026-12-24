@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { api, call, messageOf, type Schemas } from '#lib/api/client.js';
 	import AdminStatus from '#lib/components/admin/AdminStatus.svelte';
-	import FileLimits from '#lib/components/admin/FileLimits.svelte';
 	import { FILES_OFFERED } from '#lib/filesOffered.js';
-	import InviteList from '#lib/components/admin/InviteList.svelte';
 	import UserList from '#lib/components/admin/UserList.svelte';
+	import { part } from '#lib/part.js';
 	import { session } from '#lib/session.svelte.js';
 	import { showFailure } from '#lib/signInAgain.js';
 	import { toasts } from '#lib/toasts.svelte.js';
@@ -143,7 +142,9 @@
 				Limits on what each notebook's Files hold, old versions and the trash included, and on any
 				one file. Empty is no limit. Files there already stay; only new uploads are held to them.
 			</p>
-			<FileLimits />
+			{#await part(() => import('#lib/components/admin/FileLimits.svelte')) then { default: FileLimits }}
+				<FileLimits />
+			{/await}
 		</section>
 	{/if}
 
@@ -167,6 +168,8 @@
 	<section>
 		<h2>Open invitations</h2>
 		<p class="hint">Every invitation not yet accepted, in every notebook.</p>
-		<InviteList {invites} oncancel={cancelInvite} />
+		{#await part(() => import('#lib/components/admin/InviteList.svelte')) then { default: InviteList }}
+			<InviteList {invites} oncancel={cancelInvite} />
+		{/await}
 	</section>
 {/if}

@@ -43,6 +43,9 @@ type Preferences struct {
 	// HideRead is whether the notifications panel leaves out the ones
 	// already read. Nothing is deleted: turned off, they show again.
 	HideRead bool `json:"hideRead"`
+	// DailyTemplates are the note templates that new daily notes start with, by
+	// the ID of the notebook. A notebook left out has none.
+	DailyTemplates map[string]string `json:"dailyTemplates"`
 }
 
 // The choices each preference allows, its default first.
@@ -62,7 +65,7 @@ func DefaultPreferences() Preferences {
 		Theme: themes[0], Scheme: schemes[0], Density: densities[0], FontSize: fontSizes[0],
 		WeekStart: weekStarts[0], DateFormat: dateFormats[0], Clock: clocks[0],
 		SingleKeyShortcuts: true, Shortcuts: map[string][]string{}, ThemeAnswers: []string{},
-		NoteToolbar: true,
+		NoteToolbar: true, DailyTemplates: map[string]string{},
 	}
 }
 
@@ -141,6 +144,21 @@ func (p *Preferences) set(key string, raw json.RawMessage) error {
 		}
 		p.ThemeAnswers = ids
 		return nil
+	case "dailyTemplates":
+		var templates map[string]string
+		if json.Unmarshal(raw, &templates) != nil || len(templates) > maxDailyTemplates {
+			return fail(Invalid, "dailyTemplates must map up to %d notebook ids to template ids.", maxDailyTemplates)
+		}
+		for notebook, id := range templates {
+			if !themeIDPattern.MatchString(notebook) || !themeIDPattern.MatchString(id) {
+				return fail(Invalid, "dailyTemplates must map notebook ids to template ids.")
+			}
+		}
+		if templates == nil {
+			templates = map[string]string{}
+		}
+		p.DailyTemplates = templates
+		return nil
 	case "shortcuts":
 		var shortcuts map[string][]string
 		if json.Unmarshal(raw, &shortcuts) != nil || !validShortcuts(shortcuts) {
@@ -160,6 +178,9 @@ func (p *Preferences) set(key string, raw json.RawMessage) error {
 	}
 	return fail(Invalid, "%q is not a preference.", key)
 }
+
+// maxDailyTemplates bounds the notebooks a person has a template for new days in.
+const maxDailyTemplates = 200
 
 // maxThemeAnswers bounds the suggestions a person's answers are kept for.
 const maxThemeAnswers = 100

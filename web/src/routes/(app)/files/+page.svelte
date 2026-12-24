@@ -4,7 +4,7 @@
 	// is and the file open are in the address: ?folder=<id> and ?file=<id>.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import Files from '#lib/components/files/Files.svelte';
+	import { pagePart } from '#lib/pagePart.js';
 	import { session } from '#lib/session.svelte.js';
 
 	const ws = $derived(session.notebook?.id ?? '');
@@ -24,13 +24,15 @@
 
 {#if ws}
 	<div class="frame" data-screen>
-		<Files
-			{ws}
-			subnotebookId={null}
-			folder={page.url.searchParams.get('folder')}
-			file={page.url.searchParams.get('file')}
-			{go}
-		/>
+		{#await pagePart(() => import('#lib/components/files/Files.svelte')) then { default: Files }}
+			<Files
+				{ws}
+				subnotebookId={null}
+				folder={page.url.searchParams.get('folder')}
+				file={page.url.searchParams.get('file')}
+				{go}
+			/>
+		{/await}
 	</div>
 {/if}
 

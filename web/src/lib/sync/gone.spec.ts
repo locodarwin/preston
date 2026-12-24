@@ -86,6 +86,9 @@ const { fromBase64, LiveDoc, toBase64 } = await import('./docs');
 const { openText } = await import('./openTexts');
 const { createSubnotebook } = await import('./data');
 const { createNote, moveNote, setFieldValue, setNoteTitle } = await import('./notes');
+const { DaySession } = await import('../daily/session.svelte');
+const { dailySubnotebookId, dayNoteId } = await import('../daily/ids');
+const { noteOfDay } = await import('../daily/where');
 const { recoveredDB, recoveredFor, textOf } = await import('../recovered/store');
 const { toasts } = await import('../toasts.svelte');
 // Loaded before window and document are stood in for: the editor's code looks at them as it loads.
@@ -194,6 +197,112 @@ afterEach(() => {
 	engine.stop();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
+});
+
+describe('a day whose ID is used up', () => {
+	/** The day, begun as the page does, with something written in it. */
+	async function writes(day: string, words: string) {
+		const s = new DaySession(ws, day, noteOfDay(ws, day).id);
+		s.follow();
+		const doc = new LiveDoc(ws, s.id);
+		doc.sync(lib().noteUpdates(s.id));
+		doc.fragment.push([
+			(() => {
+				const p = new Y.XmlElement('paragraph');
+				p.insert(0, [new Y.XmlText(words)]);
+				return p;
+			})()
+		]);
+		await doc.close();
+		return s.id;
+	}
+	/** What the server has of a note that it took. */
+	const sentTo = (id: string) => {
+		const doc = new Y.Doc();
+		for (const op of pushed)
+			if (op.entity === 'note_update' && op.fields.note_id === id)
+				Y.applyUpdate(doc, fromBase64(String(op.fields.data)));
+		return doc
+			.getXmlFragment('default')
+			.toArray()
+			.map((p) => (p as Y.XmlElement).toArray().join(''));
+	};
+	/** Refuses what is made under these, as the server does. */
+	const refuse =
+		(...used: string[]) =>
+		(op: Op) => {
+			if (used.includes(op.id) && ('day' in op.fields || 'name' in op.fields))
+				return { code: 'id_used_up', message: 'Used up.' };
+			const on = String(op.fields.note_id ?? '');
+			return used.includes(op.id) || used.includes(on) || op.id.startsWith(`${used[0]}`)
+				? { code: 'not_allowed', message: 'Gone.' }
+				: null;
+		};
+
+	it('goes on in the next, with all that was written, and says so', async () => {
+		const day = '2026-11-01';
+		const [one, two] = [1, 2].map((n) => dayNoteId(ws, 'ada', day, n));
+		answer = refuse(one);
+		offline = true;
+		expect(await writes(day, 'Snow all day.')).toBe(one);
+		await setNoteTitle(ws, one, 'First snow');
+		offline = false;
+		await engine.flush();
+		await engine.flush();
+		expect(noteOfDay(ws, day)).toMatchObject({ id: two, note: { title: 'First snow', day } });
+		expect(sentTo(two)).toEqual(['Snow all day.']);
+		expect(await heldOf(one)).toEqual([[], []]);
+		expect(await local.outbox.count()).toBe(0);
+		expect(await kept()).toEqual([]);
+		expect(toasts.items.map((t) => t.message).join()).toContain('what you wrote is in a new one');
+		// Nobody shows it as gone: the page goes on with the other.
+		expect(told).toEqual([]);
+	});
+
+	it('goes on in the one after that when the next is used up too', async () => {
+		const day = '2026-11-02';
+		const ids = [1, 2, 3].map((n) => dayNoteId(ws, 'ada', day, n));
+		answer = refuse(ids[0], ids[1]);
+		await writes(day, 'Rain.');
+		await engine.flush();
+		await engine.flush();
+		await engine.flush();
+		expect(noteOfDay(ws, day)).toMatchObject({ id: ids[2], note: { day } });
+		expect(sentTo(ids[2])).toEqual(['Rain.']);
+		expect(await kept()).toEqual([]);
+	});
+
+	it('has the next subnotebook too, with every day that was written for the one before', async () => {
+		const [one, two] = [1, 2].map((n) => dailySubnotebookId(ws, 'ada', n));
+		answer = refuse(one);
+		offline = true;
+		const days = [await writes('2026-11-03', 'One.'), await writes('2026-11-04', 'Two.')];
+		offline = false;
+		await engine.flush();
+		await engine.flush();
+		expect(lib().anySubnotebook(one)).toBeUndefined();
+		expect(lib().anySubnotebook(two)?.name).toBe('Daily notes');
+		for (const id of days) expect(lib().note(id)?.subnotebookId).toBe(two);
+		const last = pushed.filter((op) => op.id === days[1] && 'subnotebook_id' in op.fields).at(-1);
+		expect(last?.fields.subnotebook_id).toBe(two);
+		expect(await kept()).toEqual([]);
+		expect(await local.outbox.count()).toBe(0);
+	});
+
+	it('takes the next once its note has gone, with the old rows and never without a word not sent', async () => {
+		const day = '2026-11-05';
+		const id = await writes(day, 'Fog.');
+		await engine.flush();
+		offline = true;
+		await setNoteTitle(ws, id, 'Not sent');
+		offline = false;
+		leave(id);
+		await engine.pull(ws);
+		expect(await heldOf(id)).toEqual([[], []]);
+		expect((await kept()).map(textOf)).toEqual(['Not sent']);
+		expect(noteOfDay(ws, day)).toMatchObject({ id: dayNoteId(ws, 'ada', day, 2), note: undefined });
+		expect(await writes(day, 'Again.')).toBe(dayNoteId(ws, 'ada', day, 2));
+	});
 });
 
 describe('a note that goes out of sight', () => {

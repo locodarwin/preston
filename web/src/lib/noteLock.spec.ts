@@ -10,6 +10,7 @@ const note = (id: string, parentId: string | null, extra: Partial<Note> = {}): N
 	createdAt: '2026-12-01T00:00:00Z',
 	parentId,
 	templateId: null,
+	day: null,
 	aliases: [],
 	tags: [],
 	pictureId: null,

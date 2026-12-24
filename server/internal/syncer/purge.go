@@ -3,7 +3,8 @@ package syncer
 // Emptying the trash. A purged row goes from the database, and what hangs off
 // it goes with it. A note that goes is told to the devices that have it by the
 // entries the change log still holds of it (Pull); to those that heard of its
-// deletion long ago it stays deleted, which they show nowhere. But rows that
+// deletion long ago it stays deleted, which they show nowhere (but for daily notes,
+// whose IDs come again: rememberGone). But rows that
 // stay may name one that went (a note its template), and those are changed, so
 // their change is logged as any other for every device to take.
 
@@ -91,6 +92,10 @@ func (s *Service) purgeNotebook(ctx context.Context, notebookID string, before, 
 				naming[i][id] = true
 			}
 		}
+		days, err := s.goingDays(ctx, tx, notebookID, people)
+		if err != nil {
+			return err
+		}
 		kept, err := s.keepPictures(ctx, q, tx, notebookID, before, now)
 		if err != nil {
 			return err
@@ -140,9 +145,17 @@ func (s *Service) purgeNotebook(ctx context.Context, notebookID string, before, 
 				told = true
 			}
 		}
+		daysTold, away, err := s.rememberGone(ctx, q, tx, notebookID, days, now)
+		if err != nil {
+			return err
+		}
+		told = told || daysTold
 		if reset, err = forgetPrivate(ctx, q, tx, d.Dialect, notebookID, private, people); err != nil {
 			return err
 		}
+		reset = append(reset, away...)
+		slices.Sort(reset)
+		reset = slices.Compact(reset)
 		return nil
 	})
 	if err == nil {

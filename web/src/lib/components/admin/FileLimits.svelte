@@ -3,7 +3,7 @@
 	// notebook's files may hold (old versions included), and how large one
 	// file may be. None by default. Files there already stay.
 	import { api, call, messageOf } from '../../api/client';
-	import { sizeWords } from '../../files';
+	import { sizeWords } from '../../sizes';
 	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
 

@@ -43,7 +43,9 @@ import { resetDoc } from './docResets.svelte';
 import { docKey } from './liveBody';
 import { keep, NO_REASON, noteOf, type Refused } from '../recovered/keep';
 import type { Restored } from '../recovered/restored';
+import { setUsedUp, USED_UP } from '../daily/usedUp.svelte';
 import { shownName } from '../noteName';
+import { makeFirst } from './unmade';
 import type { SubnotebookRole } from '../roles';
 import { insist } from '../part';
 
@@ -84,6 +86,8 @@ export interface EditOptions {
 	undoable?: boolean;
 	restore?: boolean;
 	ifBlank?: boolean;
+	/** With ifBlank: its history stays, as any other deleted note's does. */
+	keepHistory?: boolean;
 	typing?: boolean;
 	/** Only how a new row starts, whose ID another device works out too: any edit of it wins. */
 	starts?: boolean;
@@ -773,6 +777,7 @@ class SyncEngine {
 		const left = away.flatMap((id) => this.#letGo(ws, id, replica));
 		this.#putAway(ws, this.#seq.get(ws) ?? 0, kept);
 		const had = this.#undoHere(replica, fresh, false);
+		this.#daysGone(left);
 		this.#closed(ws, left, kept.words);
 		// What this window wrote before it heard may have them in it again.
 		if (had.length || away.length) {
@@ -1123,13 +1128,16 @@ class SyncEngine {
 			if (!replica) throw new Error('This notebook has not loaded yet.');
 			// Fields that depend on other rows, like a sort key after the last
 			// note, are worked out from the replica, which holds every earlier edit.
-			const values = typeof fields === 'function' ? fields(replica) : fields;
+			let values = typeof fields === 'function' ? fields(replica) : fields;
+			// What a note is made by comes after the note.
+			if (makeFirst(id, values) && typeof fields === 'function') values = fields(replica);
 			const old = replica.get(entity, id);
 			staged = replica.prepare(entity, id, values, opts.starts && !old);
 			if (replica.gone.size && replica.gone.has(noteOf(staged.op, replica) ?? ''))
 				return this.#tooLate(ws, staged.op, replica);
 			if (opts.restore) staged.op.restore = true;
 			if (opts.ifBlank) staged.op.ifBlank = true;
+			if (opts.keepHistory) staged.op.keepHistory = true;
 			for (const k of Object.keys(staged.op.was ?? {}))
 				if (opts.was?.[k]) staged.op.was![k] = opts.was[k];
 			const together = this.#gathering?.ws === ws ? this.#gathering : null;
@@ -1720,6 +1728,21 @@ class SyncEngine {
 		// Those that are not there for this person: deleted for good, or out of their sight.
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this push
 		const lacking = new Set<Op>();
+		const isUsedUp = (i: number) =>
+			results[i]?.status === 'rejected' && results[i].code === USED_UP;
+		// Days that can't be made under their ID: what was written there goes on under the next.
+		const usedUp = sent.filter((_, i) => isUsedUp(i));
+		const days =
+			usedUp.length && replica
+				? (await insist(() => import('../daily/again'))).goingOn(
+						ws,
+						this.user ?? '',
+						usedUp,
+						replica
+					)
+				: undefined;
+		for (const op of usedUp) setUsedUp(op.id);
+		const isAlong = (op: Op) => !!days?.isAlong(op);
 		for (const [i, op] of sent.entries()) {
 			const result = results[i] as OpResult;
 			const isTaken = result.status !== 'rejected';
@@ -1727,7 +1750,7 @@ class SyncEngine {
 			// What of it did not fit. The next pull brings the rest as it is.
 			if (isTaken && result.message) toasts.show(result.message);
 			if (isTaken && !as) continue;
-			const isLacking = !isTaken && result.code === 'not_allowed' && !result.row;
+			const isLacking = isUsedUp(i) || (!isTaken && result.code === 'not_allowed' && !result.row);
 			if (isLacking) lacking.add(op);
 			back.push({
 				...asRefused(ws, op, replica),
@@ -1742,7 +1765,7 @@ class SyncEngine {
 			});
 			if (isTaken) continue;
 			// What it held is saved in another row, which the next pull brings.
-			if (result.code === 'placed_elsewhere') continue;
+			if (result.code === 'placed_elsewhere' || isAlong(op)) continue;
 			refused.push({ op, why: result.message ?? '' });
 			console.warn('Preston: an edit was refused:', result.message);
 		}
@@ -1752,9 +1775,10 @@ class SyncEngine {
 		// A note that is not there goes whole, as when a pull says so (#take).
 		const away = [...lacking].flatMap((op) => (op.entity === 'note' ? [op.id] : []));
 		const rest = replica
-			? await this.#keepFrom(ws, new Set(away), replica)
-			: { edits: [], back: [], words: 0 };
+			? await this.#keepFrom(ws, new Set(away), replica, isAlong)
+			: { edits: [], back: [], words: 0, along: [] };
 		// All of this in one turn: nothing is typed between what was kept and what goes.
+		days?.goOn([...sent.filter(isAlong), ...rest.along]);
 		const left = replica ? away.flatMap((id) => this.#letGo(ws, id, replica)) : [];
 		const owed = this.#owedOf(ws);
 		// Another window may have written on them what this one never had.
@@ -1769,7 +1793,12 @@ class SyncEngine {
 			batch.map((p) => p.op.opId)
 		);
 		this.#putAway(ws, this.#seq.get(ws) ?? 0, rest);
-		this.#closed(ws, left, rest.words, kept > 0);
+		this.#daysGone(left);
+		const said = days?.says(left);
+		if (said && rest.words) this.#say(said, rest.words);
+		else if (said) toasts.show(said);
+		const others = left.filter((r) => !days?.isOf(r));
+		this.#closed(ws, others, said ? 0 : rest.words, kept > 0);
 		// The edit showed at once and has just been taken back: say so.
 		// Of a note that has gone meanwhile it has been said, and its words are kept.
 		const isSaid =
@@ -1781,6 +1810,12 @@ class SyncEngine {
 		await this.#storeOrLater(ws, again);
 		// Those are undone here already.
 		if (back.length) await this.#undoRefused(ws);
+	}
+
+	/** This person's days that went for good, or where they can't see them, are not made again under their ID. */
+	#daysGone(left: Row[]) {
+		for (const { entity, id, values } of left)
+			if (entity === 'note' && values.day && values.created_by === this.user) setUsedUp(id);
 	}
 
 	/** Says that edits were taken back, and where what was written in them went. */
@@ -1909,6 +1944,7 @@ class SyncEngine {
 				replica.forget(c.entity, c.id);
 		}
 		this.#putAway(ws, note.seq - 1, kept);
+		this.#daysGone(left);
 		this.#closed(ws, left, kept.words);
 		void this.keepComments();
 		const subnotebooks = $state.snapshot(this.#subnotebooks.get(ws));
@@ -1921,14 +1957,16 @@ class SyncEngine {
 	 * Keeps what was written on notes that are going and was never sent, with
 	 * what was typed there a moment ago: it goes to Recovered text. Says which
 	 * edits those are, to be taken out of the outbox, and how many things had
-	 * words. The caller lets the notes go in the same turn as this resolves.
+	 * words, and which are not kept because they go along to another note. The caller lets
+	 * the notes go in the same turn as this resolves.
 	 */
 	async #keepFrom(
 		ws: string,
 		notes: ReadonlySet<string>,
-		replica: Replica
-	): Promise<{ edits: string[]; back: TakenBack[]; words: number }> {
-		if (!notes.size) return { edits: [], back: [], words: 0 };
+		replica: Replica,
+		isAlong: (op: Op) => boolean = () => false
+	): Promise<{ edits: string[]; back: TakenBack[]; words: number; along: Op[] }> {
+		if (!notes.size) return { edits: [], back: [], words: 0, along: [] };
 		let words = 0;
 		for (let round = 1; ; round++) {
 			// Open editors, and fields being written in.
@@ -1938,10 +1976,12 @@ class SyncEngine {
 			const edits = (await this.#waitingIn(ws)).filter(
 				(p) => notes.has(noteOf(p.op, replica) ?? '') && !this.#isDone(p)
 			);
+			const ops = edits.map((p) => upgrade(p) ?? p.op);
+			const lost = ops.filter((op) => !isAlong(op));
 			words += await keep(
 				this.user ?? '',
 				ws,
-				edits.map((p) => ({ op: upgrade(p) ?? p.op, why: MOVED_AWAY })),
+				lost.map((op) => ({ op, why: MOVED_AWAY })),
 				replica
 			);
 			saveTyping(true);
@@ -1950,7 +1990,8 @@ class SyncEngine {
 			// written after the last round, and it is kept then.
 			if (saved === this.#edits || round === 20) {
 				const back = edits.map(({ op }) => asRefused(ws, op, replica));
-				return { edits: edits.map((p) => p.op.opId), back, words };
+				const along = ops.filter(isAlong);
+				return { edits: edits.map((p) => p.op.opId), back, words, along };
 			}
 		}
 	}
@@ -1974,7 +2015,11 @@ class SyncEngine {
 			.map((r) => ({
 				id: r.id,
 				subnotebookId: typeof r.values.subnotebook_id === 'string' ? r.values.subnotebook_id : null,
-				name: shownName({ title: String(r.values.title ?? ''), body: String(r.values.body ?? '') })
+				name: shownName({
+					title: String(r.values.title ?? ''),
+					body: String(r.values.body ?? ''),
+					day: typeof r.values.day === 'string' ? r.values.day : null
+				})
 			}));
 		if (!notes.length) return;
 		const isOn = (d: CommentDraft) => d.ws === ws && notes.some((n) => n.id === d.note);
@@ -2126,7 +2171,7 @@ class SyncEngine {
 				}
 				// Those on their way into the outbox too, and any made while it was read.
 				let unsent: Pending[];
-				let kept = { edits: [] as string[], back: [] as TakenBack[], words: 0 };
+				let kept = { edits: [] as string[], back: [] as TakenBack[], words: 0, along: [] as Op[] };
 				let edits: Promise<unknown>;
 				do {
 					if (!found) kept = await this.#keepFrom(ws, new Set(away), replica);
@@ -2156,6 +2201,7 @@ class SyncEngine {
 					replica.remote(op.entity, op.id, op.fields, clocksOf(op));
 				}
 				if (found) m!.sayRestored(this.user ?? '', snap.epoch, found);
+				else this.#daysGone(left);
 				this.#closed(ws, left, kept.words, !!found || kept.words > 0);
 				const { rows: stored, meta, outbox, takenBack, pictures } = local;
 				const tables = [stored, meta, outbox, takenBack, pictures];

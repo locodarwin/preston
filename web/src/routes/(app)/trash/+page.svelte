@@ -74,7 +74,8 @@
 		row.entity === 'note'
 			? shownName({
 					title: String(row.fields.title ?? ''),
-					body: String(row.fields.body ?? '')
+					body: String(row.fields.body ?? ''),
+					day: typeof row.fields.day === 'string' ? row.fields.day : null
 				})
 			: String(row.fields.name ?? '').trim() || 'Untitled';
 	/** What it is, and for something in a subnotebook, which one. */

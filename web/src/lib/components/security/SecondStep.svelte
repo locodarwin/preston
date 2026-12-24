@@ -4,7 +4,7 @@
 	import Smartphone from '@lucide/svelte/icons/smartphone';
 	import ListOrdered from '@lucide/svelte/icons/list-ordered';
 	import { api, call, messageOf, type Schemas } from '../../api/client';
-	import { browserSupportsWebAuthn } from '../../api/passkeys';
+	import { browserSupportsPasskeys } from '../../api/passkeySupport';
 	import { formatDate } from '../../dates';
 	import { session } from '../../session.svelte';
 	import { showFailure } from '../../signInAgain';
@@ -35,7 +35,7 @@
 
 	const apps = $derived(status?.steps.filter((s) => s.kind === 'app') ?? []);
 	const keys = $derived(status?.steps.filter((s) => s.kind === 'key') ?? []);
-	const canKey = $derived(session.passkeys && browserSupportsWebAuthn());
+	const canKey = $derived(session.passkeys && browserSupportsPasskeys());
 	const on = $derived((status?.steps.length ?? 0) > 0);
 
 	async function load() {

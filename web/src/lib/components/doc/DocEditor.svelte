@@ -14,7 +14,7 @@
 	import { linksIn, linkTarget } from '../../links';
 	import { session } from '../../session.svelte';
 	import type { CommentPins } from '../../docs/commentPins.svelte';
-	import { HeldCursor } from '../../docs/heldCursor';
+	import { handedTo, handOn, HeldCursor } from '../../docs/heldCursor';
 	import type { DocPresence, LiveDoc } from '../../sync/docs';
 	import { saysNothing } from '../../sync/blankNotes';
 	import { docKey, editable, FRAGMENT } from '../../sync/liveBody';
@@ -56,6 +56,8 @@
 		locked?: boolean;
 		/** Whether a comment can be begun on its words; as `locked` has it, when left out. */
 		commentable?: boolean;
+		/** What a day not written in yet starts with, as a Yjs update (daily/start.ts). */
+		begin?: string | null;
 		/** Hears that the document has drawn and takes what is typed. */
 		onready?: () => void;
 		/** Hears Escape in the text, once no menu, list or bar there is open to take it. */
@@ -77,6 +79,7 @@
 		empty = $bindable(false),
 		locked = false,
 		commentable = !locked,
+		begin = null,
 		onready,
 		onescape
 	}: Props = $props();
@@ -329,6 +332,7 @@
 		if (!element || !drawable) return;
 		const readOnly = locked;
 		const startedAt = resets;
+		void begun;
 		const el = element;
 		const id = noteId;
 		// Read again when the editor goes, by this key, never through the prop:
@@ -394,6 +398,8 @@
 				textSelection = TextSelection;
 				d = doc = readOnly ? new LiveDoc(ws, id, async () => {}) : new LiveDoc(ws, id);
 				d.sync(untrack(() => rows));
+				const start = untrack(() => begin);
+				if (start) d.begin(start);
 				if (!readOnly) unwatch = watchNote(ws, d);
 				if (!readOnly) presence = new DocPresence(ws, d);
 				const p = presence;
@@ -505,7 +511,7 @@
 				});
 				if (readOnly) cursor?.lock();
 				else {
-					const was = cursor;
+					const was = cursor ?? handedTo(resetKey);
 					cursor = undefined;
 					if (was?.key === resetKey && document.activeElement === document.body) was.putIn(made);
 					else was?.done();
@@ -563,7 +569,9 @@
 			}
 			if (shownEditor === made) shownEditor = undefined;
 			const refused = resetsNow(resetKey) !== startedAt;
-			if (!readOnly && (refused || !leaving) && made?.isFocused) holdCursor(resetKey, made);
+			const goesOn = !readOnly && !!made && handOn(resetKey, made);
+			if (!readOnly && !goesOn && (refused || !leaving) && made?.isFocused)
+				holdCursor(resetKey, made);
 			focused = false;
 			made?.destroy();
 			checker?.close();
@@ -605,6 +613,17 @@
 	$effect(() => {
 		const r = rows;
 		untrack(() => doc?.sync(r));
+	});
+
+	// A day that someone began elsewhere meanwhile, without the text shown here, or that has
+	// another template now: it is drawn again with what it has, before anything is typed on
+	// what it doesn't.
+	let begun = $state(0);
+	$effect(() => {
+		const start = rows.length ? null : (begin ?? null);
+		untrack(() => {
+			if (doc?.isOnlyBegun && doc.begun !== start) begun++;
+		});
 	});
 
 	// Text waiting for its document, shown as it is.

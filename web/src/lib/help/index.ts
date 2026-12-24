@@ -142,6 +142,32 @@ export const HELP: Topic[] = [
 		related: ['notes', 'unfiled', 'subnotebooks']
 	},
 	{
+		slug: 'daily-notes',
+		title: 'Daily notes',
+		summary: 'A note for each day, one key away. Only you see them.',
+		keywords: ['daily notes', 'today', 'journal', 'diary', 'day', 'date'],
+		sections: [
+			{ id: 'today', title: "Today's note", keywords: ['midnight', 'time zone', 'two devices'] },
+			{ id: 'days', title: 'Other days', keywords: ['yesterday', 'earlier', 'next', 'title'] },
+			{
+				id: 'template',
+				title: 'A template for new days',
+				keywords: ['template', 'start with', 'headings']
+			},
+			{
+				id: 'on-this-day',
+				title: 'On this day',
+				keywords: ['a year ago', 'earlier years', 'anniversary']
+			},
+			{
+				id: 'where',
+				title: 'Where they are',
+				keywords: ['subnotebook', 'private', 'who can see', 'rename', 'trash']
+			}
+		],
+		related: ['unfiled', 'notes', 'subnotebooks']
+	},
+	{
 		slug: 'unfiled',
 		title: 'Unfiled',
 		summary: 'Write something down now, and put it in a subnotebook later. Only you see it.',
@@ -248,6 +274,17 @@ export const HELP: Topic[] = [
 			{ id: 'restoring', title: 'Restoring something', keywords: ['bring back', 'undo'] }
 		],
 		related: ['notes', 'subnotebooks', 'offline-and-sync']
+	},
+	{
+		slug: 'tidy',
+		title: 'Tidy',
+		summary: 'Finding links that lead nowhere, missing files and empty notes.',
+		keywords: ['tidy', 'clean', 'broken', 'lost', 'dead links', 'missing', 'empty'],
+		sections: [
+			{ id: 'lost', title: 'Lost links and files', keywords: ['broken link', 'missing picture'] },
+			{ id: 'empty', title: 'Empty notes', keywords: ['blank', 'untitled', 'trash', 'undo'] }
+		],
+		related: ['trash', 'files', 'notes']
 	},
 	{
 		slug: 'writing',
@@ -458,7 +495,7 @@ export const HELP: Topic[] = [
 			{
 				id: 'room',
 				title: 'Room for files',
-				keywords: ['limit', 'storage', 'quota', 'admin']
+				keywords: ['limit', 'storage', 'quota', 'admin', 'largest', 'unused', 'old versions']
 			}
 		],
 		related: ['notes', 'offline-and-sync']
@@ -815,9 +852,9 @@ export const HELP_GROUPS: HelpGroup[] = [
 	{
 		id: 'notes',
 		title: 'Your notes',
-		topics: ['notes', 'unfiled', 'tags', 'search', 'subnotebooks', 'files']
+		topics: ['notes', 'unfiled', 'daily-notes', 'tags', 'search', 'subnotebooks', 'files']
 	},
-	{ id: 'writing', title: 'Writing', topics: ['writing', 'spelling', 'history', 'trash'] },
+	{ id: 'writing', title: 'Writing', topics: ['writing', 'spelling', 'history', 'trash', 'tidy'] },
 	{ id: 'step', title: 'Staying in step', topics: ['offline-and-sync', 'notifications'] },
 	{
 		id: 'yours',

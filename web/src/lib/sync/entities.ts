@@ -79,6 +79,8 @@ export const DEFAULTS: Record<Entity, Values> = {
 		created_by: '',
 		// Who last changed it, as the server says; null until it has.
 		changed_by: null,
+		// The day a daily note is of, as 2026-12-22 (lib/daily).
+		day: null,
 		template_id: null,
 		title: '',
 		body: '',
@@ -306,6 +308,8 @@ export interface Note {
 	/** When it was made. */
 	createdAt: string;
 	templateId: string | null;
+	/** The day it is this person's daily note of, as 2026-12-22, or null. */
+	day: string | null;
 	/** As it was given, often empty: noteName.ts says what the note is called. */
 	title: string;
 	/** The note as Markdown, rendered by the server from its live document. */

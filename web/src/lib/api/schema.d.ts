@@ -1772,6 +1772,40 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/notebooks/{notebookId}/untidy': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description What there is to tidy up in the notebook, as far as the caller sees it: links, pictures and files in notes that lead to nothing, and notes with nothing in them. It changes nothing. Of what is there but out of the caller's sight it says nothing. */
+		get: operations['getUntidy'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/file-uses': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Which of the files the caller sees are used: linked to a note, or named in the text of a note, one of its older versions, a field, a comment, a template or a subnotebook's description. A note in the trash uses its files too, and so does one the caller can't see, though the answer doesn't say where a file is used. Worth asking before one is deleted. */
+		get: operations['getFileUses'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/me/tokens': {
 		parameters: {
 			query?: never;
@@ -2275,7 +2309,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Make a note
-		 * @description Makes a note through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
+		 * @description Makes a note through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it. One with a day is the caller's note for it: if they have one, that is answered with 200 as it is, and nothing in it changes. If it is in the trash, the answer is 409.
 		 */
 		post: operations['createNote'];
 		delete?: never;
@@ -3050,6 +3084,10 @@ export interface components {
 			noteToolbar: boolean;
 			/** @description Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again. */
 			hideRead: boolean;
+			/** @description The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none. */
+			dailyTemplates: {
+				[key: string]: string;
+			};
 			/** @description Whether shortcuts of one key without a modifier work. */
 			singleKeyShortcuts: boolean;
 			/** @description The keys the person changed, by command id ("quick-note": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i". */
@@ -3101,6 +3139,10 @@ export interface components {
 			noteToolbar?: boolean;
 			/** @description Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again. */
 			hideRead?: boolean;
+			/** @description The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none. */
+			dailyTemplates?: {
+				[key: string]: string;
+			};
 			/** @description Whether shortcuts of one key without a modifier work. */
 			singleKeyShortcuts?: boolean;
 			/** @description The keys the person changed, by command id ("quick-note": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i". */
@@ -3374,6 +3416,32 @@ export interface components {
 			 */
 			file_limit: number;
 		};
+		Untidy: {
+			/** @description Links in notes to a note that is gone for good, or in the trash. */
+			links: components['schemas']['LostLink'][];
+			/** @description Pictures and files that a note shows or links to and that are gone, or in the trash. */
+			files: components['schemas']['LostFile'][];
+			/** @description Notes the caller may delete that have no title, word, tag or anything else in them, now or in their history, and haven't changed for an hour. Daily notes are never among them. */
+			empty_notes: string[];
+		};
+		FileUses: {
+			/** @description The files that are used, by themselves or by the address of one of their versions. */
+			files: string[];
+			/** @description The versions of files whose own address is used. */
+			versions: string[];
+		};
+		LostLink: {
+			note_id: string;
+			target_id: string;
+			in_trash: boolean;
+		};
+		LostFile: {
+			note_id: string;
+			/** @enum {string} */
+			kind: 'picture' | 'file';
+			id: string;
+			in_trash: boolean;
+		};
 		FileLimits: {
 			/**
 			 * Format: int64
@@ -3594,7 +3662,9 @@ export interface components {
 			};
 			/** @description True for a row of a document (note_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written. */
 			restore?: boolean;
-			/** @description True for an op that puts a note in the trash only if there is nothing in it. The server decides: with anything in the note, a title, a word, a picture or a note under it, whoever put it there, the note stays, and the next pull says so. The same for a note_field that goes only if it is not filled in. */
+			/** @description With ifBlank, true to keep the note's history as any other deleted note's. */
+			keepHistory?: boolean;
+			/** @description True for an op that puts a note in the trash only if there is nothing in it. The server decides: with anything in the note, a title, a word, a picture or a note under it, whoever put it there, the note stays, and the next pull says so. Its history goes with it, unless keepHistory is true. The same for a note_field that goes only if it is not filled in. */
 			ifBlank?: boolean;
 		};
 		SyncResult: {
@@ -3602,7 +3672,7 @@ export interface components {
 			/** @enum {string} */
 			status: 'applied' | 'duplicate' | 'rejected';
 			message?: string;
-			/** @description Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; note_locked is a change to a locked note; doc_full is a row of a document (a note) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows. */
+			/** @description Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; note_locked is a change to a locked note; doc_full is a row of a document (a note) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows; id_used_up is a daily note, or the subnotebook of them, whose ID belongs to one that was moved away or deleted for good, which the app answers by making it under the next ID. */
 			code?: string;
 			row?: components['schemas']['SyncRow'];
 			/** @description The clock an applied op's fields were given, where that is not the op's own. It replaced something dated in the future, written while the server's own clock was ahead. */
@@ -4234,6 +4304,8 @@ export interface components {
 			created_by: string;
 			/** @description Who last changed it: its title, text, tags, fields or place. Null once their account is gone. */
 			readonly changed_by: string | null;
+			/** @description The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes. */
+			day: string | null;
 			/** @description The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note. */
 			template_id: string | null;
 			/** @description The title it was given, or empty. name says what it is called without one. */
@@ -4257,7 +4329,7 @@ export interface components {
 			 * @description When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 			 */
 			locked_at: string | null;
-			/** @description What the note is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either. */
+			/** @description What the note is called: its title, or while it has none the day it is the daily note of (Tuesday, December 22, 2026), the first line of its text, or Untitled note while there is no text either. */
 			readonly name: string;
 			/** Format: date-time */
 			readonly created_at: string;
@@ -4270,7 +4342,7 @@ export interface components {
 			next?: string;
 		};
 		NoteCreate: {
-			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
+			/** @description Made from the notebook, created_by and day, for a daily note; leave it out. For any other row: a new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
 			id?: string;
 			/**
 			 * @description The subnotebook it is in, or null while it is unfiled. A note under another is always in the same place as that note: to move a note under another set parent_id, and to the top of a subnotebook set subnotebook_id with parent_id null. Everything under it and on it goes along. To take a note out of a subnotebook you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /notebooks/{notebookId}/note-moves.
@@ -4286,6 +4358,11 @@ export interface components {
 			parent_id: string | null;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			created_by?: string;
+			/**
+			 * @description The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes.
+			 * @default null
+			 */
+			day: string | null;
 			/**
 			 * @description The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note.
 			 * @default null
@@ -8003,6 +8080,52 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
+	getUntidy: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Untidy'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getFileUses: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FileUses'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
 	listApiTokens: {
 		parameters: {
 			query?: never;
@@ -8957,6 +9080,8 @@ export interface operations {
 				parent_id?: string;
 				/** @description Only rows whose created_by is this. */
 				created_by?: string;
+				/** @description Only rows whose day is this; empty for none. */
+				day?: string;
 				/** @description Only rows whose template_id is this; empty for none. */
 				template_id?: string;
 				/** @description Only rows whose picture_id is this; empty for none. */

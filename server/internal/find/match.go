@@ -13,8 +13,10 @@ import (
 // Note is what of a note is read and filtered by.
 type Note struct {
 	ID, Title, Body string
-	Aliases, Tags   []string
-	Fields          []Field
+	// Day is the day a daily note is of, or empty.
+	Day           string
+	Aliases, Tags []string
+	Fields        []Field
 	// Subnotebook is empty for a note in Unfiled.
 	Subnotebook, CreatedBy, ChangedBy string
 	Made, Changed                     time.Time
@@ -36,7 +38,7 @@ type folded struct {
 var lineBreak = regexp.MustCompile(`\r\n|\r|\n`)
 
 func read(n Note) folded {
-	names := []string{notename.Of(n.Title, n.Body)}
+	names := []string{notename.Of(notename.Titled(n.Title, n.Day), n.Body)}
 	for _, a := range n.Aliases {
 		names = append(names, notename.Squeeze(a))
 	}

@@ -2358,6 +2358,43 @@ paths:
               schema: { $ref: "#/components/schemas/FilesUsage" }
         default: { $ref: "#/components/responses/Error" }
 
+  /notebooks/{notebookId}/untidy:
+    get:
+      tags: [sync]
+      operationId: getUntidy
+      description: >-
+        What there is to tidy up in the notebook, as far as the caller sees it: links, pictures and
+        files in notes that lead to nothing, and notes with nothing in them. It changes nothing.
+        Of what is there but out of the caller's sight it says nothing.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Untidy" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/file-uses:
+    get:
+      tags: [files]
+      operationId: getFileUses
+      description: >-
+        Which of the files the caller sees are used: linked to a note, or named in the text of a
+        note, one of its older versions, a field, a comment, a template or a subnotebook's
+        description. A note in the trash uses its files too, and so does one the caller can't
+        see, though the answer doesn't say where a file is used. Worth asking before one is deleted.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileUses" }
+        default: { $ref: "#/components/responses/Error" }
+
   /me/tokens:
     get:
       tags: [me]
@@ -3081,6 +3118,10 @@ paths:
           in: query
           description: "Only rows whose created_by is this."
           schema: { type: string }
+        - name: day
+          in: query
+          description: "Only rows whose day is this; empty for none."
+          schema: { type: string }
         - name: template_id
           in: query
           description: "Only rows whose template_id is this; empty for none."
@@ -3132,7 +3173,7 @@ paths:
       tags: [notes]
       operationId: createNote
       summary: "Make a note"
-      description: "Makes a note through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it."
+      description: "Makes a note through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it. One with a day is the caller's note for it: if they have one, that is answered with 200 as it is, and nothing in it changes. If it is in the trash, the answer is 409."
       parameters:
         - { $ref: "#/components/parameters/NotebookId" }
         - { $ref: "#/components/parameters/IdempotencyKey" }
@@ -4760,7 +4801,8 @@ components:
       type: object
       required:
         [theme, scheme, accentHue, density, fontSize, weekStart, dateFormat, clock,
-         singleKeyShortcuts, shortcuts, customTheme, themeAnswers, noteToolbar, hideRead]
+         singleKeyShortcuts, shortcuts, customTheme, themeAnswers, noteToolbar, hideRead,
+         dailyTemplates]
       properties: &preferenceFields
         theme: { type: string, enum: [standard, calm, playful, contrast] }
         scheme: { type: string, enum: [system, light, dark] }
@@ -4790,6 +4832,11 @@ components:
         hideRead:
           type: boolean
           description: Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again.
+        dailyTemplates:
+          type: object
+          maxProperties: 200
+          additionalProperties: { type: string, maxLength: 64 }
+          description: The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none.
         singleKeyShortcuts:
           type: boolean
           description: Whether shortcuts of one key without a modifier work.
@@ -5154,6 +5201,51 @@ components:
         used: { type: integer, format: int64, description: "Bytes the notebook's Files hold." }
         notebook_limit: { type: integer, format: int64, description: "What they may hold in all; 0 is no limit." }
         file_limit: { type: integer, format: int64, description: "The largest one file may be; 0 is no limit." }
+    Untidy:
+      type: object
+      required: [links, files, empty_notes]
+      properties:
+        links:
+          type: array
+          description: Links in notes to a note that is gone for good, or in the trash.
+          items: { $ref: "#/components/schemas/LostLink" }
+        files:
+          type: array
+          description: Pictures and files that a note shows or links to and that are gone, or in the trash.
+          items: { $ref: "#/components/schemas/LostFile" }
+        empty_notes:
+          type: array
+          description: >-
+            Notes the caller may delete that have no title, word, tag or anything else in them, now or
+            in their history, and haven't changed for an hour. Daily notes are never among them.
+          items: { type: string }
+    FileUses:
+      type: object
+      required: [files, versions]
+      properties:
+        files:
+          type: array
+          description: The files that are used, by themselves or by the address of one of their versions.
+          items: { type: string }
+        versions:
+          type: array
+          description: The versions of files whose own address is used.
+          items: { type: string }
+    LostLink:
+      type: object
+      required: [note_id, target_id, in_trash]
+      properties:
+        note_id: { type: string }
+        target_id: { type: string }
+        in_trash: { type: boolean }
+    LostFile:
+      type: object
+      required: [note_id, kind, id, in_trash]
+      properties:
+        note_id: { type: string }
+        kind: { type: string, enum: [picture, file] }
+        id: { type: string }
+        in_trash: { type: boolean }
     FileLimits:
       type: object
       required: [notebook, file]
@@ -5408,13 +5500,18 @@ components:
             True for a row of a document (note_update) that
             puts back what a text said before. It is a version of its own in
             the history, where typing joins the one being written.
+        keepHistory:
+          type: boolean
+          description: >-
+            With ifBlank, true to keep the note's history as any other deleted note's.
         ifBlank:
           type: boolean
           description: >-
             True for an op that puts a note in the trash only if there is
             nothing in it. The server decides: with anything in the note, a
             title, a word, a picture or a note under it, whoever put it there,
-            the note stays, and the next pull says so. The same for a note_field
+            the note stays, and the next pull says so. Its history goes with it,
+            unless keepHistory is true. The same for a note_field
             that goes only if it is not filled in.
 
     SyncResult:
@@ -5426,7 +5523,7 @@ components:
         message: { type: string }
         code:
           type: string
-          description: Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; note_locked is a change to a locked note; doc_full is a row of a document (a note) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows.
+          description: Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; note_locked is a change to a locked note; doc_full is a row of a document (a note) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows; id_used_up is a daily note, or the subnotebook of them, whose ID belongs to one that was moved away or deleted for good, which the app answers by making it under the next ID.
         row: { $ref: "#/components/schemas/SyncRow" }
         hlc:
           type: string
@@ -6150,7 +6247,7 @@ components:
     Note:
       description: "A note: in a subnotebook, for whoever is in that subnotebook, or in your own Unfiled (subnotebook_id null), which nobody else sees. A note with a parent_id is under that note, in the same place; without one it is at the top. Moving a note takes everything under it and on it along, its history too, and changes who sees all of it. A note someone else has in their Unfiled is answered as one that does not exist. Deleting a note does not delete its notes under it: delete them too.\n\nbody is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the note's history (GET .../notes/{noteId}/versions). A link whose address in the app has ?note=<id> refers to that note; when it is renamed, links whose words were its old name take the new one. An image of a file attached to the note is ![name](/api/v1/notebooks/<notebookId>/attachments/<attachmentId>/file)."
       type: object
-      required: [id, subnotebook_id, unfiled_by, parent_id, created_by, changed_by, template_id, title, body, aliases, tags, picture_id, sort_key, deleted_at, locked_by, locked_at, name, created_at, updated_at]
+      required: [id, subnotebook_id, unfiled_by, parent_id, created_by, changed_by, day, template_id, title, body, aliases, tags, picture_id, sort_key, deleted_at, locked_by, locked_at, name, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         subnotebook_id:
@@ -6173,6 +6270,11 @@ components:
           nullable: true
           readOnly: true
           description: "Who last changed it: its title, text, tags, fields or place. Null once their account is gone."
+        day:
+          type: string
+          maxLength: 10
+          nullable: true
+          description: "The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes."
         template_id:
           type: string
           nullable: true
@@ -6220,7 +6322,7 @@ components:
         name:
           type: string
           readOnly: true
-          description: "What the note is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either."
+          description: "What the note is called: its title, or while it has none the day it is the daily note of (Tuesday, December 22, 2026), the first line of its text, or Untitled note while there is no text either."
         created_at: { type: string, format: date-time, readOnly: true }
         updated_at: { type: string, format: date-time, readOnly: true }
     NotePage:
@@ -6240,7 +6342,7 @@ components:
       properties:
         id:
           type: string
-          description: "A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row."
+          description: "Made from the notebook, created_by and day, for a daily note; leave it out. For any other row: a new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row."
         subnotebook_id:
           type: string
           nullable: true
@@ -6258,6 +6360,12 @@ components:
         created_by:
           type: string
           description: "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
+        day:
+          type: string
+          maxLength: 10
+          nullable: true
+          default: null
+          description: "The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes."
         template_id:
           type: string
           nullable: true

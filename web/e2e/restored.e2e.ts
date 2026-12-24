@@ -626,6 +626,37 @@ test('a quick note goes on when it was not sent yet, and is kept when it was', a
 	await context.close();
 });
 
+test('today’s note, begun after the backup, is kept by its day, and begins again', async ({
+	browser
+}) => {
+	const { page } = await server.setUp(browser);
+	const { ws } = await harbor(page);
+	const backup = server.backup();
+	const daily = async (): Promise<{ id: string; name: string; body: string }[]> =>
+		(await apiCall(page, 'GET', `/notebooks/${ws}/notes`)).body.items.filter(
+			(n: { day: string | null }) => n.day
+		);
+	await page.goto('/today');
+	await noteText(page).click();
+	await page.keyboard.type('Dayword.');
+	await expect.poll(async () => (await daily()).map((n) => n.body.trim())).toEqual(['Dayword.']);
+	const [{ id, name }] = await daily();
+	await synced(page);
+
+	await server.restore(backup);
+	await expect(message(page)).toBeVisible();
+	// The page is ready for the day again, and what is written is one note, by the same ID.
+	await page.goto('/today');
+	await noteText(page).click();
+	await page.keyboard.type('Afterword.');
+	await expect.poll(async () => (await daily()).map((n) => n.body.trim())).toEqual(['Afterword.']);
+	expect((await daily())[0].id).toBe(id);
+	const kept = await recovered(page);
+	expect(kept).toContain('Dayword.');
+	expect(kept).toContain(name);
+	expect(kept).not.toContain('Untitled');
+});
+
 test('thousands of notes are kept without freezing the page', async ({ browser }) => {
 	const { page, context } = await server.setUp(browser);
 	const { ws, sub, at } = await harbor(page);

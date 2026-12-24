@@ -23,6 +23,12 @@ type workedID struct {
 }
 
 var workedIDs = map[string]workedID{
+	"note": {from: "the notebook, created_by and day, for a daily note", mayBeDrawn: true, of: func(notebookID string, v func(string) string) string {
+		if v("day") == "" {
+			return ""
+		}
+		return DayNoteID(notebookID, v("created_by"), v("day"), 1)
+	}},
 	"note_file": {from: "note_id and file_id", of: func(_ string, v func(string) string) string {
 		return ids.Pair(v("note_id"), v("file_id"))
 	}},
@@ -75,8 +81,13 @@ func workedIDOf(e *entity, notebookID string, values map[string]any) string {
 // given by its device or script (chosen) an ID of the shape Preston works IDs
 // out in must be the row it was worked out for: anywhere else it would stand
 // for good in that row's way. Any other ID is anyone's.
-func checkNewID(e *entity, r *row, notebookID string, chosen bool) error {
+func checkNewID(e *entity, r *row, notebookID, userID string, chosen bool) error {
 	own := workedIDOf(e, notebookID, r.values)
+	day, _ := r.values["day"].(string)
+	switch {
+	case e.name == "note" && isDayNote(r.id, notebookID, userID, day), e.name == "subnotebook" && isDaily(r.id, notebookID, userID):
+		return nil
+	}
 	switch {
 	case own != "" && own != r.id:
 		return refuse(apperr.Invalid, "id", "A %s's ID is made from %s.", e.label(), workedIDs[e.name].from)
