@@ -20,6 +20,8 @@ export interface Pending {
 	schema?: number;
 	/** Whoever made it: nobody else sends it. */
 	user?: string;
+	/** It was sent, and the server may have it: no later one takes its place. */
+	sent?: true;
 }
 
 /**

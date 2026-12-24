@@ -19,8 +19,9 @@ const (
 	// opsKeep is how long an applied op's ID is remembered, so a retry
 	// changes nothing twice. An op retried later still changes nothing
 	// where its row is as it left it, since the merge takes only newer
-	// clocks; it is kept longer than the log for devices that come back
-	// after a long time with a push whose answer they never got.
+	// clocks. Words and lists, which go together whatever the clocks, could
+	// then be put in once more. So it is kept longer than the log, for devices
+	// that come back after a long time with a push whose answer they never got.
 	opsKeep = 90 * 24 * time.Hour
 )
 

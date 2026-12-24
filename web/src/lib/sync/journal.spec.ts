@@ -50,6 +50,24 @@ describe('the journal', () => {
 		expect([...stored.keys()]).toEqual(['preston.other']);
 	});
 
+	it('leaves out what is damaged, which would stop the app each time it starts', () => {
+		const good = entry('a');
+		const bad = [
+			{ ...good, ops: [null] },
+			{ ...good, ops: [{}] },
+			{ ...good, rows: [null] },
+			{ ...good, rows: [{ id: 's1' }] },
+			{ ...good, ops: {} },
+			null
+		];
+		for (const [i, e] of bad.entries())
+			stored.set(`preston.journal/${i}`, JSON.stringify(e && { ...e, key: String(i) }));
+		stored.set('preston.journal', JSON.stringify(bad));
+		keep(good);
+		expect(keys()).toEqual(['a']);
+		expect(edits()).toHaveLength(1);
+	});
+
 	it('gives them in the order made, whatever the clock and the browser do', () => {
 		vi.useFakeTimers();
 		try {

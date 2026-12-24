@@ -775,7 +775,11 @@ describe('a device that could not write for a moment', () => {
 		answer = (op) => (op.id === 'hose' ? { code: 'not_allowed', message: 'It is gone.' } : null);
 		await setNoteTitle(ws, 'hose', 'Green hose');
 		await engine.unsent();
-		vi.spyOn(local, 'transaction').mockImplementationOnce(full);
+		// The first is of the edits that are about to be sent, the next of what came of them.
+		const real = local.transaction.bind(local) as (...args: unknown[]) => never;
+		vi.spyOn(local, 'transaction')
+			.mockImplementationOnce((...args: unknown[]) => real(...args))
+			.mockImplementationOnce(full);
 		await engine.flush();
 		expect(await local.outbox.count()).toBe(1);
 		await engine.flush();

@@ -21,7 +21,9 @@ async function opened(page: Page, notebook: string) {
 	const path = `/notebooks/${notebook}/`;
 	const elsewhere = async (what: string, change: Record<string, string>) =>
 		expect((await apiCall(page, 'PATCH', path + what, change)).status).toBe(200);
-	return { id, fields, elsewhere };
+	const has = async (what: string, by = page) =>
+		(await apiCall(by, 'GET', path + what)).body as Record<string, string>;
+	return { id, fields, elsewhere, has };
 }
 /** Where the cursor is, as the words right before it. */
 const before = (field: Locator) =>
@@ -89,4 +91,38 @@ test('what is typed and what comes from another device are both kept', async ({ 
 	await expect(home).toHaveValue(/^On The mainland.*typed here$/);
 	const kept = async () => (await has(`note-fields/${fields.short}`)).value;
 	await expect.poll(kept).toBe(await home.inputValue());
+});
+
+test('words of two people are both kept, though one left the field before the other’s came', async ({
+	browser
+}) => {
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Jo');
+	const { id, fields, has } = await opened(page, notebook.id);
+	const context = await browser.newContext({ storageState: await page.context().storageState() });
+	const other = await context.newPage();
+	await other.goto(page.url());
+	for (const [name, what, key] of [
+		['Known', `note-fields/${fields.long}`, 'value'],
+		['Title', `notes/${id}`, 'title']
+	] as const) {
+		const [mine, theirs] = [page, other].map((p) => p.getByRole('textbox', { name, exact: true }));
+		await expect(mine).not.toHaveValue('');
+		await expect(theirs).not.toHaveValue('');
+		const was = await mine.inputValue();
+		// Neither has what the other writes.
+		await page.context().setOffline(true);
+		await cursorAt(theirs, 0);
+		await other.keyboard.type('Theirs: ');
+		await theirs.blur();
+		await expect.poll(async () => (await has(what, other))[key]).toBe(`Theirs: ${was}`);
+		await mine.focus();
+		await page.keyboard.press('ControlOrMeta+End');
+		await page.keyboard.type(' and mine', { delay: 30 });
+		await mine.blur();
+		await page.context().setOffline(false);
+		const both = `Theirs: ${was} and mine`;
+		await expect.poll(async () => (await has(what, other))[key]).toBe(both);
+		await expect(mine).toHaveValue(both);
+		await expect(theirs).toHaveValue(both);
+	}
 });

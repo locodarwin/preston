@@ -3,7 +3,7 @@
 // shape before sending: the edits held back by "update required" are sent
 // after the reload as the server now expects them, not as they were made.
 import type { Pending } from './db';
-import { SYNC_SCHEMA } from './entities';
+import { LISTS, SYNC_SCHEMA } from './entities';
 import type { Op } from './replica.svelte';
 
 /**
@@ -26,6 +26,24 @@ export function onePush(edits: Pending[]): Pending[] {
 		return i > 0 && (p.ws !== edits[0].ws || size > PUSH_BYTES);
 	});
 	return end < 0 ? edits : edits.slice(0, end);
+}
+
+/**
+ * Whether an edit can take the place of an earlier one of the same field that was not sent:
+ * if it says what it is a change to, that has to be what the other made. It is then a
+ * change to what that one was (Op.was).
+ */
+export const goesFor = (later: Op, earlier: Op): boolean =>
+	Object.entries(later.was ?? {}).every(([name, value]) => earlier.fields[name] === value);
+
+/**
+ * The same edit, of which the words are the new value and no change to what was there: a
+ * server that was put back from a backup does not have what they were a change to.
+ */
+export function wholeWords(op: Op): Op {
+	const { was, ...rest } = op;
+	const lists = Object.entries(was ?? {}).filter(([name]) => LISTS[op.entity]?.includes(name));
+	return lists.length ? { ...rest, was: Object.fromEntries(lists) } : rest;
 }
 
 /** The version of edits saved before the version was kept with them. */

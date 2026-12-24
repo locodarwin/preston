@@ -41,7 +41,7 @@
 		// just now, as one from another device came in its place.
 		void setAliases(ws, id, next, {
 			typing: true,
-			was: { aliases: [...had, ...kept] }
+			from: { aliases: [...had, ...kept] }
 		});
 		kept = names.filter((n) => !had.includes(n));
 		return names;

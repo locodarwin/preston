@@ -10,7 +10,8 @@
 	import { pagePart } from '#lib/pagePart.js';
 	import { deviceName } from '#lib/device.js';
 	import { session } from '#lib/session.svelte.js';
-	import { signOutHere, warnOfUnsent, type Agreed } from '#lib/signout.js';
+	import type { Agreed } from '#lib/signout.js';
+	import { loadSignout } from '#lib/arriving.js';
 	import { relative } from '#lib/time.js';
 	import { toasts } from '#lib/toasts.svelte.js';
 	import { showFailure } from '#lib/signInAgain.js';
@@ -108,11 +109,15 @@
 
 	async function revoke(s: Schemas['Session'], agreed?: Agreed) {
 		try {
-			if (s.current && (await warnOfUnsent((ids) => void revoke(s, ids), { agreed }))) return;
+			if (
+				s.current &&
+				(await (await loadSignout()).warnOfUnsent((ids) => void revoke(s, ids), { agreed }))
+			)
+				return;
 			const end = () =>
 				call(api.DELETE('/me/sessions/{sessionId}', { params: { path: { sessionId: s.id } } }));
 			if (s.current) {
-				await signOutHere(agreed, end);
+				await (await loadSignout()).signOutHere(agreed, end);
 				await goto(resolve('/(auth)/login'), { replaceState: true });
 				return;
 			}
