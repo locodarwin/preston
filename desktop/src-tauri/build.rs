@@ -22,6 +22,7 @@ fn main() {
             "desktop_take_quick",
             "desktop_settings",
             "desktop_set_quick_keys",
+            "desktop_set_keep_running",
             "smoke_report",
         ])),
     )

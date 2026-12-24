@@ -367,15 +367,24 @@ test("the app's settings change the keys for a quick note from any program", asy
 	await context.addInitScript(() => {
 		const w = window as unknown as Record<string, unknown>;
 		let keys = 'Mod+Alt+n';
+		let keeps = false;
+		w.keeps = () => keeps;
 		w.asked = false;
 		w.__TAURI_INTERNALS__ = {
-			invoke: async (command: string, args?: { keys: string }) => {
+			invoke: async (command: string, args?: { keys: string; on: boolean }) => {
 				if (command === 'desktop_settings')
-					return { keys, problem: null, takes_keys: true, command: 'preston --quick-note' };
+					return {
+						keys,
+						problem: null,
+						takes_keys: true,
+						command: 'preston --quick-note',
+						keep_running: keeps
+					};
 				if (command === 'desktop_set_quick_keys') {
 					if (args!.keys === 'Mod+Shift+v') throw 'Other programs use those keys. Choose others.';
 					keys = args!.keys;
 				}
+				if (command === 'desktop_set_keep_running') keeps = args!.on;
 				if (command === 'desktop_take_quick') return w.asked;
 				return undefined;
 			}
@@ -397,6 +406,17 @@ test("the app's settings change the keys for a quick note from any program", asy
 		(window as unknown as { asked: boolean }).asked = true;
 		window.dispatchEvent(new Event('preston-quick-note'));
 	});
-	await expect(page.getByRole('dialog', { name: 'Quick note' })).toBeVisible();
+	const quick = page.getByRole('dialog', { name: 'Quick note' });
+	await expect(quick).toBeVisible();
+
+	// Closed with the window, while Preston keeps running.
+	await page.evaluate(() => window.dispatchEvent(new Event('preston-window-closed')));
+	await expect(quick).toBeHidden();
+	const running = main.getByRole('checkbox', { name: 'Keep Preston running' });
+	await expect(running).not.toBeChecked();
+	await main.getByText('Keep Preston running').click();
+	await expect
+		.poll(() => page.evaluate(() => (window as unknown as { keeps(): boolean }).keeps()))
+		.toBe(true);
 	await context.close();
 });

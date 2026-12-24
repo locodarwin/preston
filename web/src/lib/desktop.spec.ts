@@ -20,7 +20,7 @@ describe('a quick note the app is asked for', () => {
 			}
 		};
 		const open = vi.fn();
-		const stop = followQuickNote(open);
+		const stop = followQuickNote(open, () => {});
 		await settle();
 		expect(open).toHaveBeenCalledTimes(1);
 		// Nobody asked: a page can't open one by the event alone.
@@ -40,10 +40,10 @@ describe('a quick note the app is asked for', () => {
 
 	it('is nothing in a browser, or in an app older than it', async () => {
 		const open = vi.fn();
-		followQuickNote(open)();
+		followQuickNote(open, () => {})();
 		expect(await appSettings()).toBeNull();
 		bridge.__TAURI_INTERNALS__ = { invoke: () => Promise.reject(new Error('not allowed')) };
-		followQuickNote(open)();
+		followQuickNote(open, () => {})();
 		await settle();
 		expect(open).not.toHaveBeenCalled();
 		expect(await appSettings()).toBeNull();

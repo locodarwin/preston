@@ -150,15 +150,20 @@ pub struct SettingsView {
     /// Whether the app may take keys at all, and the command for where it may not.
     takes_keys: bool,
     command: String,
+    /// Whether closing the window leaves Preston running (src/tray.rs).
+    keep_running: bool,
 }
 
 #[tauri::command]
 pub fn desktop_settings(app: State<App>) -> SettingsView {
+    // Copied first: a lock taken twice in one expression never opens.
+    let places = app.places.lock().unwrap().clone();
     SettingsView {
-        keys: app.places.lock().unwrap().quick_keys.clone(),
+        keys: places.quick_keys,
         problem: app.quick_problem.lock().unwrap().clone(),
         takes_keys: may_take_keys(),
         command: command(),
+        keep_running: places.keep_running,
     }
 }
 

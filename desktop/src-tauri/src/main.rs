@@ -8,6 +8,7 @@ mod local;
 mod places;
 mod quick;
 mod signin;
+mod tray;
 mod updates;
 
 #[cfg(not(any(target_os = "linux", windows)))]
@@ -24,6 +25,7 @@ use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, Manager, RunEvent, State, Webview, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_window_state::StateFlags;
 
 /// This app's version: its release's number, which the release build gives
 /// Tauri's config (Cargo.toml stays at 0.0.0), set as the app starts.
@@ -275,6 +277,7 @@ fn allow_place(app: &AppHandle, origin: &str) {
         "allow-desktop-take-quick",
         "allow-desktop-settings",
         "allow-desktop-set-quick-keys",
+        "allow-desktop-set-keep-running",
     ];
     if app.state::<App>().smoke.is_some() {
         permissions.push("allow-smoke-report");
@@ -416,6 +419,20 @@ fn let_page_save(app: &AppHandle) {
     });
     if asked.is_ok() && saved.recv_timeout(SAVE_WAIT).is_ok() {
         std::thread::sleep(WRITE_WAIT);
+    }
+}
+
+/// The window's close button: it hides the window if Preston is to keep running, and else
+/// quits. The page goes on behind it, saving and sending, and saves at once what was typed
+/// a moment ago, as it does whenever it is out of sight.
+fn window_closed(app: &AppHandle) {
+    if !app.state::<App>().places.lock().unwrap().keep_running {
+        return close(app);
+    }
+    if let Some(w) = window(app) {
+        // A quick note open in it closes too, so that the keys open a new one.
+        let _ = w.eval("window.dispatchEvent(new Event('preston-window-closed'))");
+        let _ = w.hide();
     }
 }
 
@@ -1207,6 +1224,9 @@ fn finish_smoke(handle: &AppHandle, passed: bool) {
 }
 
 fn on_menu(app: &AppHandle, id: &str) {
+    if tray::chosen(app, id) {
+        return;
+    }
     match id {
         "places" => show_start(app, None),
         "update-now" => updates::now(app),
@@ -1258,7 +1278,8 @@ fn main() {
                 show_window(app);
             }
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // Whether it was hidden is not kept: Preston always starts with its window.
+        .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(StateFlags::all() & !StateFlags::VISIBLE).build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -1306,6 +1327,7 @@ fn main() {
             quick::desktop_take_quick,
             quick::desktop_settings,
             quick::desktop_set_quick_keys,
+            tray::desktop_set_keep_running,
             smoke_report
         ])
         .setup(move |tauri_app| {
@@ -1429,6 +1451,7 @@ fn main() {
             } else {
                 updates::start(&app);
                 quick::start(&app);
+                tray::follow(&app);
                 if std::env::args().skip(1).any(|a| a == quick::ARGUMENT) {
                     quick::open(&app);
                 } else if let Some(id) = last {
@@ -1442,7 +1465,7 @@ fn main() {
     built.run(|handle, event| match event {
         RunEvent::WindowEvent { event: WindowEvent::CloseRequested { api, .. }, .. } => {
             api.prevent_close();
-            close(handle);
+            window_closed(handle);
         }
         RunEvent::Exit => {
             // Stops the places on this computer, and only then replaces their program.

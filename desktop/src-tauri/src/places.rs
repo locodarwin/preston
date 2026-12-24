@@ -21,11 +21,14 @@ pub struct Places {
     /// The keys that open a quick note from any program (src/quick.rs), or none.
     #[serde(default = "crate::quick::first_keys")]
     pub quick_keys: String,
+    /// Whether closing the window leaves Preston running (src/tray.rs).
+    #[serde(default)]
+    pub keep_running: bool,
 }
 
 impl Default for Places {
     fn default() -> Places {
-        Places { list: vec![], last: None, open_last: false, updates: Default::default(), quick_keys: crate::quick::first_keys() }
+        Places { list: vec![], last: None, open_last: false, updates: Default::default(), quick_keys: crate::quick::first_keys(), keep_running: false }
     }
 }
 
@@ -352,10 +355,15 @@ mod tests {
             open_last: true,
             updates: crate::updates::When::Ask,
             quick_keys: "Mod+Shift+Space".into(),
+            keep_running: true,
         };
         save(&home, &places).unwrap();
         let back = load(&home);
         assert_eq!(back, places);
+        // One kept by a version without these.
+        std::fs::write(file(&home), br#"{"list":[],"last":null,"open_last":true}"#).unwrap();
+        let older = load(&home);
+        assert_eq!((older.quick_keys, older.keep_running), (crate::quick::first_keys(), false));
         std::fs::write(file(&home), b"not json").unwrap();
         assert_eq!(load(&home), Places::default(), "a broken file starts afresh");
         std::fs::remove_dir_all(home).unwrap();

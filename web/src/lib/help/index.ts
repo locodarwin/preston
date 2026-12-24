@@ -809,6 +809,11 @@ export const HELP: Topic[] = [
 				keywords: ['shortcut', 'global', 'system', 'wayland', 'x11', 'keys', 'command']
 			},
 			{
+				id: 'closing',
+				title: 'Closing the window',
+				keywords: ['tray', 'icon', 'background', 'quit', 'close', 'running']
+			},
+			{
 				id: 'this-computer',
 				title: 'Keeping it on this computer',
 				keywords: ['local', 'backup', 'folder', 'delete', 'remove']

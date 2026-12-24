@@ -1,13 +1,14 @@
 <script lang="ts">
 	// What belongs to the desktop app on this computer, which keeps it itself: no server and
 	// no other device hears of it.
+	import Checkbox from '#lib/components/Checkbox.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import Kbd from '#lib/components/Kbd.svelte';
 	import KeyRecorder from '#lib/components/keys/KeyRecorder.svelte';
 	import { announce } from '#lib/announce.svelte.js';
 	import { copyText } from '#lib/clipboard.js';
-	import { appSettings, setQuickKeys, type AppSettings } from '#lib/desktop.js';
+	import { appSettings, setKeepRunning, setQuickKeys, type AppSettings } from '#lib/desktop.js';
 	import { format, spoken } from '#lib/keys/chord.js';
 	import { keymap } from '#lib/keys/keymap.svelte.js';
 	import { toasts } from '#lib/toasts.svelte.js';
@@ -80,6 +81,18 @@
 		{/if}
 		<p class="hint">
 			<HelpLink topic="desktop-app" section="quick-note">More in Help</HelpLink>
+		</p>
+	</section>
+	<section>
+		<h2>When you close the window</h2>
+		<Checkbox
+			label="Keep Preston running"
+			checked={app.keep_running}
+			onchange={(on) => void setKeepRunning(on).catch((e) => toasts.error(String(e)))}
+		/>
+		<p class="hint">
+			A quick note then opens without a wait, with the window closed too. Quit is in the menu of
+			Preston's icon in the tray, and in the Preston menu at the top of the window.
 		</p>
 	</section>
 {/if}

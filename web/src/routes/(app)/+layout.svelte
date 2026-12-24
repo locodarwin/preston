@@ -281,7 +281,7 @@
 	const inHelp = $derived(page.url.pathname.startsWith(helpHref));
 
 	$effect(keepLinksInWindow);
-	$effect(() => followQuickNote(quickNote));
+	$effect(() => followQuickNote(quickNote, () => ui.overlay === 'quick' && ui.close()));
 </script>
 
 <svelte:window onkeydown={keys} />

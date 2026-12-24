@@ -87,6 +87,21 @@
 	Whether the window comes to the front is up to your system.
 </p>
 
+<h2 id="closing" tabindex="-1">Closing the window</h2>
+<p>
+	Closing the window quits Preston, once it has saved. To keep it running instead, tick Keep Preston
+	running in Settings, Desktop app. Then the keys for a quick note work with the window closed, and
+	Preston goes on syncing. Its icon in the tray has Open Preston, Quick note and Quit.
+</p>
+<p>
+	Some Linux desktops, such as GNOME, show no tray without an extension. There, start Preston again
+	to bring its window back.
+</p>
+<p>
+	Quit, in the tray or in the Preston menu at the top of the window, really quits. Changes not sent
+	yet to a server stay on this computer, and are sent when Preston next opens.
+</p>
+
 <h2 id="this-computer" tabindex="-1">Keeping it on this computer</h2>
 <p>
 	With this, there is no server and no account, and nothing leaves your computer. The app runs

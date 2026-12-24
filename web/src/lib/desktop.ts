@@ -57,6 +57,8 @@ export interface AppSettings {
 	takes_keys: boolean;
 	/** What opens a quick note, for a shortcut set in the system's own settings. */
 	command: string;
+	/** Whether closing the window leaves Preston running, with an icon in the tray. */
+	keep_running: boolean;
 }
 
 /** The app's settings; null in a browser, or in an app older than these. */
@@ -67,13 +69,17 @@ export async function appSettings(): Promise<AppSettings | null> {
 /** Changes the keys for a quick note from any program. Fails with why they can't be had. */
 export const setQuickKeys = (keys: string) => call('desktop_set_quick_keys', { keys });
 
+export const setKeepRunning = (on: boolean) => call('desktop_set_keep_running', { on });
+
 const QUICK = 'preston-quick-note';
+const CLOSED = 'preston-window-closed';
 
 /**
  * Opens a quick note whenever the app is asked for one, now if it was before this page had
- * loaded. Undone by the function it returns.
+ * loaded, and closes it as the window closes while Preston keeps running. Undone by the
+ * function it returns.
  */
-export function followQuickNote(open: () => void): () => void {
+export function followQuickNote(open: () => void, close: () => void): () => void {
 	if (!isDesktop()) return () => {};
 	const look = () =>
 		void call('desktop_take_quick').then(
@@ -82,7 +88,11 @@ export function followQuickNote(open: () => void): () => void {
 		);
 	look();
 	window.addEventListener(QUICK, look);
-	return () => window.removeEventListener(QUICK, look);
+	window.addEventListener(CLOSED, close);
+	return () => {
+		window.removeEventListener(QUICK, look);
+		window.removeEventListener(CLOSED, close);
+	};
 }
 
 /** Goes where a link for a new tab leads, keeping the window on Preston for a stored file. */
