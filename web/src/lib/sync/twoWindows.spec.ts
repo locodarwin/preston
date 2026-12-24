@@ -507,6 +507,45 @@ describe('a window that has not heard yet what is new', () => {
 	});
 });
 
+describe('the copy on the device, made again by a window that knew less', () => {
+	/** Another window opens, and puts the whole copy it has from the server in the place of the rows. */
+	async function madeAgain() {
+		await a.local.meta.put({ ws, seq: 0 });
+		const later = log;
+		log = [];
+		const c = await quiet();
+		await c.engine.pull(ws);
+		expect(copies).toBe(1);
+		expect(await storedTitle()).toBeUndefined();
+		log = later;
+	}
+	/** What a window has that opens on it with no word from the server. */
+	const copy = async () => ({ seq: (await a.local.meta.get(ws))?.seq, title: await storedTitle() });
+	const clockOf = (w: Window) => w.engine.replica(ws)!.get('note', 's')!.clocks.title;
+
+	it('has an edit of this window again when the server tells of it', async () => {
+		await a.engine.pull(ws);
+		const clocks = { title: clockOf(a) };
+		await madeAgain();
+		log = [{ seq: 1, entity: 'note', id: 's', fields: { title: 'Hose' }, clocks }];
+		await a.engine.pull(ws);
+		expect(await copy()).toEqual({ seq: 1, title: 'Hose' });
+	});
+
+	it('does not say that it has what only this window heard', async () => {
+		const at = `${Date.now() + 10_000}-0000-elsewhere`;
+		const told = (seq: number, id: string, title: string) =>
+			log.push({ seq, entity: 'note', id, fields: { title }, clocks: { title: at } });
+		told(1, 's', 'Green hose');
+		await a.engine.pull(ws);
+		await madeAgain();
+		told(2, 'p', 'White paint');
+		await a.engine.pull(ws);
+		// Whoever opens on it asks for all that came since.
+		expect(await copy()).toEqual({ seq: 0, title: undefined });
+	});
+});
+
 describe('edits made in two windows', () => {
 	const clockOf = (w: Window) => w.engine.replica(ws)!.get('note', 's')!.clocks.title;
 

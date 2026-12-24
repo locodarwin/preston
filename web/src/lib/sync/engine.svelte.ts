@@ -525,7 +525,10 @@ class SyncEngine {
 				await rows.bulkPut(put);
 				if (out.length) await rows.bulkDelete(out);
 				await this.#takeOut(ws, owed.edits);
-				if (to && !isAhead) await meta.put(to);
+				// What came between how far the stored copy goes and what this window has just heard
+				// is not in it, when another window put an older one there. Then it stays at that.
+				const isWhole = !to?.epoch || (this.#seq.get(ws) ?? 0) <= (had?.seq ?? 0);
+				if (to && !isAhead && isWhole) await meta.put(to);
 			});
 		});
 	}
@@ -1634,8 +1637,11 @@ class SyncEngine {
 				if (c.entity === 'note') left.push(...this.#letGo(ws, c.id, replica));
 				continue;
 			}
-			const row = replica.remote(c.entity, c.id, c.fields, c.clocks);
+			replica.remote(c.entity, c.id, c.fields, c.clocks);
+			const row = replica.get(c.entity, c.id);
 			if (!row) continue;
+			// Also one that this window has as the server says it: another may have put a copy
+			// that lacks it in the place of what is stored (#bootstrap).
 			this.#owe(ws, [row]);
 			// A document's rows the server merged into one are no use kept.
 			if (c.entity === 'note_update' && row.values.deleted_at != null)
