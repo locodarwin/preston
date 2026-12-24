@@ -92,7 +92,8 @@ type Result struct {
 	// Message explains a rejection, and Row is the server's copy of the
 	// row so the client can undo its optimistic change. Row is nil when
 	// the row does not exist on the server. An applied op that put a note
-	// somewhere other than it asked for has Row too, saying where.
+	// somewhere other than it asked for has Row too, saying where, and one
+	// that was not taken whole has Message, saying what was left out.
 	Message string `json:"message,omitempty"`
 	// Code tells some rejections apart: note_locked for a change to a
 	// locked note, doc_full for a row of a document too large to take more,
@@ -925,9 +926,16 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			continue
 		}
 		if was, given := op.Was[name]; given && f.list && r.exists {
-			merged, err := mergedList(f, r.values[name], val, was)
+			most := 0
+			if e.name == "note" && name == "tags" && op.Fields["template_id"] != nil {
+				most = maxTags // the template is taken whether or not all of its tags fit
+			}
+			merged, left, err := mergedList(f, r.values[name], val, was, most)
 			if err != nil {
 				return refuse(apperr.Invalid, name, "%s: %v", name, err)
+			}
+			if left > 0 {
+				res.Message = tagsLeftOut(left)
 			}
 			newer := isNewer(op.HLC, r.clocks[name], now)
 			if !newer && sameList(merged, r.values[name]) {

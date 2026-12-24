@@ -217,6 +217,15 @@ func (s *Service) startWithTags(ctx context.Context, v *viewer, notebookID strin
 	return nil
 }
 
+// tagsLeftOut tells whoever had a note go by a template that not all of its tags fit.
+func tagsLeftOut(n int) string {
+	were := "of the template's tags were"
+	if n == 1 {
+		were = "of the template's tags was"
+	}
+	return fmt.Sprintf("A note has %d tags at most, so %d %s left out.", maxTags, n, were)
+}
+
 // Tag is a tag and how many notes have it, of those that whoever asks sees.
 type Tag struct {
 	Tag string `json:"tag"`

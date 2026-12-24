@@ -150,13 +150,27 @@ func listIn(text []byte) []any {
 	return list
 }
 
-// mergedList is what comes of a list there is once an op has changed it.
-func mergedList(f *field, now, mine any, was json.RawMessage) (any, error) {
-	raw, err := json.Marshal(merger{f.anyCase}.into(listOf(now), listIn(was), listOf(mine)))
-	if err != nil {
-		return nil, err
+// mergedList is what comes of a list there is once an op has changed it. With most, what
+// the op puts in goes only as far as that many, and it says how many it left out.
+func mergedList(f *field, now, mine any, was json.RawMessage, most int) (any, int, error) {
+	m := merger{f.anyCase}
+	there := listOf(now)
+	list := m.into(there, listIn(was), listOf(mine))
+	left := 0
+	if had := m.byKey(there); most > 0 {
+		for i := len(list) - 1; i >= 0 && len(list) > most; i-- {
+			if _, old := had[m.keyOf(list[i])]; !old {
+				list = slices.Delete(list, i, i+1)
+				left++
+			}
+		}
 	}
-	return decode(f, raw)
+	raw, err := json.Marshal(list)
+	if err != nil {
+		return nil, 0, err
+	}
+	val, err := decode(f, raw)
+	return val, left, err
 }
 
 func listOf(val any) []any {

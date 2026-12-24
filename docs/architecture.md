@@ -419,4 +419,4 @@ A server that is updated no longer has the files of the build before. An app lef
 
 A key press takes 50 ms at most on a slow machine, in a note of any size a person would write. The server stays under 100 MB while idle.
 
-Notes go 64 deep. A note has at most 1,000,000 characters of text, 200 fields, 50 other names, 50 tags of 100 characters and 50 drawings. A notebook has at most 200 templates and 10 themes. A push has at most 500 changes, and `note-moves` moves at most 200 notes, with any number under them. `tag-changes` changes at most 200 notes, and says how many are left.
+Notes go 64 deep. A note has at most 1,000,000 characters of text, 200 fields, 50 other names, 50 tags of 100 characters and 50 drawings. A template chosen for a note brings as many of its tags as fit. A notebook has at most 200 templates and 10 themes. A push has at most 500 changes, and `note-moves` moves at most 200 notes, with any number under them. `tag-changes` changes at most 200 notes, and says how many are left.

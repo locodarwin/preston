@@ -7,7 +7,7 @@ import { rightNow } from './deviceClock';
 import { lockedUnder } from '../noteLock';
 import { PALETTE } from '../theme/palette';
 import { session } from '../session.svelte';
-import { joinTags } from '../tags';
+import { hasTag, joinTags, MAX_TAGS } from '../tags';
 import { comeBack, outermost, under } from '../tree';
 import { uuid } from '../uuid';
 import { keyAfter, keyIn, replicaOf, setDeleted, setSubnotebookDeleted } from './data';
@@ -301,6 +301,13 @@ function keyStep(list: { id: string; sortKey: string }[], id: string, by: -1 | 1
 export async function moveField(ws: string, noteId: string, fieldId: string, by: -1 | 1) {
 	const key = keyStep(replicaOf(ws).noteFields(noteId), fieldId, by);
 	if (key) await engine.mutate(ws, 'note_field', fieldId, { sort_key: key });
+}
+
+/** How many of a template's tags a note has no room for. */
+export function tagsLeftOut(ws: string, noteId: string, template: NoteTemplate): number {
+	const had = replicaOf(ws).note(noteId)?.tags ?? [];
+	const more = template.tags.filter((t) => !hasTag(had, t));
+	return Math.max(0, had.length + more.length - MAX_TAGS);
 }
 
 /**

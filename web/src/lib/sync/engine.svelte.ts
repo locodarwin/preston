@@ -1610,6 +1610,8 @@ class SyncEngine {
 			const result = results[i] as OpResult;
 			const isTaken = result.status !== 'rejected';
 			const as = redated.get(op.opId);
+			// What of it did not fit. The next pull brings the rest as it is.
+			if (isTaken && result.message) toasts.show(result.message);
 			if (isTaken && !as) continue;
 			const isLacking = !isTaken && result.code === 'not_allowed' && !result.row;
 			if (isLacking) lacking.add(op);

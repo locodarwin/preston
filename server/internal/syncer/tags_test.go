@@ -349,6 +349,57 @@ func TestARenameAndATagAddedOffline(t *testing.T) {
 	})
 }
 
+// A template chosen offline brings as many of its tags as the note has room for by then,
+// and whoever chose it is told. What others put on the note stays.
+func TestATemplateBringsTheTagsThatFit(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		home := w.subnotebook("Home")
+		var many list
+		for i := range 48 {
+			many = append(many, fmt.Sprint("t", i))
+		}
+		template := w.template("owner", "Repair", many...)
+		choose := func(id string) syncer.Op {
+			o := op("note", id, later(-5000), merge(tagged(append(list{"mine"}, many...)...), map[string]any{"template_id": template}))
+			o.Was = fields(tagged("mine"))
+			return o
+		}
+		for _, c := range []struct {
+			elsewhere list
+			has       int
+			said      string
+		}{
+			{list{"mine", "a"}, 50, ""},
+			{list{"mine", "a", "b"}, 50, "1 of the template's tags was left out"},
+			{list{"a", "b", "c", "d", "e"}, 50, "3 of the template's tags were left out"},
+		} {
+			id := uuid.NewString()
+			w.all("owner", w.signed("owner", op("note", id, later(-60000), merge(newNote(home, nil, "Gutter"), tagged("mine"))))...)
+			w.all("owner", op("note", id, later(-1000), tagged(c.elsewhere...)))
+			res := w.push("member", choose(id))[0]
+			var tags []string
+			must(t, json.Unmarshal([]byte(w.tagsOn(id)), &tags))
+			if res.Status != "applied" || len(tags) != c.has || !strings.Contains(res.Message, c.said) || (c.said == "") != (res.Message == "") {
+				t.Errorf("%v: %s %q, and %d tags", c.elsewhere, res.Status, res.Message, len(tags))
+			}
+			for _, tag := range c.elsewhere {
+				if !slices.Contains(tags, tag.(string)) {
+					t.Errorf("%v: #%s is gone", c.elsewhere, tag)
+				}
+			}
+			if got := w.rowFields("note", id)["template_id"]; got != template {
+				t.Errorf("%v: the template is %v", c.elsewhere, got)
+			}
+		}
+		// A tag by itself is refused, as there is nothing else to take.
+		full := w.taggedNote("owner", home, append(list{"mine", "a"}, many...)...)
+		add := op("note", full, later(0), tagged("mine", "more"))
+		add.Was = fields(tagged("mine"))
+		wantRefused(t, "one more", w.push("member", add)[0], "50")
+	})
+}
+
 // A note keeps its tags wherever it goes: to another subnotebook, to someone's Unfiled,
 // with a subnotebook to another notebook, and in a copy of one.
 func TestTagsGoWithANote(t *testing.T) {
