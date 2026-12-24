@@ -48,6 +48,35 @@ async function styles(): Promise<void> {
 		await (styling ??= Promise.all([...unstyled].map(one)).finally(() => (styling = undefined)));
 }
 
+/** How long a stylesheet may take before what needs it is shown without. */
+const STYLED_BY = 3000;
+/**
+ * Has the page go on without the stylesheets that are not here soon. The bundler's loader waits
+ * for them before it gives a module that may well be here, and a connection that has gone
+ * without a word can leave it waiting for minutes. Returns what calls it off.
+ */
+export function hurryStyles(then = () => {}): () => void {
+	const timer = setTimeout(() => {
+		for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'))
+			if (!link.sheet) link.dispatchEvent(new Event('error'));
+		then();
+	}, STYLED_BY);
+	return () => clearTimeout(timer);
+}
+
+/** Loads a part and tries for its styles, once: what someone wrote never waits for how it looks. */
+export async function shown<T>(load: () => Promise<T>): Promise<T> {
+	let callOff = () => {};
+	const late = new Promise<void>((ok) => (callOff = hurryStyles(ok)));
+	try {
+		const made = await load();
+		await Promise.race([styles().catch(() => {}), late]);
+		return made;
+	} finally {
+		callOff();
+	}
+}
+
 const AGAIN = 1000;
 const LONGEST = 15_000;
 
@@ -55,9 +84,7 @@ const LONGEST = 15_000;
 export async function insist<T>(load: () => Promise<T>, failed: () => void = () => {}): Promise<T> {
 	for (let wait = AGAIN; ; wait = Math.min(LONGEST, wait * 2)) {
 		try {
-			const made = await load();
-			await styles();
-			return made;
+			return await load();
 		} catch (err) {
 			if (!isPartError(err)) throw err;
 			// A server with a new build has it no more, however often it is asked.
@@ -74,20 +101,22 @@ export async function insist<T>(load: () => Promise<T>, failed: () => void = () 
 /**
  * Loads a part for the page to show. If it can't, the person is told, and `undo` puts back
  * what asked for it (closes the dialog that never opened), so that pressing again asks again.
- * Without `undo` it is part of what is on the page, and comes once it can.
+ * Without `undo` it is part of what is on the page, and comes once it can. One whose styles
+ * can't be had is shown without them, and they come when they can.
  */
 export async function part<T>(load: () => Promise<T>, undo?: () => void): Promise<T> {
 	if (!undo) {
 		let isSaid = false;
-		return insist(load, () => {
-			if (!isSaid) void sayPart();
-			isSaid = true;
-		});
+		return insist(
+			() => shown(load),
+			() => {
+				if (!isSaid) void sayPart();
+				isSaid = true;
+			}
+		);
 	}
 	try {
-		const made = await load();
-		await styles();
-		return made;
+		return await shown(load);
 	} catch (err) {
 		if (!isPartError(err)) throw err;
 		void sayPart();
@@ -113,11 +142,18 @@ export function watchParts(hasNew: () => Promise<boolean>, offer: () => void): (
 		link.remove();
 		if (unstyled.size) return void unstyled.add(link.href);
 		unstyled.add(link.href);
-		void insist(async () => {});
+		void insist(styles);
 	};
+	// The loader's own word for it, before it gives up: let it go on, to the module.
+	const preload = (e: Event) => {
+		if (/unable to preload css/i.test(String((e as Event & { payload?: Error }).payload)))
+			e.preventDefault();
+	};
+	window.addEventListener('vite:preloadError', preload);
 	window.addEventListener('unhandledrejection', rejected);
 	document.addEventListener('error', failed, { capture: true });
 	return () => {
+		window.removeEventListener('vite:preloadError', preload);
 		window.removeEventListener('unhandledrejection', rejected);
 		document.removeEventListener('error', failed, { capture: true });
 	};

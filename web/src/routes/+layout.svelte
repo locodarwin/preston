@@ -5,7 +5,7 @@
 	import '@fontsource-variable/jetbrains-mono';
 	import '#lib/styles/tokens.css';
 	import '#lib/styles/base.css';
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { updated } from '$app/state';
 	import Announcer from '#lib/components/Announcer.svelte';
 	import Toaster from '#lib/components/Toaster.svelte';
@@ -14,7 +14,7 @@
 	import { leaving } from '#lib/leaving.svelte.js';
 	import LeftOnPage from '#lib/recovered/LeftOnPage.svelte';
 	import { leftOnPage } from '#lib/recovered/leftOnPage.svelte.js';
-	import { watchParts } from '#lib/part.js';
+	import { hurryStyles, watchParts } from '#lib/part.js';
 	import { markReady } from '#lib/perf.js';
 	import { appearance } from '#lib/theme/appearance.svelte.js';
 	import { updates, watchUpdates } from '#lib/update.svelte.js';
@@ -39,6 +39,9 @@
 
 	// A new build deployed while the app is open offers a reload.
 	$effect(() => watchUpdates());
+	beforeNavigate(({ willUnload }) => {
+		if (!willUnload) hurryStyles();
+	});
 	$effect(() =>
 		watchParts(
 			() => updated.check(),

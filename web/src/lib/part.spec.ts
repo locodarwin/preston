@@ -21,6 +21,11 @@ class Link extends EventTarget {
 	onload?: () => void;
 	onerror?: () => void;
 	remove = vi.fn();
+	sheet = null;
+	constructor() {
+		super();
+		this.addEventListener('error', () => this.onerror?.());
+	}
 }
 let page: EventTarget;
 let links: Link[];
@@ -33,7 +38,8 @@ beforeEach(() => {
 	links = [];
 	page = Object.assign(new EventTarget(), {
 		createElement: () => new Link(),
-		head: { append: (l: Link) => links.push(l) }
+		head: { append: (l: Link) => links.push(l) },
+		querySelectorAll: () => links
 	});
 	vi.stubGlobal('document', page);
 	vi.stubGlobal('window', new EventTarget());
@@ -120,6 +126,12 @@ describe('a part that does not load', () => {
 });
 
 describe('styles that did not load', () => {
+	// Each test begins with none missing.
+	afterEach(async () => {
+		await vi.advanceTimersByTimeAsync(20_000);
+		for (const l of links) l.onload?.();
+		await vi.advanceTimersByTimeAsync(0);
+	});
 	const fail = (href: string) => {
 		const link = Object.assign(new Link(), { rel: 'stylesheet', href });
 		// The event is of the link: the page hears it on its way there.
@@ -142,6 +154,40 @@ describe('styles that did not load', () => {
 		links[0].onload?.();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(shown).toHaveBeenCalledWith('history');
+	});
+
+	it('are tried for once, and what someone wrote is shown without them', async () => {
+		fail('/a.css');
+		for (const undo of [undefined, () => {}]) {
+			const shown = vi.fn();
+			void part(async () => 'note', undo).then(shown);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(shown).not.toHaveBeenCalled();
+			for (const l of links) l.onerror?.();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(shown).toHaveBeenCalledWith('note');
+		}
+		expect(said()).toEqual([]);
+	});
+
+	it('are not waited for where the connection has gone without a word', async () => {
+		fail('/a.css');
+		const shown = vi.fn();
+		void part(async () => 'note').then(shown);
+		await vi.advanceTimersByTimeAsync(2900);
+		expect(shown).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(200);
+		expect(shown).toHaveBeenCalledWith('note');
+	});
+
+	it('do not keep the loader from the module, which may well be here', () => {
+		const goesOn = (message: string) => {
+			const e = new Event('vite:preloadError', { cancelable: true });
+			window.dispatchEvent(Object.assign(e, { payload: new Error(message) }));
+			return e.defaultPrevented;
+		};
+		expect(goesOn(WORDS[3])).toBe(true);
+		expect(goesOn(WORDS[0])).toBe(false);
 	});
 
 	it('are asked for until they are there, for a part that shows already', async () => {

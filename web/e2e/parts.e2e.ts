@@ -1,7 +1,15 @@
 // Preston at an address on plain HTTP, as on a home network, where no service worker holds the
 // app: what loads later is there once the page has settled, so it opens when the connection has
 // gone. What isn't there yet says so, and opens once it can be had.
-import { apiCall, controlled, makeNote, makeSubnotebook, noteAt, noteText } from './helpers';
+import {
+	apiCall,
+	controlled,
+	makeNote,
+	makeSubnotebook,
+	noteAt,
+	noteText,
+	serverNote
+} from './helpers';
 import { overPlainHttp } from './ownServer';
 import { expect, routed, type Locator, type Page } from './test';
 
@@ -117,6 +125,58 @@ routed('a part that is not here says so, and opens once it can be had', () =>
 			await openAndClose(page, what, part);
 			await expect(said(page), what).toHaveCount(0, { timeout: 10_000 });
 		}
+	})
+);
+
+routed('what someone wrote is shown when the browser has let go of its styles', () =>
+	overPlainHttp(async ({ page, context }) => {
+		const { ws, id } = await openNote(page);
+		await noteText(page).click();
+		await page.keyboard.press('ControlOrMeta+End');
+		await page.keyboard.type(' And the duckweed.');
+		await expect(page.locator('.sync.synced').first()).toBeAttached();
+		await press(page, 'Comments on this note');
+		await press(page, 'Comment on the note');
+		await page.getByLabel('Your comment on the note').fill('Which weed?');
+		await page.getByRole('button', { name: 'Comment', exact: true }).click();
+		await expect(page.locator('.sync.synced').first()).toBeAttached();
+
+		// Another page of the app: the modules are here, and none of the styles.
+		await page.goto('/archive');
+		await controlled(page);
+		let refused = 0;
+		await page.route('**/*.css', (r) => {
+			refused++;
+			return r.abort();
+		});
+		await context.setOffline(true);
+		await page.getByRole('link', { name: 'Garden', exact: true }).first().click();
+		await page.getByRole('treeitem', { name: 'Pond' }).first().click();
+		await expect(noteText(page)).toContainText('Clear the weed. And the duckweed.');
+		expect(refused).toBeGreaterThan(0);
+		await noteText(page).click();
+		await page.keyboard.press('ControlOrMeta+End');
+		await page.keyboard.type(' And the reeds.');
+		await press(page, /^Comments on this note/);
+		await expect(page.getByText('Which weed?')).toBeVisible();
+		await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+		await expect(page.getByLabel('Note as Markdown')).toHaveValue(/duckweed\. And the reeds\./);
+		await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+		await press(page, /^Quick note/);
+		const quick = page.getByRole('dialog', { name: 'Quick note' });
+		await expect(quick.getByRole('textbox', { name: 'Note', exact: true })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(said(page)).toHaveCount(0);
+
+		// They come by themselves.
+		await page.unroute('**/*.css');
+		await context.setOffline(false);
+		const styles = () => page.evaluate(() => document.styleSheets.length);
+		const without = await styles();
+		await expect.poll(styles, { timeout: 20_000 }).toBeGreaterThan(without);
+		await expect
+			.poll(() => serverNote(page, ws, id).then((n) => n.body), { timeout: 20_000 })
+			.toContain('And the reeds.');
 	})
 );
 
