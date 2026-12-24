@@ -39,6 +39,11 @@ export const HELP: Topic[] = [
 				keywords: ['sort', 'order', 'by name', 'by date', 'newest', 'pin', 'unpin', 'top', 'first']
 			},
 			{
+				id: 'recent',
+				title: 'The notes you had open',
+				keywords: ['recent', 'last opened', 'back', 'forward', 'previous', 'visited']
+			},
+			{
 				id: 'icons',
 				title: 'An icon for a note',
 				keywords: ['icon', 'emoji', 'symbol', 'mark']

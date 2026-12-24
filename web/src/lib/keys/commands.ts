@@ -62,6 +62,20 @@ export const COMMANDS = [
 		scope: 'anywhere',
 		keys: ['t']
 	},
+	{
+		id: 'note.back',
+		name: 'Back to the note before',
+		scope: 'anywhere',
+		keys: ['Mod+['],
+		inFields: true
+	},
+	{
+		id: 'note.forward',
+		name: 'Forward to the note after',
+		scope: 'anywhere',
+		keys: ['Mod+]'],
+		inFields: true
+	},
 	{ id: 'subnotebook.new', name: 'New subnotebook', scope: 'anywhere', keys: [] },
 	{ id: 'help', name: 'Show keyboard shortcuts', scope: 'anywhere', keys: ['?', 'Mod+/'] },
 	{ id: 'go.notebook', name: 'Go to the subnotebooks', scope: 'anywhere', keys: ['g s'] },

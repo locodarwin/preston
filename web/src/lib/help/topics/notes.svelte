@@ -69,6 +69,19 @@
 	/>. A note under another one goes to the top of those beside it. Unpin lets it go.
 </p>
 
+<h2 id="recent" tabindex="-1">The notes you had open</h2>
+<p>
+	The command palette starts with the notes you opened last on this device<Keys
+		id="palette"
+		lead=": press "
+		trail=" and choose one"
+	/>.<Keys id="note.back" lead=" " trail=" goes back to the note you had open before" /><Keys
+		id="note.forward"
+		lead=", and "
+		trail=" goes forward again"
+	/>, wherever they are. The palette has both too.
+</p>
+
 <h2 id="icons" tabindex="-1">An icon for a note</h2>
 <p>
 	Icon, in a note's menu, gives a note an icon or an emoji of its own. It shows beside the note's

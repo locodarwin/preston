@@ -1,6 +1,15 @@
 import { expect, test, type Page } from './test';
 import { axe } from './axe';
-import { apiCall, make, makeSubnotebook, newOwner, noteText, noteTitle, sortKey } from './helpers';
+import {
+	apiCall,
+	make,
+	makeSubnotebook,
+	newOwner,
+	noteAt,
+	noteText,
+	noteTitle,
+	sortKey
+} from './helpers';
 
 // How notes are kept in order: sorted, pinned, copied, put away, marked and found again.
 
@@ -126,8 +135,33 @@ test('a subnotebook has an icon, and a note an emoji', async ({ browser }) => {
 	await details.getByRole('radio', { name: 'house' }).check({ force: true });
 	await details.getByRole('button', { name: 'Save' }).click();
 	await expect(details).toBeHidden();
-	const { body } = await apiCall(page, 'GET', `/notebooks/${notebook.id}/subnotebooks/${id}`);
-	expect(body.icon).toBe('house');
+	await expect
+		.poll(
+			async () =>
+				(await apiCall(page, 'GET', `/notebooks/${notebook.id}/subnotebooks/${id}`)).body.icon
+		)
+		.toBe('house');
 	await page.goto(`/?ws=${notebook.id}`);
 	await expect(page.getByRole('main').locator('.lucide-house')).toBeVisible();
+});
+
+test('the palette starts with the notes opened last, and keys go back and forward', async ({
+	browser
+}) => {
+	const { page, notebook } = await newOwner(browser);
+	const { ids } = await withNotes(page, notebook.id, ['Boiler', 'Roof']);
+	for (const name of ['Boiler', 'Roof']) {
+		await page.goto(noteAt(notebook.id, ids[name]!));
+		await expect(noteTitle(page)).toHaveValue(name);
+	}
+	await page.keyboard.press('ControlOrMeta+k');
+	const palette = page.getByRole('dialog', { name: 'Command palette' });
+	await expect(palette.getByRole('option').first()).toContainText('Boiler');
+	await page.keyboard.press('Enter');
+	await expect(noteTitle(page)).toHaveValue('Boiler');
+	await noteTitle(page).focus();
+	await page.keyboard.press('ControlOrMeta+[');
+	await expect(noteTitle(page)).toHaveValue('Roof');
+	await page.keyboard.press('ControlOrMeta+]');
+	await expect(noteTitle(page)).toHaveValue('Boiler');
 });

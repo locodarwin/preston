@@ -3,6 +3,8 @@
 	import { resolve } from '$app/paths';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Archive from '@lucide/svelte/icons/archive';
 	import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
 	import FileText from '@lucide/svelte/icons/file-text';
@@ -46,6 +48,7 @@
 	import { noteHref, noteTitle, searchHref, tagHref, whereIs } from '../notes';
 	import { score } from '../search';
 	import { findNotes } from './notes/noteList';
+	import { recentNotes, way } from '../opened.svelte';
 	import { asker, insist } from '../part';
 
 	interface Item {
@@ -67,6 +70,7 @@
 	let { ws: sample }: { ws?: string } = $props();
 	const ws = $derived(sample ?? session.notebook?.id ?? '');
 	const replica = $derived(engine.replica(ws));
+	const open = $derived(ui.overlay === 'palette');
 
 	/** An item for a registry command: its name, its key, and what it does. */
 	const registry = (id: CommandId, icon: Item['icon']): Item => ({
@@ -81,6 +85,8 @@
 		registry('note.quick', Plus),
 		registry('note.today', CalendarDays),
 		registry('note.tag', Tag),
+		registry('note.back', ArrowLeft),
+		registry('note.forward', ArrowRight),
 		registry('subnotebook.new', Notebook),
 		registry('go.notebook', Notebook),
 		registry('go.unfiled', Inbox),
@@ -234,6 +240,8 @@
 			if (!organizes && c.id === MAKES) continue;
 			// Only where there is a note to put it on.
 			if (c.id === 'note.tag' && !here.tag) continue;
+			if (c.id === 'note.back' && !way.can(-1)) continue;
+			if (c.id === 'note.forward' && !way.can(1)) continue;
 			const s = score(c.title, q);
 			if (s) out.push({ ...c, s: s + 5 });
 		}
@@ -303,6 +311,22 @@
 				});
 		// A stable sort keeps commands in their order when scores tie.
 		const best: Item[] = out.sort((a, b) => b.s - a.s).slice(0, 30);
+		// Before anything is typed, the notes opened last come first.
+		if (!q && replica && open)
+			best.unshift(
+				...recentNotes(ws, 6)
+					.filter((n) => n.id !== way.shown)
+					.slice(0, 5)
+					.map((n) => ({
+						id: 'r:' + n.id,
+						title: noteTitle(n),
+						hint: `Recent, ${whereIs(replica, n)}`,
+						icon: FileText,
+						mark: n.icon,
+						// eslint-disable-next-line svelte/no-navigation-without-resolve -- noteHref resolves it
+						run: () => goto(noteHref(n))
+					}))
+			);
 		// What is in the notes is search's, which shows where: last, so that Enter goes
 		// there by itself when nothing here is called that.
 		const words = query.trim();

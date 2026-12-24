@@ -48,6 +48,7 @@
 	import SheetButton from '../SheetButton.svelte';
 	import Splitter from '../Splitter.svelte';
 	import type { Days } from './days';
+	import { way } from '../../opened.svelte';
 	import { freshNote } from './fresh.svelte';
 	import { lastNote, rememberNote } from './lastNote';
 	import { leavesOthers } from './leaving';
@@ -152,6 +153,12 @@
 	$effect(() => {
 		if (note?.archivedAt) return;
 		if (note && !days && note.subnotebookId === subnotebookId) rememberNote(where, note.id);
+	});
+	/** The note shown, once it is one: a day not written in yet is none. */
+	const visited = $derived(note && replica?.isLive(note.id) ? note.id : null);
+	$effect(() => {
+		const [notebook, id] = [ws, visited];
+		if (id) return untrack(() => way.show(notebook, id));
 	});
 	/** The note on the screen, unless it is this person who takes it elsewhere. */
 	let shown: string | null = null;
