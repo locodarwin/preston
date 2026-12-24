@@ -47,6 +47,32 @@ describe('text the editor would delete', () => {
 		}
 	});
 
+	it('is kept in more columns than anyone can make here', () => {
+		const cols = ['a', 'b', 'c', 'd'].map((w): Tree => ['column', p(w)]);
+		const { doc, frag } = note(['columns', ...cols], ['columns', cols[0]]);
+		const e = headless(doc);
+		expect(shown(e)).toBe(
+			'doc(columns(column(paragraph("a")), column(paragraph("b")), column(paragraph("c")), column(paragraph("d"))), columns(column(paragraph("a")), column(paragraph)), paragraph)'
+		);
+		expect(frag.toString()).toContain('d</paragraph>');
+		e.close();
+	});
+
+	it('is kept when two windows mend it at the same moment', () => {
+		const one = note(['fold', p('Boats')]);
+		const two = new Y.Doc();
+		Y.applyUpdate(two, Y.encodeStateAsUpdate(one.doc));
+		const open = [headless(one.doc), headless(two)];
+		for (let i = 0; i < 3; i++) {
+			Y.applyUpdate(two, Y.encodeStateAsUpdate(one.doc));
+			Y.applyUpdate(one.doc, Y.encodeStateAsUpdate(two));
+		}
+		for (const e of open) {
+			expect(shown(e)).toBe('doc(fold(foldTitle, paragraph("Boats")), paragraph)');
+			e.close();
+		}
+	});
+
 	it('is kept when it arrives while the note is open', () => {
 		const { doc, frag } = note(['paragraph', 'Before']);
 		const e = headless(doc);

@@ -50,4 +50,5 @@
 	value={draft.text}
 	oninput={(e) => draft.typed(e.currentTarget.value)}
 	onblur={left}
+	{@attach draft.field}
 />

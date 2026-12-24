@@ -128,5 +128,10 @@ func clockAfter(hlc, clock string) string {
 	if hlc > clock {
 		return hlc
 	}
-	return stampAfter(time.UnixMilli(0), map[string]string{"": clock}, []string{""})
+	next := stampAfter(time.UnixMilli(0), map[string]string{"": clock}, []string{""})
+	if made, ok := madeAt(clock); ok {
+		// It still says when the edit was made: see overAhead.
+		next = madeOn(next, max(made.UnixMilli(), hlcTime(hlc).UnixMilli()))
+	}
+	return next
 }

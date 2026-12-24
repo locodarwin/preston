@@ -100,6 +100,9 @@ type Result struct {
 	// placed_elsewhere for a row that was saved as another (PlacedCode).
 	Code string `json:"code,omitempty"`
 	Row  *Row   `json:"row,omitempty"`
+	// HLC is the clock an applied op's fields were given where that is not the
+	// op's own (overAhead). The device puts it on what it holds.
+	HLC string `json:"hlc,omitempty"`
 
 	// reason is the rejection, with its kind, for REST; created says an
 	// applied op made its row; reset names the people whose access it
@@ -889,6 +892,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	// news are the accepted fields whose value changed: what the history
 	// and the watcher hear of.
 	var accepted, news []string
+	clock := overAhead(op, r.clocks, now)
 	for name, raw := range op.Fields {
 		f := e.field(name)
 		if f == nil {
@@ -925,14 +929,14 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			if err != nil {
 				return refuse(apperr.Invalid, name, "%s: %v", name, err)
 			}
-			isNewer := op.HLC > r.clocks[name]
-			if !isNewer && sameList(merged, r.values[name]) {
+			newer := isNewer(op.HLC, r.clocks[name], now)
+			if !newer && sameList(merged, r.values[name]) {
 				continue
 			}
 			// As the op has it, it is set as any field is, below. Else the device that sent
 			// it is to take what came of it.
-			if !isNewer || !sameList(merged, val) {
-				r.clocks[name] = max(op.HLC, r.clocks[name])
+			if !newer || !sameList(merged, val) {
+				r.clocks[name] = max(clock, r.clocks[name])
 				correct(r, previous, op, name, merged, &accepted, &news)
 				continue
 			}
@@ -940,11 +944,11 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		switch {
 		case r.exists && f.immutable && r.values[name] != val:
 			return refuse(apperr.Invalid, name, "%s cannot be changed after it is set.", name)
-		case r.clocks[name] >= op.HLC:
+		case !isNewer(op.HLC, r.clocks[name], now):
 			continue
 		}
 		r.values[name] = val
-		r.clocks[name] = op.HLC
+		r.clocks[name] = clock
 		accepted = append(accepted, name)
 		if !same {
 			news = append(news, name)
@@ -1106,6 +1110,12 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		res.reset = append(res.reset, reset...)
 	}
 	*changed, *created = true, !r.exists
+	if clock != op.HLC && !op.derived {
+		took := func(name string) bool { return r.clocks[name] == clock }
+		if !slices.ContainsFunc(slices.Collect(maps.Keys(op.Fields)), func(name string) bool { return !took(name) }) {
+			res.HLC = clock
+		}
+	}
 	if err := logChange(ctx, q, v.userID, notebookID, e, r, accepted, after, now); err != nil {
 		return err
 	}

@@ -218,6 +218,10 @@ const HAND: [string, string][] = [
 		'<!-- preston:columns -->\n\na\n\n<!-- preston:column -->\n\nb\n\n<!-- preston:column -->\n\nc\n\n<!-- preston:end -->'
 	],
 	[
+		'four columns',
+		'<!-- preston:columns -->\n\na\n\n<!-- preston:column -->\n\nb\n\n<!-- preston:column -->\n\nc\n\n<!-- preston:column -->\n\nd\n\n<!-- preston:end -->'
+	],
+	[
 		'a layout for another count is the usual one',
 		'<!-- preston:columns 1:1:1 -->\n\na\n\n<!-- preston:column -->\n\nb\n\n<!-- preston:end -->'
 	],

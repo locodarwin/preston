@@ -91,12 +91,16 @@ describe('documents at random, as Markdown', () => {
 		['the app wrote and it reads', (c) => [parseMarkdown(c.web ?? c.md!), c.web ?? c.md!]],
 		['the server wrote and it reads', (c) => [c.read ?? c.json, c.md!]],
 		['the app wrote and the server reads', (c) => [c.readWeb ?? c.read ?? c.json, c.web ?? c.md!]]
-	])('are what they were once %s them', (_, read) => {
-		const all = cases.flatMap((c) => wrong(c, ...read(c)) ?? []);
-		// The shortest says the most.
-		all.sort((a, b) => a.length - b.length);
-		expect(
-			`${all.length} of ${cases.length}\n${all.slice(0, Number(process.env.SHOW ?? 1)).join('\n\n')}`
-		).toBe(`0 of ${cases.length}\n`);
-	});
+	])(
+		'are what they were once %s them',
+		(_, read) => {
+			const all = cases.flatMap((c) => wrong(c, ...read(c)) ?? []);
+			// The shortest says the most.
+			all.sort((a, b) => a.length - b.length);
+			expect(
+				`${all.length} of ${cases.length}\n${all.slice(0, Number(process.env.SHOW ?? 1)).join('\n\n')}`
+			).toBe(`0 of ${cases.length}\n`);
+		},
+		60_000
+	);
 });

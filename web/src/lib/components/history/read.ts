@@ -50,7 +50,7 @@ const letters = (text: string) => text.normalize('NFC').replace(/[^\p{L}\p{N}]+/
 // number, a box to tick, the language of code, a tag, a character by its name.
 const MARKS: [RegExp, string][] = [
 	[
-		/\]\((?:<[^>\n]*>|(?:\\.|\([^()\n]*\)|[^()\s\\])*)(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)/g,
+		/\]\((?:<[^>\n]*>|(?:\\.|\([^()\n]*\)|[^()\s\\])*)(?:\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\)))?\s*\)/g,
 		']'
 	],
 	[

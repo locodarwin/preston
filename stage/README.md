@@ -14,6 +14,11 @@ On a system where `python` is not Python 3 (Fedora, Ubuntu), pull without `--run
 
 The browser opens on its own. The first time, it opens the setup page; after that, Preston itself. Press Ctrl+C in the terminal to stop.
 
+## What to keep in mind for now
+
+- **For one person.** Keep real notes in it by yourself, on as many devices as you like. Two people changing the same line of a note at the same moment can still double or lose words there, so don't share a notebook with notes that matter yet. The same goes for typing in one note on two of your own devices at once.
+- **Not in it yet:** tags, search, the daily note, import and export, bots, and the desktop app.
+
 ## Things to try
 
 - **Quick note.** Press N, type, and close it with Escape. The note is in Unfiled, named by its first line.

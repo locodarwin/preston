@@ -4,7 +4,16 @@
 // every line it reads. So each gets a parser of its own here, and it goes with it.
 import type { AnyExtension, JSONContent } from '@tiptap/core';
 import { Markdown, MarkdownManager } from '@tiptap/markdown';
-import { Lexer, Marked, Tokenizer, type marked, type Tokens } from 'marked';
+import {
+	Lexer,
+	Marked,
+	Tokenizer,
+	type marked,
+	type TokenizerAndRendererExtension,
+	type TokenizerThis,
+	type Tokens
+} from 'marked';
+import { decodeHtml } from './formatting';
 import { writeMarkdown } from './writeMarkdown';
 
 export type { MarkdownManager };
@@ -19,9 +28,29 @@ const MARK = /(?<!\\)(?:[*`[\]]|~~|_(?![\p{L}\p{N}])|\\(?:\n|$)|&#\d)/u;
 const { emStrongLDelim, emStrongRDelimAst, emStrongRDelimUnd } = Lexer.rules.inline.normal;
 
 /**
- * The reader's own, but for two things. Next to strikethrough its rules for bold and italics
- * take the ~ for a letter, which neither Markdown nor the server does. And an address written out
- * among words is a link, without the escapes it has as words.
+ * A link's words or a picture's description, which the reader takes the backslashes of
+ * brackets from before it reads what is in them: "\\[a\\](b)" became a link in the link, and
+ * its words were gone. A description is words as they are, with nothing but escapes in them.
+ */
+function named(tokenizer: Tokenizer, read: () => unknown) {
+	const { rules } = tokenizer;
+	const other = { ...rules.other, outputLinkReplace: /(?!)/g };
+	tokenizer.rules = { ...rules, other };
+	try {
+		const token = read() as Tokens.Link | Tokens.Image | undefined;
+		if (token?.title) token.title = decodeHtml(token.title);
+		if (token?.type === 'image') token.text = decodeHtml(unescaped(token.text));
+		return token;
+	} finally {
+		tokenizer.rules = rules;
+	}
+}
+
+/**
+ * The reader's own, but for three things. Next to strikethrough its rules for bold and italics
+ * take the ~ for a letter, which neither Markdown nor the server does. The name of a link or a
+ * picture keeps its escapes until it is read. And an address written out among words is a link,
+ * without the escapes it has as words.
  */
 function own(): typeof marked {
 	const m = new Marked();
@@ -36,6 +65,12 @@ function own(): typeof marked {
 				} finally {
 					this.rules = rules;
 				}
+			},
+			link(src) {
+				return named(this, () => Tokenizer.prototype.link.call(this, src)) as Tokens.Link;
+			},
+			reflink(src, links) {
+				return named(this, () => Tokenizer.prototype.reflink.call(this, src, links)) as Tokens.Link;
 			},
 			url(src) {
 				const end = MARK.exec(src)?.index ?? src.length;
@@ -57,6 +92,30 @@ function own(): typeof marked {
 	return m as unknown as typeof marked;
 }
 
+/**
+ * A parser as the package is to have it, whoever made it. A reader of blocks says where the
+ * next one it knows begins, so that a paragraph ends there. It is asked from the paragraph's
+ * second character on, and took that for the beginning of a line: words that begin with code
+ * naming a block ("`<details>` folds") were torn in two after its first mark.
+ */
+function fromSecond(parser: typeof marked): typeof marked {
+	const use = parser.use.bind(parser);
+	const whole = (e: TokenizerAndRendererExtension) => {
+		if (!('level' in e) || e.level !== 'block' || !e.start) return e;
+		const { start } = e;
+		return {
+			...e,
+			start(this: TokenizerThis, src: string) {
+				const at = start.call(this, `.${src}`);
+				return typeof at === 'number' && at > 0 ? at - 1 : -1;
+			}
+		};
+	};
+	parser.use = (...added) =>
+		use(...added.map((a) => ({ ...a, extensions: a.extensions?.map(whole) })));
+	return parser;
+}
+
 type Write = (doc: JSONContent) => string;
 
 /**
@@ -69,7 +128,7 @@ export const editorMarkdown = (parser = own(), write: Write | null = writeMarkdo
 			this.parent?.(event);
 			if (write) this.storage.manager.serialize = write;
 		}
-	}).configure({ marked: parser });
+	}).configure({ marked: fromSecond(parser) });
 
 /** Reads and writes Markdown with no editor. Making one takes longer than reading a note with it. */
 export function markdownReader(
@@ -77,7 +136,7 @@ export function markdownReader(
 	parser = own(),
 	write: Write | null = writeMarkdown
 ) {
-	const manager = new MarkdownManager({ marked: parser, extensions });
+	const manager = new MarkdownManager({ marked: fromSecond(parser), extensions });
 	if (write) manager.serialize = write;
 	return manager;
 }

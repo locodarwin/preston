@@ -45,3 +45,74 @@ func hlcTime(h string) time.Time {
 	}
 	return time.UnixMilli(ms).UTC()
 }
+
+// A field may hold a clock from the future: it was written while the server's own clock
+// was ahead, which has been put right since. No edit made now is newer than that, so all
+// that people write there would be dropped until that time comes. Such an edit is taken,
+// under a clock just after the one held, so that every device takes it too. Its node ends
+// in when the edit was really made, and the next edits are held against that.
+
+// heldAhead is how far ahead of the server a held clock is from the future. The app sends
+// an edit just after what it replaces up to 55 seconds ahead, and dated now beyond that.
+const heldAhead = 45 * time.Second
+
+// madePattern finds when an edit was made at the end of a clock that is just after
+// another: "-at" and its milliseconds in base 36.
+var madePattern = regexp.MustCompile(`-at([0-9a-z]{8})$`)
+
+// madeAt is when the edit was made that a clock like that is of.
+func madeAt(clock string) (time.Time, bool) {
+	m := madePattern.FindStringSubmatch(clock)
+	if m == nil {
+		return time.Time{}, false
+	}
+	ms, err := strconv.ParseInt(m[1], 36, 64)
+	return time.UnixMilli(ms), err == nil
+}
+
+// isNewer says whether an op of hlc is newer than what a field holds.
+func isNewer(hlc, clock string, now time.Time) bool {
+	if hlc > clock {
+		return true
+	}
+	if made, ok := madeAt(clock); ok {
+		return !hlcTime(hlc).Before(made)
+	}
+	return isAhead(clock, now)
+}
+
+func isAhead(clock string, now time.Time) bool {
+	return hlcTime(clock).After(now.Add(heldAhead))
+}
+
+// overAhead is the clock for the fields an op of hlc sets on a row: its own, or one
+// just after the newest from the future that it replaces.
+func overAhead(op Op, clocks map[string]string, now time.Time) string {
+	held := ""
+	for name := range op.Fields {
+		if clock := clocks[name]; clock > held && isNewer(op.HLC, clock, now) {
+			held = clock
+		}
+	}
+	if _, ok := madeAt(held); !ok && !isAhead(held, now) || op.HLC > held && !isAhead(op.HLC, now) {
+		return op.HLC
+	}
+	return afterMade(held, op.HLC, now)
+}
+
+// afterMade is a clock just after another, of an edit made at hlc, or now if that is
+// from the future itself.
+func afterMade(clock, hlc string, now time.Time) string {
+	made := hlcTime(hlc)
+	if isAhead(hlc, now) {
+		made = now
+	}
+	next := clockAfter(hlc, clock)
+	return madeOn(next[:19]+hlcPattern.FindStringSubmatch(hlc)[3], made.UnixMilli())
+}
+
+// madeOn is a clock that says of its edit when it was made.
+func madeOn(clock string, ms int64) string {
+	node := madePattern.ReplaceAllString(clock[19:], "")
+	return fmt.Sprintf("%s%s-at%08s", clock[:19], node[:min(len(node), 21)], strconv.FormatInt(ms, 36))
+}

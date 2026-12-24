@@ -472,12 +472,13 @@ func closeMark(m Mark) string {
 		return "</u>"
 	case "link":
 		href, _ := m.Attrs["href"].(string)
-		dest := href
+		// A backslash is one only before a letter.
+		dest := hrefEscape.ReplaceAllString(href, `\\$1`)
 		if dest == "" || strings.ContainsAny(dest, " ()<>") {
 			dest = "<" + strings.NewReplacer("<", "%3C", ">", "%3E").Replace(dest) + ">"
 		}
 		if title, ok := m.Attrs["title"].(string); ok && title != "" {
-			return "](" + dest + ` "` + strings.ReplaceAll(title, `"`, `\"`) + `")`
+			return "](" + dest + ` "` + linkTitle.Replace(title) + `")`
 		}
 		return "](" + dest + ")"
 	case "highlight", "textStyle":
@@ -680,13 +681,18 @@ func inline(nodes []*Node, kind lineKind) string {
 }
 
 // marksOffSpaces takes bold and the like off text that is only spaces, unless
-// they go on at both sides of it: Markdown has none around nothing.
+// they stay open from before it to after it: Markdown has none around nothing.
 func marksOffSpaces(nodes []*Node) []*Node {
 	blank := func(n *Node) bool {
 		return n.IsText() && !hasCode(n.Marks) && strings.Trim(n.Text, " \t") == ""
 	}
-	has := func(i int, m Mark) bool {
-		return i >= 0 && i < len(nodes) && slices.ContainsFunc(nodes[i].Marks, func(o Mark) bool { return sameMarks([]Mark{o}, []Mark{m}) })
+	inOrder := func(i int) []Mark {
+		if i < 0 || i >= len(nodes) {
+			return nil
+		}
+		ms := slices.Clone(nodes[i].Marks)
+		sortMarks(ms)
+		return ms
 	}
 	out := nodes
 	for i := 0; i < len(nodes); i++ {
@@ -694,8 +700,13 @@ func marksOffSpaces(nodes []*Node) []*Node {
 			continue
 		}
 		var keep []Mark
-		for _, m := range nodes[i].Marks {
-			if !delimited([]Mark{m}) || has(i-1, m) && has(i+1, m) {
+		open := true
+		prev, next := inOrder(i-1), inOrder(i+1)
+		for k, m := range inOrder(i) {
+			// One closes with those outside of it.
+			open = open && k < len(prev) && k < len(next) &&
+				sameMarks(prev[k:k+1], []Mark{m}) && sameMarks(next[k:k+1], []Mark{m})
+			if open || !delimited([]Mark{m}) {
 				keep = append(keep, m)
 			}
 		}
@@ -780,7 +791,11 @@ func joinSpans(spans []span) string {
 		}
 	}
 	var b strings.Builder
-	for _, s := range spans {
+	for i, s := range spans {
+		// Right before a link an exclamation mark would make a picture of it.
+		if i+1 < len(spans) && spans[i+1].md == "[" && s.kind == textSpan && strings.HasSuffix(s.md, "!") {
+			s.md = strings.TrimSuffix(s.md, "!") + `\!`
+		}
 		b.WriteString(s.md)
 	}
 	return b.String()
@@ -799,29 +814,30 @@ func image(n *Node) string {
 	alt, _ := n.Attr("alt").(string)
 	src, _ := n.Attr("src").(string)
 	title, _ := n.Attr("title").(string)
-	return "![" + imageAlt.Replace(alt) + closeMark(Mark{Type: "link", Attrs: map[string]any{"href": src, "title": title}})
+	return "![" + escape(strings.ReplaceAll(alt, "\n", " "), midLine) + closeMark(Mark{Type: "link", Attrs: map[string]any{"href": src, "title": title}})
 }
 
-// imageAlt escapes an image's alt text: only its brackets, since the
-// editor reads every other backslash in it as written.
-var imageAlt = strings.NewReplacer("[", `\[`, "]", `\]`)
+var hrefEscape = regexp.MustCompile(`\\([!-/:-@\[-` + "`" + `{-~]|$)`)
 
-// imageAltOf is an image's alt text as the editor reads it: the text
-// between its brackets as written, but for escaped brackets.
+// linkTitle escapes a link's or an image's title.
+var linkTitle = strings.NewReplacer(`"`, `\"`, `\`, `\\`, "&", "&amp;", "\n", " ")
+
+// imageAltOf is an image's alt text: the words between its brackets as
+// written, with nothing but their escapes undone.
 func imageAltOf(img *ast.Image, src []byte) string {
-	var first, last *ast.Text
-	for k := img.FirstChild(); k != nil; k = k.NextSibling() {
-		if tx, ok := k.(*ast.Text); ok {
-			if first == nil {
-				first = tx
+	start, stop := -1, -1
+	_ = ast.Walk(img, func(k ast.Node, entering bool) (ast.WalkStatus, error) {
+		if tx, ok := k.(*ast.Text); ok && entering {
+			if start < 0 {
+				start = tx.Segment.Start
 			}
-			last = tx
+			stop = tx.Segment.Stop
 		}
-	}
-	if first == nil {
+		return ast.WalkContinue, nil
+	})
+	if start < 0 {
 		return ""
 	}
-	start, stop := first.Segment.Start, last.Segment.Stop
 	for start > 1 && (src[start-1] != '[' || src[start-2] != '!') {
 		start--
 	}
@@ -831,7 +847,7 @@ func imageAltOf(img *ast.Image, src []byte) string {
 	if start > stop {
 		return ""
 	}
-	return strings.NewReplacer(`\[`, "[", `\]`, "]").Replace(string(src[start:stop]))
+	return decode(src[start:stop])
 }
 
 // delimited says whether any of these marks is written with Markdown's
@@ -1527,9 +1543,9 @@ func readInlineIn(n ast.Node, src []byte, cell bool) []*Node {
 				walk(t)
 				marks = marks[:len(marks)-1]
 			case *ast.Link:
-				attrs := map[string]any{"href": string(t.Destination)}
+				attrs := map[string]any{"href": string(util.UnescapePunctuations(t.Destination))}
 				if len(t.Title) > 0 {
-					attrs["title"] = string(t.Title)
+					attrs["title"] = decode(t.Title)
 				}
 				marks = append(marks, Mark{Type: "link", Attrs: attrs})
 				walk(t)
@@ -1541,9 +1557,9 @@ func readInlineIn(n ast.Node, src []byte, cell bool) []*Node {
 				marks = marks[:len(marks)-1]
 			case *ast.Image:
 				// Images take no marks, not even a link around them.
-				attrs := map[string]any{"src": string(t.Destination), "alt": imageAltOf(t, src)}
+				attrs := map[string]any{"src": string(util.UnescapePunctuations(t.Destination)), "alt": imageAltOf(t, src)}
 				if len(t.Title) > 0 {
-					attrs["title"] = string(t.Title)
+					attrs["title"] = decode(t.Title)
 				}
 				push(&Node{Type: "image", Attrs: attrs})
 			case *extast.TaskCheckBox:

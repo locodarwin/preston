@@ -141,6 +141,7 @@
 				value={name.text}
 				oninput={(e) => name.typed(e.currentTarget.value)}
 				onblur={() => name.left()}
+				{@attach name.field}
 			/>
 		</label>
 		<fieldset>

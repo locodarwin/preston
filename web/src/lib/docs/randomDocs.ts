@@ -25,6 +25,62 @@ const ODD =
 		' '
 	);
 
+/** Names of things, which code, links and pictures are called: all that Markdown has a meaning for. */
+const NAMES = [
+	...['<details>', '> [!NOTE]', '- [ ] a', '- a', '1. a', '# a', '---', '```', '| a | b |', '`a`'],
+	...['<!-- preston:table -->', '<!-- preston:columns -->', '<!-- preston:row -->', '-->', '<x>'],
+	...[
+		'[a](b)',
+		'[]()',
+		'![a](b)',
+		'[a]',
+		'a](b',
+		'[',
+		']',
+		'!',
+		'<b>a</b>',
+		'<http://a.b>',
+		'&lt;'
+	],
+	...[
+		'&amp;',
+		'&nbsp;',
+		'&#35;',
+		'a\\',
+		'\\',
+		'\\]',
+		'\\`',
+		'`',
+		'``',
+		'a`b',
+		'*a*',
+		'_',
+		'~~a~~',
+		'"a"'
+	],
+	...['http://a.b/c', 'a@b.cd', '(a)', ')', '(', 'a|b', '\\|', '$', '=', '😀', 'a  b']
+];
+
+const ADDRESSES = [
+	...[
+		'https://e.com/a',
+		'/n/1',
+		'https://e.com/a b',
+		'https://e.com/(a)',
+		'https://e.com/a)',
+		'#x'
+	],
+	...['https://e.com/a?b=1&copy=2', 'https://e.com/a?b=1&amp;c=2', 'https://e.com/a&#35;b'],
+	...['https://e.com/a\\b', 'https://e.com/a\\_b', 'https://e.com/a_b*c*', 'https://e.com/"q"'],
+	...[
+		'https://e.com/`a`',
+		'https://e.com/a|b',
+		'https://e.com/[a]',
+		'https://e.com/%3Ca%3E',
+		'mailto:a@b.cd'
+	]
+];
+
 export function randomDoc(seed: number): RandomDoc {
 	const next = numbers(seed);
 	const chance = (percent: number) => next() * 100 < percent;
@@ -33,12 +89,14 @@ export function randomDoc(seed: number): RandomDoc {
 		Array.from({ length: 1 + Math.floor(next() * most) }, (_, i) => make(i));
 	let n = 0;
 	const word = () => `w${n++}q`;
+	const name = () => pick(['', word()]) + pick(NAMES) + pick(['', '', word(), ` ${word()}`]);
 
 	const marks = (): JSONContent['marks'] => {
 		if (chance(12)) return [{ type: 'code' }];
-		const href = () => pick(['https://e.com/a', '/n/1', 'https://e.com/a b', 'https://e.com/(a)']);
+		const href = () => pick(ADDRESSES);
+		const title = () => (chance(15) ? { title: name() } : {});
 		return [
-			...(chance(20) ? [{ type: 'link', attrs: { href: href() } }] : []),
+			...(chance(20) ? [{ type: 'link', attrs: { href: href(), ...title() } }] : []),
 			...['bold', 'italic', 'bold', 'strike', 'underline']
 				.filter((_, i, all) => all.indexOf(all[i]) === i && chance(35))
 				.map((type) => ({ type })),
@@ -50,11 +108,11 @@ export function randomDoc(seed: number): RandomDoc {
 		type: 'image',
 		attrs: {
 			src: pick(['/files/a.png', '/a b.png']),
-			alt: pick(['', 'pic', 'a]b']),
+			alt: chance(50) ? name() : pick(['', 'pic']),
 			title: null,
 			size: pick([null, 50]),
 			side: pick([null, 'left']),
-			caption: chance(40) ? `${word()}${pick(['', ' -->', ' "x"', ' *'])}` : null
+			caption: chance(40) ? (chance(50) ? name() : word()) : null
 		}
 	});
 	const words = (plain = false): JSONContent[] =>
@@ -66,9 +124,13 @@ export function randomDoc(seed: number): RandomDoc {
 			if (chance(5)) text = ' ' + text;
 			if (chance(5)) text += `\n${word()}`;
 			if (chance(i ? 40 : 60)) text += ' ';
+			else if (chance(10)) text += '!';
 			if (plain) return [{ type: 'text', text: text.replaceAll('\n', ' ') }];
+			const marked = chance(35) ? marks() : [];
+			// Code and links are often called what they are about.
+			if (marked?.some((m) => m.type === 'code' || m.type === 'link') && chance(50)) text = name();
 			const out: JSONContent[] = [
-				{ type: 'text', text, ...(chance(35) ? { marks: marks() } : {}) }
+				{ type: 'text', text, ...(marked?.length ? { marks: marked } : {}) }
 			];
 			if (chance(12)) out.push({ type: 'hardBreak' });
 			if (chance(6)) out.push(picture());
@@ -147,17 +209,17 @@ export function randomDoc(seed: number): RandomDoc {
 				type: 'drawingEmbed',
 				attrs: {
 					id: '7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa',
-					name: `${word()} ${pick(ODD)}`.trim(),
+					name: chance(50) ? name() : `${word()} ${pick(ODD)}`.trim(),
 					src: '/files/d.png',
 					size: pick([null, 50])
 				}
 			}),
 			() => {
-				const three = chance(30);
+				const count = pick([2, 2, 2, 3, 3, 4]);
 				return {
 					type: 'columns',
-					attrs: { layout: three ? '1:1:1' : pick(['1:1', '2:1']) },
-					content: Array.from({ length: three ? 3 : 2 }, () => ({
+					attrs: { layout: count === 3 ? '1:1:1' : count === 4 ? '1:1' : pick(['1:1', '2:1']) },
+					content: Array.from({ length: count }, () => ({
 						type: 'column',
 						content: blocks(inside, 2)
 					}))
@@ -182,7 +244,7 @@ export function randomDoc(seed: number): RandomDoc {
 export function wordsIn(doc: JSONContent): string[] {
 	const said = (n: JSONContent): string =>
 		n.text ??
-		` ${n.attrs?.caption ?? ''} ${n.attrs?.name ?? ''} ${(n.content ?? []).map(said).join('')} `;
+		` ${n.attrs?.alt ?? ''} ${n.attrs?.caption ?? ''} ${n.attrs?.name ?? ''} ${(n.content ?? []).map(said).join('')} `;
 	return said(doc).match(/w\d+q/g) ?? [];
 }
 

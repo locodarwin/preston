@@ -10273,6 +10273,10 @@
           },
           "row": {
             "$ref": "#/components/schemas/SyncRow"
+          },
+          "hlc": {
+            "type": "string",
+            "description": "The clock an applied op's fields were given, where that is not the op's own. It replaced something dated in the future, written while the server's own clock was ahead."
           }
         }
       },

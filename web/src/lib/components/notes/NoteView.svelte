@@ -26,6 +26,7 @@
 	import { keymap } from '../../keys/keymap.svelte';
 	import { layout, NOTE_WIDTH, NOTE_SIDE_MIN } from '../../layout.svelte';
 	import { slugOf } from '../../mentions';
+	import { mergeWords, showIn } from '../../mergeWords';
 	import { UNTITLED } from '../../noteName';
 	import { isLocked, LOCKED_MESSAGE, lockReason } from '../../noteLock';
 	import { noteHref, noteTitle, placeName } from '../../notes';
@@ -375,18 +376,34 @@
 	let draft = $state('');
 	let titleInput = $state<HTMLTextAreaElement>();
 	const saving = new Steady(() => saveTitle());
-	// It follows the note shown, and a rename from another device while
-	// the title is not being edited; never what is being typed.
+	// It follows the note shown, and a rename from another device at once, with the cursor
+	// where it was. What is being typed stays, with what is new in the other name.
 	let titleOfShown = '';
+	/** What was stored when the title typed on was last that. */
+	let titleWas = '';
+	/** Whether a phone's keyboard is at a word in it: it is not to be changed under that. */
+	let composing = $state(false);
+	function followTitle() {
+		const title = note.title;
+		const isNews = title !== titleWas.trim();
+		let next = draft;
+		if (retitled) next = isNews ? mergeWords(titleWas, draft, title) : draft;
+		else if (title !== draft.trim()) next = title;
+		titleWas = title;
+		if (next === draft) return;
+		showIn(titleInput, next);
+		draft = next;
+	}
 	$effect(() => {
 		const id = note.id;
 		const title = note.title;
+		const isBusy = composing;
 		untrack(() => {
 			if (id !== titleOfShown) {
 				// Another note: what was typed for the last one is saved first.
 				if (retitled) saveTitle(true);
-				draft = title;
-			} else if (document.activeElement !== titleInput) draft = title;
+				draft = titleWas = title;
+			} else if (!isBusy) followTitle();
 			titleOfShown = id;
 			typedFor = id;
 		});
@@ -402,8 +419,14 @@
 	 */
 	function saveTitle(left = false) {
 		saving.stop();
+		if (typedFor === note.id && note.title !== titleWas.trim()) {
+			// Once the word is done.
+			if (composing && !left) return saving.typed();
+			followTitle();
+		}
 		if (!left && !draft.trim()) return;
 		retitled = false;
+		titleWas = draft;
 		const p = replica?.note(typedFor);
 		if (p && !isLocked(p) && editable && draft.trim() !== p.title)
 			void setNoteTitle(ws, p.id, draft, { typing: true });
@@ -860,9 +883,10 @@
 					retitled = true;
 					saving.typed();
 				}}
+				oncompositionstart={() => (composing = true)}
+				oncompositionend={() => (composing = false)}
 				onblur={() => {
 					if (retitled) saveTitle(true);
-					// A new name from elsewhere waited while the cursor was here.
 					else draft = note.title;
 					engine.typed();
 				}}

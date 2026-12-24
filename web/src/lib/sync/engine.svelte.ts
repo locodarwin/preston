@@ -117,6 +117,9 @@ const TYPED_LATEST = 5000;
 /** How long an edit that is only in the page may take to reach the server before that is said, in milliseconds. */
 const SENT_WITHIN = 2000;
 
+/** Whether something was done. */
+const SAID = [() => true, () => false] as const;
+
 /** What this page has taken in and IndexedDB has not. */
 interface Owed {
 	/** Rows to be written as the replica has them by then, or taken out if it has them no more. */
@@ -237,7 +240,7 @@ class SyncEngine {
 	/** Loads and syncs the given notebooks, and stays connected. */
 	async start(notebookIds: string[]) {
 		this.#running = true;
-		this.#isAsked = false;
+		this.#asked = '';
 		window.addEventListener('online', this.#onlineListener);
 		globalThis.document?.addEventListener('visibilitychange', this.#asideListener);
 		await this.#recover();
@@ -270,6 +273,7 @@ class SyncEngine {
 		this.#socket?.close();
 		this.#socket = null;
 		this.replicas.clear();
+		this.#loading.clear();
 		this.#samples.clear();
 		this.#seq.clear();
 		this.#copies.clear();
@@ -317,6 +321,7 @@ class SyncEngine {
 			const replica = this.replicas.get(ws);
 			const seq = this.#seq.get(ws) ?? meta?.seq ?? 0;
 			this.replicas.delete(ws);
+			this.#loading.delete(ws);
 			this.#seq.delete(ws);
 			this.#copies.delete(ws);
 			this.#epoch.delete(ws);
@@ -342,9 +347,24 @@ class SyncEngine {
 					// It is back while its copy was being let go of.
 					await this.#leaving.get(ws);
 					this.#apart.delete(ws);
-					if (!this.replicas.has(ws)) await this.#load(ws);
+					if (!this.replicas.has(ws)) await this.#loadOnce(ws);
 				})
 		);
+	}
+
+	#loading = new Map<string, Promise<void>>();
+	/**
+	 * Loads a notebook, once though its place in the list is looked at again meanwhile. Two
+	 * copies on their way at once would each be taken for the newest there is.
+	 */
+	#loadOnce(ws: string): Promise<void> {
+		const under = this.#loading.get(ws);
+		if (under) return under;
+		const load = this.#load(ws).finally(() => {
+			if (this.#loading.get(ws) === load) this.#loading.delete(ws);
+		});
+		this.#loading.set(ws, load);
+		return load;
 	}
 
 	/** The notebooks this person is in, loaded or not. */
@@ -1211,11 +1231,47 @@ class SyncEngine {
 		return written;
 	}
 
-	/** Writes all that waits to be, in one go. */
+	/** Writes all that waits to be, in one go, or else what there is room for. */
 	async #write() {
 		const those = this.#queue;
 		if (!those.length) return;
 		const writing = [...those];
+		let left: Writing[] = [];
+		try {
+			await this.#writeOf(writing);
+		} catch (err) {
+			console.warn('Preston: edits could not be written yet:', err);
+			if (this.#queue !== those) return;
+			const isAlone = writing.length === 1;
+			const put = async (w: Writing) =>
+				!isAlone && this.#queue === those && (await this.#writeOf([w]).then(...SAID));
+			left = await journal.whereRoom(writing, put);
+			if (this.#queue !== those) return;
+		}
+		const typed = this.#typing?.opId;
+		const isTyped = !!typed && writing.every((w) => w.ops.every((op) => op.opId === typed));
+		if (left.length) {
+			// What was said of it stays said until something is kept again.
+			const waited = journal.onPage().length;
+			if (!journal.again()) this.#isRoomless = true;
+			else if (waited) this.#isRoomless = false;
+			this.#writeLater();
+			if (left.length < writing.length) void this.#recount();
+			this.#tally();
+			this.pending = Math.max(this.pending, this.#unwritten);
+			this.#scheduleFlush();
+			return;
+		}
+		this.#isRoomless = false;
+		this.#written();
+		this.#tally();
+		if (isTyped) this.#sendTyped();
+		else this.#scheduleFlush();
+	}
+
+	/** Writes some of what waits to be, and takes it out of that. */
+	async #writeOf(writing: Writing[]) {
+		const those = this.#queue;
 		const parts = writing.flatMap((w) => {
 			const replica = this.replicas.get(w.ws);
 			return w.rows.flatMap((part) => {
@@ -1229,37 +1285,20 @@ class SyncEngine {
 			w.ops.map((op) => ({ ws: w.ws, op: $state.snapshot(op), schema: w.schema, user: w.user }))
 		);
 		let gone = 0;
-		try {
-			await local.transaction('rw', local.rows, local.outbox, async () => {
-				await this.#putParts(parts);
-				await local.outbox.bulkAdd(edits);
-				// Of one that is being sent just now the server hears first, and of this one after.
-				const over = new Set(writing.map((w) => w.over));
-				if (writing.some((w) => w.over))
-					gone = await local.outbox.filter((p) => over.has(p.op.opId)).delete();
-			});
-		} catch (err) {
-			console.warn('Preston: edits could not be written yet:', err);
-			if (this.#queue !== those) return;
-			this.#isRoomless = !journal.again();
-			this.#writeLater();
-			this.#tally();
-			this.pending = Math.max(this.pending, this.#unwritten);
-			this.#scheduleFlush();
-			return;
-		}
+		await local.transaction('rw', local.rows, local.outbox, async () => {
+			await this.#putParts(parts);
+			await local.outbox.bulkAdd(edits);
+			// Of one that is being sent just now the server hears first, and of this one after.
+			const over = new Set(writing.map((w) => w.over));
+			if (writing.some((w) => w.over))
+				gone = await local.outbox.filter((p) => over.has(p.op.opId)).delete();
+		});
 		for (const w of writing) journal.done(w.key);
 		if (this.#queue !== those) return;
-		those.splice(0, writing.length);
+		for (const w of writing) those.splice(those.indexOf(w), 1);
 		// Those that waited for this write are counted already.
 		if (!this.#unwritten) this.pending += edits.length;
 		this.pending = Math.max(0, this.pending - gone);
-		this.#isRoomless = false;
-		this.#written();
-		this.#tally();
-		const typed = this.#typing?.opId;
-		if (typed && edits.every((p) => p.op.opId === typed)) this.#sendTyped();
-		else this.#scheduleFlush();
 	}
 
 	/**
@@ -1368,8 +1407,8 @@ class SyncEngine {
 	/** Whether an edit is this person's to send, and not one left by whoever was here before. */
 	#mine = (p: Pending) => !p.user || !this.user || p.user === this.user;
 
-	/** Whether the server was asked for the time since the start. */
-	#isAsked = false;
+	/** For which time without a sure clock the server was asked what time it is, and answered. */
+	#asked = '';
 
 	/** Sends unsent edits, oldest first. One tab at a time does this. */
 	async flush() {
@@ -1402,9 +1441,10 @@ class SyncEngine {
 				if (batch.length === 0) break;
 				const ws = batch[0].ws;
 				// A wrong clock is set right before anything goes out with it.
-				if (!this.#clock.isSet && !this.#isAsked) {
-					this.#isAsked = true;
-					await this.epochNow();
+				const { unsure } = this.#clock;
+				if (unsure && unsure !== this.#asked) {
+					// With no connection it is asked again, before the first that goes.
+					if ((await this.epochNow()) !== null) this.#asked = unsure;
 				}
 				try {
 					await this.#push(ws, batch);
@@ -1498,13 +1538,20 @@ class SyncEngine {
 		const { results } = await this.#send(ws, sent);
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this push
 		const redated = new Map<string, string>();
-		for (const [i, op] of sent.entries()) if (op.hlc !== made[i].hlc) redated.set(op.opId, op.hlc);
+		// Whether one was sent with another clock, and may have been too late for that.
+		let isBehind = false;
+		for (const [i, op] of sent.entries()) {
+			// Where the server says the clock, it took all of it.
+			const { hlc } = results[i] as OpResult;
+			if ((hlc ?? op.hlc) === made[i].hlc) continue;
+			redated.set(op.opId, hlc ?? op.hlc);
+			if (!hlc) isBehind = true;
+		}
 		await this.#alone(() => {
-			if (!redated.size) return this.#answered(ws, batch, made, results);
-			const again = this.#afresh(ws);
+			const again = isBehind ? this.#afresh(ws) : undefined;
 			return this.#answered(ws, batch, made, results, again, redated);
 		});
-		if (redated.size) await this.pull(ws);
+		if (isBehind) await this.pull(ws);
 	}
 
 	/** Has the copy made again, with the next pull or at the next start: what to put down of it. */
@@ -1908,6 +1955,8 @@ class SyncEngine {
 					params: { path: { notebookId: ws }, query: { schema: SYNC_SCHEMA } }
 				})
 			);
+			// It was let go of, and may be loaded anew by now.
+			if (this.replicas.get(ws) !== replica) return;
 			const rows = snap.rows.map((r) => ({
 				entity: r.entity,
 				id: r.id,

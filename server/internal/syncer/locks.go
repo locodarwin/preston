@@ -155,7 +155,7 @@ func fillHeldAt(r *row, previous map[string]any, atClock string, op Op, accepted
 		at = t
 	}
 	r.values[atField] = at
-	r.clocks[atField] = op.HLC
+	r.clocks[atField] = clockAfter(op.HLC, atClock)
 	*accepted = append(*accepted, atField)
 }
 

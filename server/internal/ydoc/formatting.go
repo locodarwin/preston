@@ -271,12 +271,12 @@ func readFormatted(kids []ast.Node, i int, src []byte, read func([]ast.Node) []*
 			from = i + d + 1
 		}
 		parts = append(parts, kids[from:j])
-		if len(parts) < 2 || len(parts) > 3 {
+		if len(parts) < 2 {
 			return nil, 0
 		}
 		layout := m[1]
-		if !slices.Contains(ColumnLayouts[len(parts)], layout) {
-			layout = ColumnLayouts[len(parts)][0]
+		if layouts := layoutsOf(len(parts)); !slices.Contains(layouts, layout) {
+			layout = layouts[0]
 		}
 		cols := &Node{Type: "columns", Attrs: map[string]any{"layout": layout}}
 		for _, p := range parts {
@@ -320,7 +320,7 @@ func readFormatted(kids []ast.Node, i int, src []byte, read func([]ast.Node) []*
 				if content := readInline(p, src); len(content) == 1 && content[0].Type == "image" {
 					drawing.Attrs["src"], _ = content[0].Attr("src").(string)
 					alt, _ := content[0].Attr("alt").(string)
-					drawing.Attrs["name"] = decode([]byte(alt))
+					drawing.Attrs["name"] = alt
 					return drawing, 2
 				}
 			}
@@ -411,7 +411,8 @@ func imageMarkers(content []*Node) []*Node {
 		}
 		img.Attrs = withAttrs(img.Attrs, map[string]any{"size": size, "side": side})
 		if m[3] != "" {
-			img.Attrs["caption"] = decode([]byte(m[3]))
+			// It is written as HTML is, where a backslash is one.
+			img.Attrs["caption"] = entities.Replace(string(util.ResolveNumericReferences([]byte(m[3]))))
 		}
 		marked[img] = true
 		next.Text = next.Text[len(m[0]):]
@@ -439,6 +440,15 @@ func withAttrs(a, more map[string]any) map[string]any {
 	return out
 }
 
+// layoutsOf are the widths there are for so many columns, the usual first. Nobody can make
+// more than three in the app, but a text that has them keeps them, two by two.
+func layoutsOf(count int) []string {
+	if layouts, ok := ColumnLayouts[count]; ok {
+		return layouts
+	}
+	return []string{"1:1"}
+}
+
 // Writing.
 
 // formatted writes a block written as markers, and reports whether it was one.
@@ -447,7 +457,7 @@ func formatted(n *Node) (string, bool) {
 	case "columns":
 		layout, _ := n.Attr("layout").(string)
 		marker := "<!-- preston:columns -->"
-		if layout != "" && layout != ColumnLayouts[len(n.Content)][0] && slices.Contains(ColumnLayouts[len(n.Content)], layout) {
+		if layouts := layoutsOf(len(n.Content)); layout != layouts[0] && slices.Contains(layouts, layout) {
 			marker = "<!-- preston:columns " + layout + " -->"
 		}
 		parts := make([]string, 0, len(n.Content))
@@ -488,8 +498,7 @@ func formatted(n *Node) (string, bool) {
 			return marker, true
 		}
 		name, _ := n.Attr("name").(string)
-		// Read back with its escapes undone, which another picture's words are not.
-		name = strings.NewReplacer("&", "&amp;", `\`, `\\`).Replace(strings.TrimSpace(strings.ReplaceAll(name, "\n", " ")))
+		name = strings.TrimSpace(name)
 		return marker + "\n" + inline([]*Node{{Type: "image", Attrs: map[string]any{"src": src, "alt": name, "title": nil}}}, inParagraph), true
 	case "noteStyle":
 		font, _ := n.Attr("font").(string)
@@ -598,7 +607,7 @@ func imageExtras(n *Node, alone bool) string {
 
 // captionText writes a caption where neither its quotes nor its dashes can end
 // the marker it is in.
-var captionText = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "-", "&#45;")
+var captionText = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "-", "&#45;", "|", "&#124;")
 
 func captionOf(img *Node) string {
 	c, _ := img.Attr("caption").(string)

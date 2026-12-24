@@ -9,17 +9,31 @@ const MINUTE = 60_000;
 let off = 0;
 const real = Date.now.bind(Date);
 
+/** How far the server's clock is off. */
+let serverOff = 0;
+const serverNow = () => real() + serverOff;
+/** How often the whole copy was loaded. */
+let copies = 0;
+
 /** The server: one note's row, as the real one merges into it. */
 const note = { values: {} as Record<string, unknown>, clocks: {} as Record<string, string> };
 let seq = 1;
 let isDown = false;
 let refused = 0;
 /** What the last answers said the time was, in place of the right one. */
-let says = () => real();
-const write = (op: Pick<Op, 'hlc' | 'fields'>) => {
+let says = serverNow;
+const write = (op: Pick<Op, 'hlc' | 'fields'>): string | undefined => {
 	seq++;
-	for (const [k, v] of Object.entries(op.fields))
-		if (op.hlc > (note.clocks[k] ?? '')) [note.values[k], note.clocks[k]] = [v, op.hlc];
+	let given: string | undefined;
+	for (const [k, v] of Object.entries(op.fields)) {
+		const held = note.clocks[k] ?? '';
+		// What it holds is from the future: this comes just after it.
+		if (Number(held.slice(0, 13)) > serverNow() + 45_000 && op.hlc <= held)
+			given = `${Number(held.slice(0, 13)) + 1}-0000-${op.hlc.slice(19)}`;
+		else if (op.hlc <= held) continue;
+		[note.values[k], note.clocks[k]] = [v, given ?? op.hlc];
+	}
+	return given;
 };
 const row = () => ({
 	...{ entity: 'note', id: 's', seq },
@@ -44,21 +58,28 @@ vi.mock('../api/client', async (actual) => {
 			}
 		},
 		api: {
-			GET: async (path: string) => {
+			GET: async (path: string, of?: { params: { query: { epoch?: string } } }) => {
 				down();
 				if (path === '/auth/state') return { epoch: 'e' };
-				if (path.endsWith('/bootstrap')) return { seq, epoch: 'e', rows: [row()] };
+				if (path.endsWith('/bootstrap')) {
+					copies++;
+					return { seq, epoch: 'e', rows: [row()] };
+				}
+				if (!of?.params.query.epoch) throw new client.ApiError('gone', 'Load it again.', 410);
 				return { seq, more: false, changes: [row()] };
 			},
 			POST: async (_: string, { body }: { body: { ops: Op[] } }) => {
 				down();
-				if (body.ops.some((op) => Number(op.hlc.slice(0, 13)) > real() + MINUTE)) {
+				if (body.ops.some((op) => Number(op.hlc.slice(0, 13)) > serverNow() + MINUTE)) {
 					refused++;
 					throw new client.ApiError('clock_ahead', 'This device’s clock is ahead.', 409);
 				}
 				expect(body.ops.some((op) => 'made' in op)).toBe(false);
-				body.ops.forEach(write);
-				return { results: body.ops.map((op) => ({ opId: op.opId, status: 'applied' })), seq };
+				const results = body.ops.map((op) => {
+					const hlc = write(op);
+					return { opId: op.opId, status: 'applied', ...(hlc ? { hlc } : {}) };
+				});
+				return { results, seq };
 			}
 		}
 	};
@@ -83,8 +104,8 @@ beforeEach(async () => {
 		}
 	);
 	vi.spyOn(Date, 'now').mockImplementation(() => real() + off);
-	[off, isDown, refused, seq] = [0, false, 0, 1];
-	says = () => real();
+	[off, serverOff, copies, isDown, refused, seq] = [0, 0, 0, false, 0, 1];
+	says = serverNow;
 	const old = at(real() - 600 * MINUTE);
 	note.values = { title: 'Shed', subnotebook_id: 'p' };
 	note.clocks = { title: old, subnotebook_id: old };
@@ -150,3 +171,41 @@ it('keeps an edit that the server still finds too far ahead, and says why', asyn
 	expect(note.values.title).toBe('Mine');
 	expect(await local.outbox.count()).toBe(0);
 });
+
+it.each([10, 24 * 60])('keeps what is written after the server was %i minutes ahead', async (m) => {
+	serverOff = m * MINUTE;
+	await engine.pull(ws);
+	await set({ title: 'While it was ahead' });
+	await engine.flush();
+	serverOff = 0;
+	await engine.pull(ws);
+	const loaded = copies;
+	for (const title of ['Harbor', 'Harbor plans', 'Harbor plans 2']) {
+		await set({ title });
+		await engine.flush();
+		await engine.pull(ws);
+		expect([note.values.title, here().values.title]).toEqual([title, title]);
+		expect(here().clocks.title).toBe(note.clocks.title);
+		expect((await local.rows.get([ws, 'note', 's']))?.clocks.title).toBe(note.clocks.title);
+	}
+	// The server says what became of each: no need to load the notebook again.
+	expect(copies).toBe(loaded);
+	expect(await local.outbox.count()).toBe(0);
+});
+
+it.each([480, -480])(
+	'that goes %i minutes wrong later leaves what was written before as it is dated',
+	async (m) => {
+		isDown = true;
+		write({ hlc: at(real() - 1000), fields: { title: 'Theirs, before' } });
+		await set({ title: 'Mine' });
+		off = m * MINUTE;
+		await set({ subnotebook_id: 'q' });
+		isDown = false;
+		await engine.flush();
+		await engine.pull(ws);
+		expect([note.values.title, here().values.title]).toEqual(['Mine', 'Mine']);
+		expect([note.values.subnotebook_id, here().values.subnotebook_id]).toEqual(['q', 'q']);
+		expect(await local.outbox.count()).toBe(0);
+	}
+);
