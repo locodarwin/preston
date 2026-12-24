@@ -86,25 +86,14 @@ test('two people begin the same new line at once', async ({ browser }) => {
 	expect(errors).toEqual([]);
 });
 
-/**
- * Enter after the first line, and a word: a line of its own, for both. On Android the word
- * comes at the start of the line below the new one, whoever else is there: that is known,
- * and comes of docs/readCursor.ts. So there it is only asked that the line is new, the word is in
- * the note, nothing else changed, and both see the same.
- */
+/** Enter after the first line, and a word: a line of its own, for both. */
 async function enter(page: Page, there: Page, word: string) {
-	const android = await page.evaluate(() => navigator.userAgent.includes('Android'));
 	const before = await lines(page);
 	await goTo(page, 0);
 	await page.keyboard.press('End');
 	await page.keyboard.press('Enter');
 	await page.keyboard.type(word);
-	if (android) {
-		await expect.poll(async () => (await lines(page)).join('')).toContain(word);
-		const now = await lines(page);
-		expect(now).toHaveLength(before.length + 1);
-		expect(now.join('').replace(word, '')).toBe(before.join(''));
-	} else await expect.poll(() => lines(page)).toEqual([before[0], word, ...before.slice(1)]);
+	await expect.poll(() => lines(page)).toEqual([before[0], word, ...before.slice(1)]);
 	await expect.poll(() => lines(there)).toEqual(await lines(page));
 }
 

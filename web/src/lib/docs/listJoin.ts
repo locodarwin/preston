@@ -23,8 +23,7 @@ function backspace(editor: Editor): boolean {
 	const lift = startsListAfterList($from);
 	if (!lift && !isList(editor.state.doc.resolve($from.before()).nodeBefore)) return false;
 	// In one change, or none. A phone's keyboard changes the page itself and says nothing of a
-	// key, and the editor makes one of it: whatever it is sent first, even with nothing in it,
-	// has it take the cursor from the changed page.
+	// key, and the editor makes one of it, to be done to the note as it was before.
 	return editor.commands.command(({ state, tr, dispatch, commands }) => {
 		const done =
 			// What a few letters have just been made into goes first, as ever.

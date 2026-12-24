@@ -15,6 +15,7 @@ interface Observer {
 	pendingRecords(): unknown[];
 	forceFlush(): void;
 	flush(): void;
+	handleDOMChange(...change: unknown[]): void;
 }
 interface Inside {
 	domObserver?: Observer;
@@ -23,7 +24,7 @@ interface Inside {
 	focused: boolean;
 }
 
-/** Not to be read: they are being read, or just got the focus. */
+/** Not to be read: they are being read, or the editor reads them itself, or they just got the focus. */
 const reading = new WeakSet<EditorView>();
 const arriving = new WeakSet<EditorView>();
 /** Being clicked in: the browser's cursor is where it was put. */
@@ -51,6 +52,28 @@ export function readCursor(view: EditorView): void {
 		reading.delete(view);
 	}
 }
+
+/**
+ * While the editor reads what the browser did to the note, the browser's cursor is where
+ * that left it, and not to be taken. Chrome on Android divides a line itself, and the editor
+ * makes an Enter of that, to be done where the cursor was before.
+ */
+function leaveToEditor(view: EditorView) {
+	const { domObserver: observer } = view as unknown as Inside;
+	if (!observer || left.has(observer)) return;
+	left.add(observer);
+	const read = observer.handleDOMChange;
+	observer.handleDOMChange = (...change) => {
+		const isOurs = reading.has(view);
+		reading.add(view);
+		try {
+			read.apply(observer, change);
+		} finally {
+			if (!isOurs) reading.delete(view);
+		}
+	};
+}
+const left = new WeakSet<Observer>();
 
 /**
  * For a transaction made before the cursor was read, and about to be shown:
@@ -106,6 +129,10 @@ export const FreshCursor = Extension.create<{ document: Doc | null }, { stop?: (
 	},
 	addProseMirrorPlugins: () => [
 		new Plugin({
+			view(view) {
+				leaveToEditor(view);
+				return {};
+			},
 			props: {
 				handleDOMEvents: {
 					mousedown(view) {

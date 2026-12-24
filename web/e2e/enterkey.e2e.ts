@@ -1,0 +1,70 @@
+// Enter where the cursor is. Chrome on Android gives the editor no such key: the browser
+// divides the line itself, and the editor makes an Enter of what it finds.
+import { expect, test, type Page } from './test';
+import { makeNote, newOwner, noteAt, noteText, serverNote, SIGNED_OUT } from './helpers';
+
+test.use(SIGNED_OUT);
+
+/** The lines there are, but for the empty one the editor keeps below a list or a quote. */
+const lines = async (page: Page) => {
+	const all = await noteText(page).evaluate((el) =>
+		[...el.querySelectorAll('p, h2')].map((p) => p.textContent!.replaceAll('\u2060', ''))
+	);
+	return all.at(-1) ? all : all.slice(0, -1);
+};
+
+/** Puts the cursor in a line after so many letters, and waits for the editor to have it. */
+async function put(page: Page, line: number, at: number) {
+	await noteText(page).focus();
+	await noteText(page).evaluate(
+		(el, [line, at]) => {
+			const p = el.querySelectorAll('p, h2')[line];
+			const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+			getSelection()!.collapse(walk.nextNode() ?? p, at);
+		},
+		[line, at]
+	);
+	await page.waitForTimeout(150);
+}
+
+const WHERE = [
+	{ in: 'a line', body: 'Shells\n\nHarbor lights\n\nEnd', line: 1 },
+	{ in: 'a list', body: '- Shells\n- Harbor lights\n- End', line: 1 },
+	{ in: 'a list in a list', body: '- Shells\n  - Harbor lights\n- End', line: 1 },
+	{ in: 'a checklist', body: '- [ ] Shells\n- [x] Harbor lights\n- [ ] End', line: 1 },
+	{ in: 'a quote', body: '> Shells\n>\n> Harbor lights\n>\n> End', line: 1 },
+	{ in: 'a heading', body: 'Shells\n\n## Harbor lights\n\nEnd', line: 1 }
+];
+for (const where of WHERE)
+	test(`Enter goes where the cursor is: in ${where.in}`, async ({ browser }) => {
+		const { page, notebook } = await newOwner(browser, 'Lena');
+		const id = await makeNote(page, notebook.id, { title: 'Tide', body: where.body });
+		await page.goto(noteAt(notebook.id, id));
+		await expect(noteText(page)).toContainText('End');
+		const begun = ['Shells', 'Harbor lights', 'End'];
+		expect(await lines(page)).toEqual(begun);
+
+		// At the end, and words in the new line.
+		await put(page, where.line, 13);
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Kelp', { delay: 20 });
+		await expect.poll(() => lines(page)).toEqual(['Shells', 'Harbor lights', 'Kelp', 'End']);
+
+		// In the middle: what is typed next is in front of the rest.
+		await put(page, where.line, 6);
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Red', { delay: 20 });
+		const all = ['Shells', 'Harbor', 'Red lights', 'Kelp', 'End'];
+		await expect.poll(() => lines(page)).toEqual(all);
+		await expect
+			.poll(async () => (await serverNote(page, notebook.id, id)).body)
+			.toMatch(/Harbor\n[\s\S]*Red lights\n[\s\S]*Kelp\n[\s\S]*End/);
+
+		// Twice, at the start of a line: an empty one above it.
+		if (where.in !== 'a line') return;
+		await put(page, 0, 0);
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Low', { delay: 20 });
+		await expect.poll(() => lines(page)).toEqual(['', '', 'LowShells', ...all.slice(1)]);
+	});
