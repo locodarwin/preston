@@ -4,6 +4,7 @@
 import {
 	readBox,
 	restyled,
+	withRightColors,
 	type DrawingStarter,
 	type Edit,
 	type Shape,
@@ -91,7 +92,9 @@ export function writeShapes(
 		void engine.mutate(ws, 'drawing_shape', id, values, { undoable: false });
 	const styleNow = (id: string) => {
 		const style = engine.replica(ws)?.get('drawing_shape', id)?.values.style;
-		return style && typeof style === 'object' && !Array.isArray(style) ? style : {};
+		return style && typeof style === 'object' && !Array.isArray(style)
+			? withRightColors(style)
+			: {};
 	};
 	return engine.together(
 		ws,

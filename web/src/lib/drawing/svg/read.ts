@@ -16,9 +16,10 @@ import {
 	type Shape,
 	type ShapeStyle
 } from '../model';
-import { boundsOfParts, countOf, mapParts, shapedBy, type PathPart } from '../path';
+import { boundsOfParts, countOf, lengthOf, mapParts, shapedBy, type PathPart } from '../path';
 import { lineHeight, type Measure } from '../text';
-import { Budget, Cleaner, pictureIn, type Data, type Source } from './clean';
+import { COSTS, DASHES, type Budget } from './budget';
+import { Cleaner, type Data, type Source } from './clean';
 import { urlIn, type Style } from './css';
 import { fontOf, isBold, length, MAX_NESTED, share, SvgFile, type Removed } from './file';
 import {
@@ -33,7 +34,7 @@ import {
 	transformIn,
 	type Matrix
 } from './matrix';
-import { arc, pathIn } from './pathdata';
+import { arc } from './pathdata';
 import { isNode, SvgError, textIn, type Node } from './xml';
 
 /** How many of what can't be taken apart are pictures of their own, before they are put together. */
@@ -84,7 +85,6 @@ export function openSvg(text: string, host: Host): Opened {
 	const reader = new Reader(file, host.measure);
 	let found = reader.all();
 	let whole = false;
-	const budget = new Budget();
 
 	if (piecesIn(found) > MAX_PIECES) found = joined(found);
 	if (piecesIn(found) > MAX_PIECES)
@@ -102,6 +102,8 @@ export function openSvg(text: string, host: Host): Opened {
 		found = [reader.wholeOf(file)];
 		whole = true;
 	}
+
+	for (const f of found) layersOf(f, file.budget);
 
 	const shapes: Shape[] = [];
 	const pictures: Data[] = [];
@@ -129,7 +131,7 @@ export function openSvg(text: string, host: Host): Opened {
 		else if (f.is === 'picture') picture(f.data, f.shape.box, f.shape.style ?? {}, into);
 		else if (f.is === 'piece') {
 			const { x, y, w, h } = f.box;
-			const svg = new Cleaner(file, budget).piece(f.from, [x, y, w, h]);
+			const svg = new Cleaner(file).piece(f.from, [x, y, w, h]);
 			picture({ type: 'image/svg+xml', base64: '', svg }, f.box, f.style, into);
 		} else {
 			const at = { x: 0, y: 0, w: 0, h: 0 };
@@ -143,6 +145,15 @@ export function openSvg(text: string, host: Host): Opened {
 		removed: file.removed,
 		pieces: piecesIn(found)
 	};
+}
+
+/** Counts groups that are seen through: each is drawn by itself first. The box of what is in it. */
+function layersOf(f: Found, budget: Budget): Box | null {
+	if (f.is !== 'group') return f.is === 'piece' ? f.box : f.shape.box;
+	const box = union(f.items.map((i) => layersOf(i, budget)).filter((b) => b !== null));
+	if (box && (f.style.opacity ?? 1) < 1)
+		budget.paint(COSTS.opacity * Math.min(20, Math.max(0.02, (box.w * box.h) / 1e6)));
+	return box;
 }
 
 const piecesIn = (found: Found[]): number =>
@@ -201,6 +212,7 @@ class Reader {
 	readonly #file: SvgFile;
 	readonly #measure: Measure;
 	#nested = 0;
+	readonly #names = new Map<Node, string>();
 
 	constructor(file: SvgFile, measure: Measure) {
 		this.#file = file;
@@ -211,7 +223,7 @@ class Reader {
 		const { root } = this.#file;
 		this.title = titleOf(root);
 		const [w, h] = ['width', 'height'].map((k) => length(root.attrs.get(k)) ?? 0);
-		const view = numbers(root.attrs.get('viewBox'), 4);
+		const view = this.#file.view(root);
 		const isView = view.length === 4 && view[2] > 0 && view[3] > 0;
 		const box = isView ? view : w > 0 && h > 0 ? [0, 0, w, h] : null;
 		const look = this.#file.look(root, new Map());
@@ -232,7 +244,7 @@ class Reader {
 	/** All of the file as one picture. */
 	wholeOf(file: SvgFile): Found {
 		const { root } = file;
-		const view = numbers(root.attrs.get('viewBox'), 4);
+		const view = file.view(root);
 		const box = view.length === 4 ? view : [0, 0, this.page.w, this.page.h];
 		const m = times(scaleBy(this.page.w / box[2], this.page.h / box[3]), moveBy(-box[0], -box[1]));
 		const from = root.children
@@ -267,7 +279,7 @@ class Reader {
 
 	#one(node: Node, outer: Matrix, around: Style, deep: number): Found[] {
 		if (SKIPPED.has(node.name) || node.name[0] === '?' || this.#nested > MAX_NESTED) return [];
-		this.#file.visit();
+		this.#file.visit(node);
 		this.#nested++;
 		try {
 			return this.#read(node, outer, around, deep);
@@ -282,7 +294,7 @@ class Reader {
 		const m = times(outer, transformOf(node, look));
 		const opacity = share(look.get('opacity'));
 		const isHidden = look.get('display') === 'none';
-		const name = nameOf(node);
+		const name = this.#nameOf(node);
 		const style: ShapeStyle = {
 			...(name && { name }),
 			...(isHidden && { hidden: true }),
@@ -332,7 +344,7 @@ class Reader {
 				return [{ is: 'group', layer: isLayer, style, items, from: source }];
 			}
 			case 'image': {
-				const data = pictureIn(node.attrs.get('href') ?? node.attrs.get('xlink:href'));
+				const data = file.picture(node);
 				if (!data || look.get('visibility') === 'hidden') return [];
 				const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((k) => this.#length(node, k, look));
 				const fit = (node.attrs.get('preserveAspectRatio') ?? '').trim();
@@ -354,6 +366,12 @@ class Reader {
 		return this.#drawn(node, m, look, style) ?? piece();
 	}
 
+	#nameOf(node: Node): string {
+		let name = this.#names.get(node);
+		if (name === undefined) this.#names.set(node, (name = nameOf(node)));
+		return name;
+	}
+
 	/** Whether something is drawn in a way that shapes have none of. */
 	#hasEffect(look: Style, m: Matrix): boolean {
 		for (const k of EFFECTS) {
@@ -369,6 +387,7 @@ class Reader {
 	}
 
 	#cutsNothing(clip: Node, m: Matrix): boolean {
+		this.#file.visit(clip);
 		const inside = clip.children.filter(isNode).filter((n) => n.name !== 'title');
 		const [rect] = inside;
 		if (inside.length !== 1 || rect.name !== 'rect' || clip.attrs.get('clipPathUnits'))
@@ -392,7 +411,7 @@ class Reader {
 
 	/** A length on a shape. A percentage is of the page, in the file's own pixels. */
 	#length(node: Node, k: string, look: Style): number {
-		const view = numbers(this.#file.root.attrs.get('viewBox'), 4);
+		const view = this.#file.view(this.#file.root);
 		const across = /^(x|cx|rx|width|x1|x2)$/.test(k);
 		const whole =
 			(across ? view[2] : view[3]) ??
@@ -412,7 +431,7 @@ class Reader {
 	}
 	/** What has a viewBox fills the room it is given with it. */
 	#fitted(node: Node, room: Node, m: Matrix): Matrix {
-		const view = numbers(node.attrs.get('viewBox'), 4);
+		const view = this.#file.view(node);
 		if (view.length < 4 || view[2] <= 0 || view[3] <= 0) return m;
 		const none: Style = new Map();
 		const size = (k: 'width' | 'height', whole: number) =>
@@ -462,15 +481,10 @@ class Reader {
 					]
 				};
 			case 'polyline':
-			case 'polygon': {
-				const all = numbers(node.attrs.get('points'), MAX_POINTS * 4);
-				const nodes = [];
-				for (let i = 0; i + 1 < all.length; i += 2)
-					nodes.push({ at: [all[i], all[i + 1]] as Point });
-				return { parts: nodes.length > 1 ? [{ closed: node.name === 'polygon', nodes }] : [] };
-			}
+			case 'polygon':
 			case 'path': {
-				const parts = pathIn(node.attrs.get('d') ?? '', MAX_POINTS * 4);
+				const parts = this.#file.line(node);
+				if (parts) this.#file.budget.work(countOf(parts));
 				return parts && { parts };
 			}
 		}
@@ -514,6 +528,11 @@ class Reader {
 				style.dashes = dashes.map((n) =>
 					tidy(Math.min(FARTHEST, n * (isFixed ? this.#scale() : size)))
 				);
+			const sum = (style.dashes ?? []).reduce((a, b) => a + b, 0);
+			if (sum) {
+				const many = ((lengthOf(outline.parts) * size) / sum) * dashes.length;
+				this.#file.budget.paint(Math.min(10_000, many) / DASHES);
+			}
 			if (/^stroke/.test(look.get('paint-order') ?? '') && fill.color) return null;
 		}
 
@@ -536,6 +555,11 @@ class Reader {
 		const { box, points, style: framed } = shapedBy(bare, parts);
 		return [{ is: 'shape', shape: { kind: 'path', box, points, style: framed } }];
 	}
+	/** How wide the words in an element are at the most. Of a great many it is a guess. */
+	#wide(node: Node, size: number): number {
+		const words = textIn(node).replace(/\s+/g, ' ').trim();
+		return words.length > MAX_TEXT ? words.length * size * 0.6 : this.#measure(words, size, true);
+	}
 	#thickness(look: Style): number {
 		const v = look.get('stroke-width');
 		return v === undefined
@@ -544,7 +568,7 @@ class Reader {
 	}
 	/** How much larger the file is in the drawing than it is by itself. */
 	#scale(): number {
-		const view = numbers(this.#file.root.attrs.get('viewBox'), 4);
+		const view = this.#file.view(this.#file.root);
 		const w = length(this.#file.root.attrs.get('width')) ?? view[2];
 		return w > 0 ? this.page.w / w : 1;
 	}
@@ -577,6 +601,7 @@ class Reader {
 			...(/italic|oblique/.test(own.get('font-style') ?? '') && { italic: true }),
 			...(kept.turn && { turn: kept.turn })
 		};
+		if (lines.some((l) => l.text.length > MAX_TEXT)) return null;
 		const lh = lineHeight(px);
 		const block = (some: typeof lines): Bare => {
 			const text = some.map((l) => l.text).join('\n');
@@ -623,7 +648,7 @@ class Reader {
 			return /central|middle/.test(b) ? size * 0.35 : /hanging|before/.test(b) ? size * 0.8 : 0;
 		};
 		const go = (n: Node, l: Style) => {
-			this.#file.visit();
+			this.#file.visit(n);
 			for (const k of ['x', 'y', 'dx', 'dy']) {
 				const list = (n.attrs.get(k) ?? '')
 					.trim()
@@ -671,7 +696,7 @@ class Reader {
 	/** The boxes around what an element draws, for where a piece of the file is. */
 	#boxes(node: Node, outer: Matrix, around: Style): Box[] {
 		if (SKIPPED.has(node.name) || node.name[0] === '?' || this.#nested > MAX_NESTED) return [];
-		this.#file.visit();
+		this.#file.visit(node);
 		this.#nested++;
 		try {
 			const look = this.#file.look(node, around);
@@ -722,21 +747,21 @@ class Reader {
 			case 'text': {
 				const size = Number(look.get('font-size') ?? 16);
 				const [x, y] = [this.#length(node, 'x', look), this.#length(node, 'y', look)];
-				const w = this.#measure(textIn(node).replace(/\s+/g, ' ').trim(), size, true);
+				const w = this.#wide(node, size);
 				const anchor = look.get('text-anchor');
 				const left = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
 				const out = [boxed({ x: left, y: y - size * 1.1, w, h: size * 1.5 }, m)];
 				const further = (n: Node, l: Style) => {
 					for (const c of n.children)
 						if (isNode(c) && c.name === 'tspan') {
-							this.#file.visit();
+							this.#file.visit(c);
 							const own = this.#file.look(c, l);
 							const px = Number(own.get('font-size') ?? size);
 							const at = [
 								length(c.attrs.get('x'), 0, px) ?? x,
 								length(c.attrs.get('y'), 0, px) ?? y
 							];
-							const long = this.#measure(textIn(c).trim(), px, true);
+							const long = this.#wide(c, px);
 							out.push(
 								boxed(
 									{

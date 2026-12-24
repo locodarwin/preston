@@ -1,5 +1,6 @@
 // The styles in a file: which rules are for an element, and what they and its attributes say.
 // Only properties that are known are read, and nothing in them can load anything.
+import { TOO_LARGE, type Budget } from './budget';
 import { SvgError, type Node } from './xml';
 
 /** What an element takes from the one it is in. */
@@ -58,8 +59,8 @@ export const PROPERTIES: ReadonlySet<string> = new Set([...INHERITED, ...OWN]);
 export type Style = ReadonlyMap<string, string>;
 
 const MAX_RULES = 3000;
-const MAX_TRIES = 5_000_000;
-const MAX_VALUE = 2000;
+/** Letters a value may have, also one in an attribute. */
+export const MAX_VALUE = 2000;
 
 interface Simple {
 	tag: string;
@@ -75,9 +76,14 @@ interface Rule {
 
 export class Sheet {
 	readonly #rules: Rule[] = [];
-	#tries = 0;
+	readonly #budget: Budget;
+	readonly #classes = new WeakMap<Node, ReadonlySet<string>>();
 	/** Things the styles would load: other styles, fonts, pictures. */
 	loads = 0;
+
+	constructor(budget: Budget) {
+		this.#budget = budget;
+	}
 
 	add(css: string) {
 		const text = css.replace(/\/\*[^]*?(?:\*\/|$)/g, ' ').replace(/<!--|-->/g, ' ');
@@ -86,9 +92,17 @@ export class Sheet {
 		for (const [, address] of text.matchAll(/@import[^;]*|url\(([^;})]*)/gi))
 			if (address === undefined || !/^["']?#/.test(address.trim())) this.loads++;
 		let at = 0;
+		// Each is looked for again only once it is passed, so that all of it is gone through once.
+		const next = (c: string) => {
+			let found = -2;
+			return () => {
+				if (found !== -1 && found < at) found = text.indexOf(c, at);
+				return found;
+			};
+		};
+		const [nextOpen, nextSemi] = [next('{'), next(';')];
 		while (at < text.length) {
-			const open = text.indexOf('{', at);
-			const semi = text.indexOf(';', at);
+			const [open, semi] = [nextOpen(), nextSemi()];
 			// A statement without a block, as @import and @charset are.
 			if (semi >= 0 && (open < 0 || semi < open)) {
 				at = semi + 1;
@@ -109,8 +123,7 @@ export class Sheet {
 		for (const one of head.split(',')) {
 			const way = selector(one);
 			if (!way) continue;
-			if (this.#rules.length >= MAX_RULES)
-				throw new SvgError('This SVG is too large to open here.');
+			if (this.#rules.length >= MAX_RULES) throw new SvgError(TOO_LARGE);
 			const weight = way.reduce(
 				(n, s) => n + (s.id ? 10_000 : 0) + s.classes.length * 100 + (s.tag ? 1 : 0),
 				0
@@ -123,13 +136,14 @@ export class Sheet {
 	of(node: Node, around: readonly Node[]): Map<string, string> {
 		const out = new Map<string, string>();
 		for (const [k, v] of node.attrs)
-			if (PROPERTIES.has(k) && k !== 'transform') out.set(k, v.trim());
+			if (PROPERTIES.has(k) && k !== 'transform' && v.length <= MAX_VALUE) out.set(k, v.trim());
 		const own = declared(node.attrs.get('style') ?? '');
 		const strong: Map<string, string>[] = [];
 		const mine: Rule[] = [];
 		for (const rule of this.#rules) {
-			if (++this.#tries > MAX_TRIES) throw new SvgError('This SVG is too large to open here.');
-			if (fits(rule.way.at(-1)!, node) && this.#isIn(rule.way, around)) mine.push(rule);
+			if (!this.#fits(rule.way.at(-1)!, node) || !this.#isIn(rule.way, around)) continue;
+			this.#budget.tries(rule.said.size);
+			mine.push(rule);
 		}
 		// Of two as strong, the later one counts: sort() keeps their order.
 		mine.sort((a, b) => a.weight - b.weight);
@@ -145,13 +159,24 @@ export class Sheet {
 	#isIn(way: Simple[], around: readonly Node[]): boolean {
 		let i = around.length - 1;
 		for (let j = way.length - 2; j >= 0; j--) {
-			while (i >= 0 && !fits(way[j], around[i])) {
-				i--;
-				this.#tries++;
-			}
+			while (i >= 0 && !this.#fits(way[j], around[i])) i--;
 			if (i-- < 0) return false;
 		}
 		return true;
+	}
+
+	#fits(s: Simple, node: Node): boolean {
+		this.#budget.tries(1 + s.classes.length);
+		if (s.tag && s.tag !== node.name) return false;
+		if (s.id && s.id !== node.attrs.get('id')) return false;
+		if (!s.classes.length) return true;
+		let classes = this.#classes.get(node);
+		if (!classes) {
+			const said = node.attrs.get('class') ?? '';
+			classes = new Set(said.length > MAX_VALUE ? [] : said.split(/\s+/));
+			this.#classes.set(node, classes);
+		}
+		return s.classes.every((c) => classes.has(c));
 	}
 }
 
@@ -182,14 +207,6 @@ function selector(text: string): Simple[] | null {
 		});
 	}
 	return way;
-}
-
-function fits(s: Simple, node: Node): boolean {
-	if (s.tag && s.tag !== node.name) return false;
-	if (s.id && s.id !== node.attrs.get('id')) return false;
-	if (!s.classes.length) return true;
-	const classes = (node.attrs.get('class') ?? '').split(/\s+/);
-	return s.classes.every((c) => classes.includes(c));
 }
 
 /** The declarations in a style, of the properties that are known. */

@@ -4,6 +4,7 @@
 // written out. Loaded only with a drawing.
 import { rightNow } from './sync/deviceClock';
 import { DRAWING_TOKENS, drawingSvg, measurer, type Paint, type Shape } from './drawing';
+import { PictureCleaner } from './drawing/svg/away';
 import { resolveTokens } from './theme/resolve';
 import { colorCss, tokenVar } from './theme/css';
 import { FONTS } from './theme/document';
@@ -42,7 +43,11 @@ function standardProbe(): HTMLElement {
 	return el;
 }
 
-async function asDataUrl(url: string, most: number): Promise<string | null> {
+async function asDataUrl(
+	url: string,
+	most: number,
+	cleaner: PictureCleaner
+): Promise<string | null> {
 	try {
 		// What the device holds first: the server gives no picture of a note that has gone.
 		const held =
@@ -53,8 +58,9 @@ async function asDataUrl(url: string, most: number): Promise<string | null> {
 		if (blob.size > most) return null;
 		if (blob.type.startsWith('image/svg')) {
 			// Someone else's file, perhaps: written anew without what runs or loads.
-			const { cleanSvg } = await import('./drawing/svg/clean');
-			blob = new Blob([cleanSvg(await blob.text())], { type: 'image/svg+xml' });
+			const clean = await cleaner.clean(blob);
+			if (clean === null) return null;
+			blob = new Blob([clean], { type: 'image/svg+xml' });
 		} else if (!/^image\/(png|jpeg|gif|webp)$/.test(blob.type)) return null;
 		return await new Promise((done) => {
 			const reader = new FileReader();
@@ -79,13 +85,14 @@ export async function withFilePaint<T>(
 	most = 2 * 1024 * 1024
 ): Promise<T> {
 	const probe = standardProbe();
+	const cleaner = new PictureCleaner();
 	try {
 		const colors = resolveTokens(probe, DRAWING_TOKENS);
 		const font = getComputedStyle(probe).getPropertyValue('--font-note').trim() || 'sans-serif';
 		const images = new Map<string, string>();
 		for (const s of shapes)
 			if (s.kind === 'image' && s.imageId && !images.has(s.imageId)) {
-				const data = await asDataUrl(fileUrl(ws, s.imageId), most);
+				const data = await asDataUrl(fileUrl(ws, s.imageId), most, cleaner);
 				if (data) images.set(s.imageId, data);
 			}
 		const color = (token: string) => {
@@ -102,6 +109,7 @@ export async function withFilePaint<T>(
 		return use(paint, color('surface-0'));
 	} finally {
 		probe.remove();
+		cleaner.close();
 	}
 }
 

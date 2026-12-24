@@ -10,6 +10,8 @@ export const MAX_LETTERS = 10_000_000;
 export const MAX_ELEMENTS = 50_000;
 export const MAX_DEPTH = 100;
 const MAX_ATTRIBUTES = 200;
+/** Prefixes that are known in one place. Each element with one of its own has a list of them all. */
+const MAX_PREFIXES = 100;
 
 const TOO_LARGE = 'This SVG is too large to open here.';
 const BROKEN = 'This file is not an SVG, or it is damaged.';
@@ -42,9 +44,16 @@ export const isNode = (n: Node | string): n is Node => typeof n !== 'string';
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
+/** What XML has no way to write: a file with one in it is no picture to any browser. */
+// eslint-disable-next-line no-control-regex
+const UNWRITABLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g;
+
 /** Text with the five entities of XML, and characters by number. What a file defines itself is left out. */
 function plain(text: string): string {
-	if (!text.includes('&')) return text;
+	const said = text.includes('&') ? decoded(text) : text;
+	return said.replace(UNWRITABLE, ' ');
+}
+function decoded(text: string): string {
 	return text.replace(/&(#x[0-9a-f]{1,8}|#\d{1,8}|[\w.-]{1,40});/gi, (_, name: string) => {
 		if (name[0] !== '#') return Object.hasOwn(ENTITIES, name) ? ENTITIES[name] : '';
 		const code = /^#x/i.test(name) ? Number.parseInt(name.slice(2), 16) : Number(name.slice(1));
@@ -104,7 +113,7 @@ export function readXml(text: string): Read {
 			at = past('-->', at + 4);
 		} else if (text.startsWith('<![CDATA[', at)) {
 			const end = past(']]>', at + 9);
-			say(text.slice(at + 9, end - 3));
+			say(text.slice(at + 9, end - 3).replace(UNWRITABLE, ' '));
 			at = end;
 		} else if (text.startsWith('<?', at)) {
 			if (/^<\?xml-stylesheet\b/i.test(text.slice(at, at + 20))) loads++;
@@ -200,6 +209,7 @@ function spacesOf(
 		const usual = Object.hasOwn(USUAL, prefix) ? USUAL[prefix] : OTHER;
 		const uri = value.trim();
 		mine ??= new Map(above);
+		if (mine.size >= MAX_PREFIXES) throw new SvgError(TOO_LARGE);
 		mine.set(prefix, Object.hasOwn(SPACES, uri) ? SPACES[uri] : uri.includes('&') ? usual : OTHER);
 	}
 	return mine ?? above;

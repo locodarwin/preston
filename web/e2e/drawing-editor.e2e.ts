@@ -247,6 +247,32 @@ test('a curve is drawn, and its points moved, added and smoothed', async ({ page
 	await expect(editor).toBeVisible();
 });
 
+test('an SVG file that is too much is not opened, and the page goes on', async ({ page }) => {
+	await page.goto('/');
+	const made = await apiCall(page, 'POST', '/notebooks', { name: `Drawing ${Date.now()}` });
+	await openNote(page, made.body.id);
+	await page.getByLabel('Note', { exact: true }).click();
+	await page.keyboard.type('/draw');
+	await page.getByRole('option', { name: 'Drawing' }).click();
+	const svg = (inside: string) => ({
+		name: 'Shed.svg',
+		mimeType: 'image/svg+xml',
+		buffer: Buffer.from(
+			`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 90">${inside}</svg>`
+		)
+	});
+	const input = page.getByLabel('SVG file', { exact: true });
+	const outline = `<path id="t" d="M0 0${'h1v1'.repeat(2400)}"/>`;
+	await input.setInputFiles(svg(outline + '<use href="#t"/>'.repeat(24_000)));
+	await expect(
+		page.getByRole('paragraph').filter({ hasText: 'This SVG is too large to open here.' })
+	).toBeVisible();
+	// The next one is opened as if nothing had been.
+	await input.setInputFiles(svg('<circle id="Pump" cx="40" cy="40" r="30" fill="#d6f5dd"/>'));
+	const editor = page.getByRole('dialog', { name: 'Edit Shed' });
+	await expect(editor.getByRole('application').getByRole('button', { name: /Pump/ })).toBeVisible();
+});
+
 const HOSTILE = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="0 0 700 420" onload="top.ran=1">
 <script>top.ran=1;localStorage.ran=1</script><style>@import url(https://evil.example/a.css);.roof{fill:#f2edc8}</style>
 <defs><linearGradient id="g"><stop stop-color="#d6ecff"/><stop offset="1" stop-color="#2070d0"/></linearGradient></defs>

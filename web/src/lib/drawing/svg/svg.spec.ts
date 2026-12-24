@@ -259,6 +259,160 @@ describe('a file made to be too much', () => {
 		});
 		expect(true).toBe(true);
 	});
+	describe('by asking for the same large thing again and again', () => {
+		const use = (id: string, n: number) => `<use href="#${id}"/>`.repeat(n);
+		const long = 'x'.repeat(1_000_000);
+
+		it('an outline of many steps', () => {
+			for (const n of [6000, 24_000])
+				refused(svg(`<path id="t" d="M0 0${'h1v1'.repeat(2400)}"/>${use('t', n)}`));
+			refused(svg(`<polyline id="t" points="${'1 2 '.repeat(5000)}"/>${use('t', 9000)}`));
+			// The same in what stays a picture.
+			refused(
+				svg(
+					`<filter id="f"/><path id="t" d="M0 0${'h1v1'.repeat(2400)}"/><g filter="url(#f)">${use('t', 24_000)}</g>`
+				)
+			);
+		});
+		it('long words, names and values', () => {
+			quick(() => {
+				for (const inside of [
+					`<rect id="t" class="${'a '.repeat(500_000)}" width="5" height="5" fill="${long}" font-family="${long}"/>`,
+					`<text id="t" x="${'1 '.repeat(500_000)}">${long}</text>`,
+					`<g id="t" transform="${'rotate(1)'.repeat(100_000)}">${'<desc/>'.repeat(20_000)}<rect width="5" height="5"/></g>`,
+					`<rect id="t" width="5" height="5"><title>${long}</title></rect>`
+				])
+					for (const how of ['', '<filter id="f"/><g filter="url(#f)">'])
+						try {
+							open(
+								svg(
+									`<style>${'.x{fill:red}'.repeat(2900)}</style>${inside}${how}${use('t', 20_000)}${how && '</g>'}`
+								)
+							);
+						} catch (err) {
+							expect(String(err)).toMatch(/too large/);
+						}
+			});
+		});
+		it('a picture, a view box and the colors of a gradient are read once', () => {
+			quick(() => {
+				const png = btoa(atob(PNG) + 'A'.repeat(3_000_000));
+				const o = open(
+					svg(
+						`<image id="t" width="9" height="9" href="data:image/png;base64,${png}"/>${use('t', 1500)}`
+					)
+				);
+				expect([o.shapes.length, o.pictures.length]).toEqual([1501, 1]);
+				const stops = '<stop stop-color="red"/>'.repeat(20_000);
+				open(
+					svg(
+						`<linearGradient id="g">${stops}</linearGradient>${'<rect width="5" height="5" fill="url(#g)"/>'.repeat(1900)}`
+					)
+				);
+			});
+			quick(() =>
+				open(
+					svg(
+						'<rect width="5%" height="5"/>'.repeat(1900),
+						`viewBox="0 0 400 400 ${'1 '.repeat(1_000_000)}"`
+					)
+				)
+			);
+		});
+		it('files in it have no more to spend than it has', () => {
+			const inner = `<svg xmlns="http://www.w3.org/2000/svg"><path id="t" d="M0 0${'h1v1'.repeat(400)}"/>${use('t', 2000)}</svg>`;
+			const image = `<image width="9" height="9" href="data:image/svg+xml;base64,${btoa(inner)}"/>`;
+			expect(open(svg(image)).pictures).toHaveLength(1);
+			refused(svg(image.repeat(100)));
+		});
+	});
+	it('names of namespaces in each other', () => {
+		const names = (i: number) =>
+			Array.from({ length: 150 }, (_, n) => `xmlns:n${i}x${n}="urn:x"`).join(' ');
+		refused(
+			svg(`${Array.from({ length: 50 }, (_, i) => `<g ${names(i)}>`).join('')}${'</g>'.repeat(50)}`)
+		);
+	});
+	it('styles of nothing but marks', () => {
+		quick(() => {
+			for (const css of [';', 'a{}', '{', '}', '@a;', 'a{;'])
+				cleanSvg(svg(`<style>${css.repeat(700_000)}</style><rect width="5" height="5"/>`));
+		});
+		expect(true).toBe(true);
+	});
+	describe('to draw', () => {
+		const full = '<rect width="3000" height="3000" fill="red"';
+		const page = 'viewBox="0 0 3000 3000"';
+
+		it('noise, and filters on filters', () => {
+			const steps = Array.from(
+				{ length: 10 },
+				(_, i) => `<feTurbulence numOctaves="8" baseFrequency=".${i + 1}"/>`
+			).join('');
+			refused(
+				svg(`<filter id="f">${steps}</filter>${`${full} filter="url(#f)"/>`.repeat(5)}`, page)
+			);
+			const blurs = '<feGaussianBlur stdDeviation="9"/>'.repeat(30);
+			refused(
+				svg(`<filter id="f">${blurs}</filter>${`${full} filter="url(#f)"/>`.repeat(50)}`, page)
+			);
+			refused(
+				svg(
+					`<filter id="f"><feConvolveMatrix order="99"/></filter>${full} filter="url(#f)"/>`,
+					page
+				)
+			);
+		});
+		it('masks in masks, and groups seen through', () => {
+			const masks = (deep: number) =>
+				Array.from(
+					{ length: deep },
+					(_, i) => `<mask id="m${i}">${full}${i ? ` mask="url(#m${i - 1})"` : ''}/></mask>`
+				).join('') + `${full} mask="url(#m${deep - 1})"/>`;
+			expect(open(svg(masks(5), page)).pieces).toBe(1);
+			refused(svg(masks(20), page));
+			refused(svg(`<g opacity=".5">${full}/>${full}/></g>`.repeat(600), page));
+		});
+		it('markers on every point', () => {
+			const marker = `<marker id="m">${'<rect width="1" height="1"/>'.repeat(500)}</marker>`;
+			refused(
+				svg(`${marker}<path stroke="red" marker-mid="url(#m)" d="M0 0${'h1v1'.repeat(2000)}"/>`)
+			);
+		});
+		it('millions of dashes: such a line is a plain one', () => {
+			const line = '<path stroke="red" stroke-dasharray=".1 .1" d="M0 0H90000"/>';
+			harmless(cleanSvg(svg(line, page)));
+			expect(cleanSvg(svg(line, page))).not.toContain('dasharray');
+			expect(cleanSvg(svg(line.replace('.1 .1', '30 20'), page))).toContain('dasharray="30 20"');
+			const { shapes } = open(svg(line, page));
+			expect(drawingSvg(shapes, plainPaint, '', null)).not.toContain('dasharray');
+		});
+		it('but what people draw is let through: shadows, soft edges and dashes', () => {
+			const shadow =
+				'<filter id="f"><feGaussianBlur stdDeviation="2"/><feOffset dy="2"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+			const o = open(
+				svg(
+					shadow +
+						Array.from(
+							{ length: 300 },
+							(_, i) =>
+								`<g opacity=".9"><rect x="${(i % 20) * 50}" y="${Math.floor(i / 20) * 50}" width="40" height="30" filter="url(#f)"/><path stroke="red" stroke-dasharray="4 2" d="M0 ${i}H900"/></g>`
+						).join(''),
+					'viewBox="0 0 1000 800"'
+				)
+			);
+			expect(o.shapes.length).toBeGreaterThan(0);
+		});
+	});
+	it('letters that XML has no way to write are spaces', () => {
+		const o = open(
+			svg(
+				`<filter id="f"><feOffset/></filter><g filter="url(#f)"><rect width="9" height="9" fill="red&#11;blue"/><text>a\u000bb&#12;c<![CDATA[\u000c]]></text></g><text>a&#11;b</text>`
+			)
+		);
+		expect(kept(o) + JSON.stringify(o.shapes)).not.toMatch(/[^\P{Cc}\t\n]/u);
+		expect(o.shapes.at(-1)?.text).toBe('a b');
+	});
 	it('what is no SVG at all', () => {
 		for (const text of [
 			'',
