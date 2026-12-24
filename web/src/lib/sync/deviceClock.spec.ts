@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { uuid } from '../uuid';
 import { DeviceClock, instead, isFrom } from './deviceClock';
-import { HLC_PATTERN } from './hlc';
+import { HLC_PATTERN, startOf } from './hlc';
 import type { Op } from './replica.svelte';
 
 const disk = new Map<string, string>();
@@ -77,6 +77,17 @@ describe('a clock that is wrong', () => {
 			expect(c.asSent(op).hlc).toBe(op.hlc);
 		}
 		expect(sent.every((op) => !('made' in op))).toBe(true);
+	});
+
+	it.each([600, -600])('leaves how a row starts older than any edit, %i minutes off', (minutes) => {
+		off = minutes * MINUTE;
+		const clock = new DeviceClock();
+		const { made, ...edit } = write(clock);
+		const starts: Op = { ...edit, hlc: startOf(edit.hlc) };
+		expect(made).toBeDefined();
+		hears(clock);
+		expect(clock.asSent(starts)).toEqual(starts);
+		expect(HLC_PATTERN.test(starts.hlc)).toBe(true);
 	});
 
 	it('keeps an edit after what it replaced, though that is sent with another clock', () => {

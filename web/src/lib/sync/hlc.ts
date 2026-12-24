@@ -6,6 +6,13 @@
 
 export const HLC_PATTERN = /^(\d{13})-([0-9a-f]{4})-([A-Za-z0-9_-]{1,32})$/;
 
+/**
+ * The clock of how a row starts that two devices may both make: older than any edit's, so
+ * that what anyone wrote in it stands, whichever of them made it last and whichever is
+ * heard of first. The server has the same (hlc.go).
+ */
+export const startOf = (hlc: string) => `0000000000000-0000${hlc.slice(18)}`;
+
 /** What is kept with an edit until it is sent, to set its clock right if the device's was wrong. */
 export interface Made {
 	/** The name of the time in which the clock was not sure, if it was not. */

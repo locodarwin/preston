@@ -3542,7 +3542,7 @@ export interface components {
 			};
 			/** @description True for a row of a document (note_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written. */
 			restore?: boolean;
-			/** @description True for an op that puts a note in the trash only if there is nothing in it. The server decides: with anything in the note, a title, a word, a picture or a note under it, whoever put it there, the note stays, and the next pull says so. */
+			/** @description True for an op that puts a note in the trash only if there is nothing in it. The server decides: with anything in the note, a title, a word, a picture or a note under it, whoever put it there, the note stays, and the next pull says so. The same for a note_field that goes only if it is not filled in. */
 			ifBlank?: boolean;
 		};
 		SyncResult: {
