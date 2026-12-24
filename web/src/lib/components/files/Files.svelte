@@ -80,6 +80,7 @@
 	import FolderTree from './FolderTree.svelte';
 	import NameDialog from './NameDialog.svelte';
 	import UploadPanel from './UploadPanel.svelte';
+	import { part } from '../../part';
 
 	interface Props {
 		ws: string;
@@ -969,7 +970,7 @@
 
 {#if fileParam}
 	{#if fileOpen && viewing}
-		{#await import('./FileViewer.svelte') then { default: FileViewer }}
+		{#await part(() => import('./FileViewer.svelte')) then { default: FileViewer }}
 			<FileViewer
 				{ws}
 				file={fileOpen}
@@ -1483,7 +1484,7 @@
 	/>
 {/if}
 {#if moving}
-	{#await import('./MoveTo.svelte') then { default: MoveTo }}
+	{#await part( () => import('./MoveTo.svelte'), () => (moving = null) ) then { default: MoveTo }}
 		<MoveTo
 			{ws}
 			items={moving}
@@ -1498,17 +1499,17 @@
 	{/await}
 {/if}
 {#if attaching}
-	{#await import('./AttachTo.svelte') then { default: AttachTo }}
+	{#await part( () => import('./AttachTo.svelte'), () => (attaching = null) ) then { default: AttachTo }}
 		<AttachTo {ws} files={attaching} onclose={() => (attaching = null)} />
 	{/await}
 {/if}
 {#if checkingIn}
-	{#await import('./CheckInDialog.svelte') then { default: CheckInDialog }}
+	{#await part( () => import('./CheckInDialog.svelte'), () => (checkingIn = null) ) then { default: CheckInDialog }}
 		<CheckInDialog {ws} file={checkingIn} onclose={() => (checkingIn = null)} />
 	{/await}
 {/if}
 {#if releasing}
-	{#await import('./ConfirmDialog.svelte') then { default: ConfirmDialog }}
+	{#await part( () => import('./ConfirmDialog.svelte'), () => (releasing = null) ) then { default: ConfirmDialog }}
 		{@const f = releasing}
 		{@const who = holderOf(f)}
 		<ConfirmDialog
@@ -1530,7 +1531,7 @@
 	{/await}
 {/if}
 {#if deleting}
-	{#await import('./ConfirmDialog.svelte') then { default: ConfirmDialog }}
+	{#await part( () => import('./ConfirmDialog.svelte'), () => (deleting = null) ) then { default: ConfirmDialog }}
 		<ConfirmDialog
 			title="Delete what's in use?"
 			action="Delete"

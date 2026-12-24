@@ -472,6 +472,11 @@ export const HELP: Topic[] = [
 			{ id: 'dot', title: 'The sync dot', keywords: ['pending', 'syncing', 'synced'] },
 			{ id: 'offline', title: 'Working offline', keywords: ['connection', 'airplane', 'device'] },
 			{
+				id: 'https',
+				title: 'What needs HTTPS',
+				keywords: ['http', 'secure', 'address', 'passkey', 'needs a connection', 'reload']
+			},
+			{
 				id: 'notebooks',
 				title: 'Switching notebooks',
 				keywords: ['notebook', 'switch', 'menu', 'link', 'settings', 'picker', 'new notebook']

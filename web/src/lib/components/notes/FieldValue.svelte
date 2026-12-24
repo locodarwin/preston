@@ -10,6 +10,7 @@
 	import { setFieldValue } from '../../sync/notes';
 	import Button from '../Button.svelte';
 	import { Draft } from './draft.svelte';
+	import { part } from '../../part';
 
 	interface Props {
 		ws: string;
@@ -97,7 +98,7 @@
 		{/if}
 	</span>
 	{#if picking}
-		{#await import('./NotePicker.svelte') then { default: NotePicker }}
+		{#await part( () => import('./NotePicker.svelte'), () => (picking = false) ) then { default: NotePicker }}
 			<NotePicker
 				{ws}
 				title={field.name}
@@ -130,7 +131,7 @@
 		{/if}
 	</span>
 	{#if picking}
-		{#await import('../doc/ImagePicker.svelte') then { default: ImagePicker }}
+		{#await part( () => import('../doc/ImagePicker.svelte'), () => (picking = false) ) then { default: ImagePicker }}
 			<ImagePicker
 				{ws}
 				noteId={field.noteId}

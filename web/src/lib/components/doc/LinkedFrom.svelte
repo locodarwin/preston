@@ -4,6 +4,7 @@
 	import FileText from '@lucide/svelte/icons/file-text';
 	import { engine } from '../../sync/engine.svelte';
 	import { noteHref, noteTitle } from '../../notes';
+	import { insist } from '../../part';
 
 	interface Props {
 		ws: string;
@@ -54,10 +55,8 @@
 {#if !bare}
 	<div use:near></div>
 	{#if isNear}
-		{#await import('./Unlinked.svelte') then { default: Unlinked }}
+		{#await insist(() => import('./Unlinked.svelte')) then { default: Unlinked }}
 			{#key id}<Unlinked {ws} {id} />{/key}
-		{:catch}
-			<!-- It is not on this device yet. -->
 		{/await}
 	{/if}
 {/if}

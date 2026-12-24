@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from './test';
 import {
 	apiCall,
+	controlled,
 	makeNote,
 	newMember,
 	newOwner,
@@ -74,6 +75,7 @@ test('a drawing made offline on a note that is moved out of sight', async ({
 	await page.goto(noteAt(ws, id));
 	await expect(noteText(page)).toContainText('Ships.');
 	await synced(page);
+	await controlled(page);
 	await page.context().setOffline(true);
 	await noteText(page).click();
 	await page.keyboard.press('Control+End');

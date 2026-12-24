@@ -20,7 +20,7 @@ There is no release yet and nothing to download: no program, no package and no c
 ## What you need
 
 - **A computer that is always on**, with Docker or Podman, or Linux with systemd. To keep notes on one computer alone, use the desktop app instead: it needs no server.
-- **A domain or subdomain of its own**, such as `preston.example.com`. Preston can't live under a path such as `example.com/preston`. Passkeys need a name and HTTPS.
+- **A domain or subdomain of its own**, such as `preston.example.com`. Preston can't live under a path such as `example.com/preston`. Passkeys need a name and HTTPS, and so does starting Preston in a browser with no connection. At a plain HTTP address, Preston goes on working when the connection goes, but only while it stays open.
 - **Email, if you have it.** Preston sends sign-in links and invitations through any SMTP service. Without one, it writes them to its log.
 
 Preston listens on port **8094**, so it can run beside other apps that take 8080.

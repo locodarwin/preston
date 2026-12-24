@@ -41,6 +41,7 @@
 	import { noteHref, noteTitle } from '../../notes';
 	import Button from '../Button.svelte';
 	import FileBadge from './FileBadge.svelte';
+	import { part } from '../../part';
 
 	interface Props {
 		ws: string;
@@ -459,7 +460,10 @@
 					<FileBadge name={file.name} mime={version.mime} />
 					{#if failed && away}
 						<strong>This file hasn't been opened on this device</strong>
-						<p>Opening it needs a connection. Once opened, it opens here offline too.</p>
+						<p>
+							Opening it needs a connection.
+							{#if isSecureContext}Once opened, it opens here offline too.{/if}
+						</p>
 					{:else if failed}
 						<strong>Preston couldn't show this file</strong>
 						<p>
@@ -483,15 +487,15 @@
 			{:else}
 				{#key src}
 					{#if kind === 'pdf'}
-						{#await import('./viewers/PdfView.svelte') then { default: View }}
+						{#await part(() => import('./viewers/PdfView.svelte')) then { default: View }}
 							<View {src} name={file.name} onfail={() => (failed = true)} />
 						{/await}
 					{:else if kind === 'image'}
-						{#await import('./viewers/ImageView.svelte') then { default: View }}
+						{#await part(() => import('./viewers/ImageView.svelte')) then { default: View }}
 							<View {ws} {src} {file} mime={version.mime} onfail={() => (failed = true)} />
 						{/await}
 					{:else if kind === 'audio' || kind === 'video'}
-						{#await import('./viewers/MediaView.svelte') then { default: View }}
+						{#await part(() => import('./viewers/MediaView.svelte')) then { default: View }}
 							<View
 								{src}
 								name={file.name}
@@ -500,7 +504,7 @@
 							/>
 						{/await}
 					{:else if kind === 'markdown'}
-						{#await import('./viewers/MarkdownView.svelte') then { default: View }}
+						{#await part(() => import('./viewers/MarkdownView.svelte')) then { default: View }}
 							<View
 								{src}
 								name={file.name}
@@ -511,7 +515,7 @@
 							/>
 						{/await}
 					{:else}
-						{#await import('./viewers/TextView.svelte') then { default: View }}
+						{#await part(() => import('./viewers/TextView.svelte')) then { default: View }}
 							<View
 								{src}
 								name={file.name}

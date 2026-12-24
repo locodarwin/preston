@@ -20,6 +20,7 @@
 	import { KIND_LABELS } from './fieldKinds';
 	import NoteTags from './NoteTags.svelte';
 	import TagBox from './TagBox.svelte';
+	import { part } from '../../part';
 
 	interface Props {
 		ws: string;
@@ -29,7 +30,7 @@
 	}
 	let { ws, template, heading, onclose }: Props = $props();
 	/** The headings of its parts, one level under its own. */
-	const part = $derived(heading === 'h1' ? 'h2' : 'h3');
+	const level = $derived(heading === 'h1' ? 'h2' : 'h3');
 	const uid = $props.id();
 	const replica = $derived(engine.replica(ws));
 	const notes = $derived(notesByTemplate(replica?.allNotes() ?? []).get(template.id) ?? []);
@@ -162,12 +163,12 @@
 	</div>
 
 	<section aria-labelledby="{uid}-tags">
-		<svelte:element this={part} id="{uid}-tags">Tags</svelte:element>
+		<svelte:element this={level} id="{uid}-tags">Tags</svelte:element>
 		<div class="tags"><NoteTags tags={template.tags} onadd={(by) => (tagging = by)} /></div>
 	</section>
 
 	<section aria-labelledby="{uid}-fields">
-		<svelte:element this={part} id="{uid}-fields">Fields</svelte:element>
+		<svelte:element this={level} id="{uid}-fields">Fields</svelte:element>
 		{#if template.fields.length}
 			<ol>
 				{#each template.fields as f, i (f.id)}
@@ -237,8 +238,8 @@
 	</section>
 
 	<section aria-labelledby="{uid}-text">
-		<svelte:element this={part} id="{uid}-text">Text</svelte:element>
-		{#await import('./TemplateText.svelte') then { default: TemplateText }}
+		<svelte:element this={level} id="{uid}-text">Text</svelte:element>
+		{#await part(() => import('./TemplateText.svelte')) then { default: TemplateText }}
 			{#key template.id}
 				<TemplateText
 					label="Text notes start with"
@@ -262,7 +263,7 @@
 	/>
 {/if}
 {#if adding}
-	{#await import('./AddField.svelte') then { default: AddField }}
+	{#await part( () => import('./AddField.svelte'), () => (adding = false) ) then { default: AddField }}
 		<AddField
 			kinds={Object.keys(KIND_LABELS) as FieldKind[]}
 			onclose={() => (adding = false)}

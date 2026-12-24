@@ -65,7 +65,8 @@
 </p>
 <p>
 	The window shows the server's own pages, so it always has the Preston your server has. It works
-	offline as a browser does, once it has opened with a connection.
+	offline as a browser does, once it has opened with a connection. A server at an address that
+	starts with http:// is <HelpLink topic="offline-and-sync" section="https">different</HelpLink>.
 </p>
 
 <h2 id="this-computer" tabindex="-1">Keeping it on this computer</h2>

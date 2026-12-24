@@ -6,6 +6,7 @@
 	import { engine } from '../../sync/engine.svelte';
 	import { openText, Steady } from '../../sync/openTexts';
 	import '../../styles/doctext.css';
+	import { part } from '../../part';
 
 	interface Props {
 		label: string;
@@ -35,14 +36,16 @@
 		if (!el) return;
 		let made: Editor | undefined;
 		let gone = false;
-		void Promise.all([
-			import('@tiptap/core'),
-			import('../../docs/ownMarkdown'),
-			import('@tiptap/extensions'),
-			import('../../docs/extensions'),
-			import('../../docs/markdownCopy'),
-			import('../../docs/readCursor')
-		]).then(
+		void part(() =>
+			Promise.all([
+				import('@tiptap/core'),
+				import('../../docs/ownMarkdown'),
+				import('@tiptap/extensions'),
+				import('../../docs/extensions'),
+				import('../../docs/markdownCopy'),
+				import('../../docs/readCursor')
+			])
+		).then(
 			([
 				{ Editor },
 				{ editorMarkdown },

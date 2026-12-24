@@ -341,8 +341,17 @@ export async function commandPalette(page: Page, phone: boolean): Promise<Locato
 	return palette;
 }
 
-/** Waits for the service worker to hold the app: parts loaded later come from it offline. */
+/**
+ * Waits for the service worker to hold the app: parts loaded later come from it offline.
+ * Over plain HTTP there is none (playwright.config.ts), and the page loads them ahead.
+ */
 export async function controlled(page: Page) {
+	if (!(await page.evaluate(() => isSecureContext)))
+		return void (await page.waitForFunction(
+			() => document.documentElement.dataset.parts === 'here',
+			null,
+			{ timeout: 25_000 }
+		));
 	await page.evaluate(async () => {
 		await navigator.serviceWorker.ready;
 		if (!navigator.serviceWorker.controller)

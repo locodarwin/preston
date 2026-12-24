@@ -6,6 +6,7 @@
 	import { untrack } from 'svelte';
 	import '../../../styles/doctext.css';
 	import Button from '../../Button.svelte';
+	import { part } from '../../../part';
 
 	interface Props {
 		src: string;
@@ -51,12 +52,14 @@
 		if (!el || md === null) return;
 		let made: Editor | undefined;
 		let destroyed = false;
-		void Promise.all([
-			import('@tiptap/core'),
-			import('../../../docs/extensions'),
-			import('../../../docs/ownMarkdown'),
-			import('@tiptap/extensions')
-		]).then(([{ Editor }, { docExtensions }, { editorMarkdown }, { Placeholder }]) => {
+		void part(() =>
+			Promise.all([
+				import('@tiptap/core'),
+				import('../../../docs/extensions'),
+				import('../../../docs/ownMarkdown'),
+				import('@tiptap/extensions')
+			])
+		).then(([{ Editor }, { docExtensions }, { editorMarkdown }, { Placeholder }]) => {
 			if (destroyed) return;
 			made = new Editor({
 				element: el,

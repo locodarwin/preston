@@ -8,6 +8,7 @@ const { recoveredDB } = await import('../recovered/store');
 const { recovered } = await import('../recovered/recovered.svelte');
 const { local } = await import('./db');
 const { waiting } = await import('./waiting.svelte');
+const { follow } = await import('./follow');
 
 const text = { user: 'ada', ws: 'w1', key: 'note:n', kind: 'note' as const, name: 'Hose' };
 const kept = { ...text, where: '', at: '', why: '', parts: [], ops: [], updates: [] };
@@ -53,4 +54,49 @@ describe('a reading that is cut off', () => {
 		await closeIn(n, local);
 		await vi.waitFor(() => expect(waiting.count).toBe(2));
 	});
+});
+
+it('says nothing more once it is stopped', async () => {
+	const said: number[] = [];
+	stop = follow(
+		async () => recoveredDB.texts.count(),
+		(n) => said.push(n),
+		() => {}
+	);
+	await vi.waitFor(() => expect(said).toEqual([0]));
+	stop();
+	await recoveredDB.texts.add({ ...kept });
+	await closeIn(0, recoveredDB);
+	await new Promise((r) => setTimeout(r, 250));
+	expect(said).toEqual([0]);
+});
+
+it('is made again though what an earlier one gave is heard after it was cut off', async () => {
+	const live: { read: () => Promise<unknown>; next: (value: unknown) => void }[] = [];
+	const liveQuery = (read: () => Promise<unknown>) => ({
+		subscribe({ next }: { next: (value: unknown) => void }) {
+			live.push({ read, next });
+			return { unsubscribe() {} };
+		}
+	});
+	vi.resetModules();
+	vi.doMock('dexie', () => ({ liveQuery }));
+	const { follow } = await import('./follow');
+	vi.doUnmock('dexie');
+	let closed = false;
+	const said: number[] = [];
+	stop = follow(
+		async () => {
+			if (closed) throw Object.assign(new Error('Closed.'), { name: 'DatabaseClosedError' });
+			return 1;
+		},
+		(n) => said.push(n),
+		() => {}
+	);
+	const first = await live[0].read();
+	closed = true;
+	await expect(live[0].read()).rejects.toThrow('Closed.');
+	live[0].next(first);
+	expect(said).toEqual([1]);
+	await vi.waitFor(() => expect(live).toHaveLength(2));
 });

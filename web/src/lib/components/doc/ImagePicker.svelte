@@ -137,12 +137,15 @@
 		}
 	}
 
+	/** Why one from Files is not in. Said in the dialog: a message under it would not be seen. */
+	let notCopied = $state('');
 	/** A file in Files: its version as it is now, copied into the note's files. */
 	async function copy(f: StoredFile) {
 		const v = f.current;
 		if (busy || !v) return;
+		problem = notCopied = '';
 		if (v.size > MAX_UPLOAD) {
-			toasts.error('Images can be at most 25 MB.');
+			notCopied = 'Images can be at most 25 MB.';
 			return;
 		}
 		const done = waitFor();
@@ -158,13 +161,13 @@
 			const id = await (first ? uploadFile : keepImage)(ws, noteId, file);
 			image = [{ id, name: f.name }];
 		} catch (err) {
-			toasts.error(
+			notCopied =
 				err instanceof TypeError
 					? 'That image is not on this device. Getting it needs a connection.'
 					: err instanceof Error
 						? err.message
-						: 'The image could not be copied.'
-			);
+						: 'The image could not be copied.';
+			if (closed || !open) toasts.error(notCopied);
 		} finally {
 			done(image);
 		}
@@ -232,6 +235,7 @@
 	onclose={() => {
 		open = false;
 		over = 0;
+		notCopied = '';
 		problem = '';
 	}}
 	ondragenter={dragenter}
@@ -245,7 +249,7 @@
 				type="button"
 				aria-pressed={source === 'own'}
 				title="The images already on this note"
-				onclick={() => (source = 'own')}>This note</button
+				onclick={() => ((source = 'own'), (notCopied = ''))}>This note</button
 			>
 			<button
 				type="button"
@@ -262,6 +266,7 @@
 				{busy}
 				onpick={(f: StoredFile) => void untilIn(noteId, () => copy(f))}
 			/>
+			{#if notCopied}<p class="problem" role="alert">{notCopied}</p>{/if}
 		{/if}
 	{:else if all.length}
 		<ul class="grid" aria-label="Images on this note">

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { part } from '#lib/part.js';
 
 	// The theme editor, full width and outside Settings' layout (which has
 	// an h1 of its own and a narrow column). It loads apart: only people
@@ -7,6 +8,6 @@
 	const id = $derived(page.params.id ?? '');
 </script>
 
-{#await import('#lib/components/themes/ThemeEditor.svelte') then { default: ThemeEditor }}
+{#await part(() => import('#lib/components/themes/ThemeEditor.svelte')) then { default: ThemeEditor }}
 	{#key id}<ThemeEditor {id} />{/key}
 {/await}

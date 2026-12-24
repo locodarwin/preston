@@ -393,6 +393,21 @@ describe('a picture that fails to go', () => {
 		expect(tries.map((t) => t - back)).toEqual([0, 1, 3]);
 	});
 
+	it('and an edit too, also when a try from before fails just after', async () => {
+		const cut = vi.spyOn(api, 'POST').mockRejectedValue(new ApiError('network', 'offline', 0));
+		await engine.mutate(ws, 'subnotebook', 's1', { name: 'Harbor' });
+		// Its own try, a moment after it was made, is over.
+		await vi.waitFor(() => expect(cut).toHaveBeenCalled());
+		// The wait has grown to half a minute by then.
+		for (let i = 0; i < 8; i++) await engine.flush();
+		window.dispatchEvent(new Event('online'));
+		await engine.flush();
+		cut.mockRestore();
+		// The clock goes on as it looks: two seconds, of the thirty there were to wait.
+		const isSent = () => expect(changes.some((c) => c.id === 's1')).toBe(true);
+		await vi.waitFor(isSent, { timeout: 2000 });
+	});
+
 	it('is not sent again at once to a server that answers that it is busy', async () => {
 		await keep('boat.png');
 		window.dispatchEvent(new Event('online'));
@@ -628,6 +643,23 @@ describe('pictures put in a note', () => {
 		await sendPictures();
 		expect(uploads).toEqual(['map.png']);
 		expect(engine.replica(ws)!.get('note_attachment', map)?.values.note_id).toBe('note-2');
+	});
+
+	it('are said to go there once, also when a try to send them comes on it at the same time', async () => {
+		await put('note-1', 'boat.png');
+		changes.push({ entity: 'note', id: 'note-1', fields: {}, clocks: {}, gone: true } as never);
+		// The pull lets go of the note, and of its pictures; so does each of these.
+		await Promise.all([
+			engine.pull(ws),
+			sendPictures(),
+			leaveNotes(ws, new Set(['note-1'])),
+			leaveNotes(ws, new Set(['note-1']))
+		]);
+		await vi.waitFor(() => expect(said()).toHaveLength(1));
+		await new Promise((ok) => setTimeout(ok, 50));
+		expect(said()).toHaveLength(1);
+		expect(await recovered()).toHaveLength(1);
+		expect(await waiting()).toEqual([]);
 	});
 
 	it('the server does not take for good go to Recovered text, and what is in between is not it', async () => {
