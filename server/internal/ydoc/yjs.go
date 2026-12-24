@@ -204,12 +204,10 @@ func build(txn *crdt.Transaction, parent inserter, index int, content []*Node) {
 			for k, v := range norm.Attrs {
 				e.SetAttributeValue(txn, k, v)
 			}
+			// An empty line gets no text: the editor would put a line break or a picture
+			// in its place, with what someone else is typing in it.
 			if len(n.Content) > 0 {
 				build(txn, e, 0, n.Content)
-			} else if textblocks[n.Type] {
-				// Its text, for two people who begin in it at once to share: with
-				// none there, each would make their own.
-				e.InsertText(txn, 0, crdt.NewYXmlText())
 			}
 			i++
 		}

@@ -1,13 +1,21 @@
-// Two people who begin to write in the same empty line at once, each hearing of the
-// other's letters a little late: every letter is there once, and each one's in order.
+// The notes' editor and the live document say the same, whoever writes and undoes, each
+// hearing of the other's letters a little late.
+//
+// One thing is allowed for, and only this: when two people begin at once in an empty line
+// that has had no words yet, each makes a text in it, and the editor makes one of the two
+// by copying. Letters of that line can then be there twice, or in another order. None may
+// be gone, nowhere else in the note may change, and both must see the same.
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
+import { writeText } from '../components/history/write';
+import { receive } from '../sync/lost';
 import { headless, type Headless } from './headless';
+import { MarkdownCopy } from './markdownCopy';
 
 const p = (text = '') => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] });
 const [ONE, TWO] = ['abcdef', '123456'];
 
-/** Two people in a note, whose letters take `lag` keys to reach the other. */
+/** Two people in a note, whose letters take `lag` keys to reach the other, and what each is told lost its place. */
 function two(lag: number) {
 	const [a, b] = [1, 2].map((id) => {
 		const doc = new Y.Doc();
@@ -15,6 +23,7 @@ function two(lag: number) {
 		return headless(doc);
 	});
 	let now = 0;
+	const told = new Map([a, b].map((h) => [h, '']));
 	const way: { at: number; to: Headless; u: Uint8Array }[] = [];
 	for (const [from, to] of [
 		[a, b],
@@ -27,11 +36,12 @@ function two(lag: number) {
 		now += keys;
 		while (way.length && way[0].at <= now) {
 			const { to, u } = way.shift()!;
-			Y.applyUpdate(to.doc, u, 'heard');
+			for (const { text } of receive(to.doc, u, 'heard')) told.set(to, told.get(to) + text);
 		}
 	};
-	return { a, b, pass };
+	return { a, b, pass, told };
 }
+const xml = (h: Headless) => h.doc.getXmlFragment('default').toString();
 /** What of a text is one person's. */
 const of = (text: string, all: string) => [...text].filter((c) => all.includes(c)).join('');
 
@@ -42,15 +52,25 @@ const LINES: Record<string, (h: Headless) => unknown> = {
 		h.editor.commands.toggleBulletList();
 		h.press('Enter');
 	},
+	// It has its text still, which the two share.
 	'a line emptied': (h) => h.press('Backspace')
 };
+/** Each letter once, however often it is there. */
+const each = (letters: string) => [...new Set(letters)].sort().join('');
 
 describe('two people begin to write in the same line', () => {
 	for (const [name, make] of Object.entries(LINES))
 		it(name, () => {
 			for (const lag of [0, 1, 2, 3, 5, 100])
 				for (const then of ['nothing', 'Enter elsewhere', 'undo and redo']) {
-					const { a, b, pass } = two(lag);
+					const { a, b, pass, told } = two(lag);
+					// With no lag the second to begin has the first one's text.
+					const twice = lag > 0 && name !== 'a line emptied';
+					const all = (h: Headless, who: string) => {
+						const got = of(h.text(), who);
+						// Undone before the copy was here, what was in it is in Recovered text.
+						return twice ? each(got + of(told.get(h)!, who)) : got;
+					};
 					a.editor.commands.setContent({ type: 'doc', content: [p('Top'), p('X')] });
 					a.editor.commands.setTextSelection(7);
 					make(a);
@@ -71,15 +91,16 @@ describe('two people begin to write in the same line', () => {
 					if (then === 'undo and redo') {
 						a.press('Mod-z');
 						pass(1000);
-						expect(of(a.text(), ONE), `lag ${lag}`).toBe('');
-						expect(of(b.text(), TWO), `lag ${lag}`).toBe(TWO);
+						if (!twice) expect(all(a, ONE), `lag ${lag}`).toBe('');
+						expect(all(b, TWO), `lag ${lag}`).toBe(TWO);
 						a.press('Mod-y');
 						pass(1000);
 					}
 					const what = `lag ${lag}, then ${then}`;
 					expect(a.text(), what).toBe(b.text());
-					expect(of(a.text(), ONE), what).toBe(ONE);
-					expect(of(a.text(), TWO), what).toBe(TWO);
+					expect(all(a, ONE), what).toBe(ONE);
+					expect(all(b, TWO), what).toBe(TWO);
+					expect(a.text().replace(/[a-f1-6X\n]/g, ''), what).toBe('Top');
 				}
 		});
 
@@ -106,5 +127,128 @@ describe('two people begin to write in the same line', () => {
 				.sort()
 		).toEqual(['one', 'two']);
 		expect(b.text()).toBe(a.text());
+	});
+});
+
+const ATOMS = [
+	['a line break', { type: 'hardBreak' }],
+	['a picture', { type: 'image', attrs: { src: '/x.png' } }]
+] as const;
+
+describe.each(ATOMS)('as one puts %s in a line', (_, content) => {
+	/** Empty lines, by who made them. Each is the second line of the note. */
+	const EMPTY: Record<string, (h: Headless) => void> = {
+		'Enter made': (h) => {
+			h.editor.commands.setTextSelection(4);
+			h.press('Enter');
+		},
+		'the Markdown view made': (h) => {
+			const copy = new MarkdownCopy(h.doc, h.editor.schema);
+			copy.write(h.editor.markdown!.parse('Top\n\n&nbsp;'));
+			copy.destroy();
+		},
+		'a restore from history made': (h) =>
+			h.doc.transact(() =>
+				writeText(
+					h.doc.getXmlFragment('default'),
+					h.editor.schema.nodeFromJSON({ type: 'doc', content: [p('Top'), p()] })
+				)
+			)
+	};
+	it.each(Object.entries(EMPTY))('all that another types in it is kept: %s it', (_, make) => {
+		for (const lag of [1, 2, 3, 5, 100])
+			for (const id of [0, 1]) {
+				const { a, b, pass } = two(lag);
+				const [types, puts] = id ? [a, b] : [b, a];
+				a.editor.commands.setContent({ type: 'doc', content: [p('Top')] });
+				make(a);
+				pass(1000);
+				expect(a.editor.state.doc.childCount).toBe(2);
+				for (const h of [a, b]) h.editor.commands.setTextSelection(6);
+				for (let i = 0; i < TWO.length; i++) {
+					types.type(TWO[i]);
+					if (i === 1) puts.editor.commands.insertContent(content);
+					pass(1);
+				}
+				pass(1000);
+				expect(b.text(), `lag ${lag}`).toBe(a.text());
+				// All of it, though what comes after can be put before.
+				const typed = of(a.text(), TWO);
+				expect([...typed].sort().join(''), `lag ${lag}`).toBe(TWO);
+				expect(a.text(), `lag ${lag}`).toContain('*');
+			}
+	});
+
+	it.each([
+		['above it', 2],
+		['in it', 7],
+		['below it', 10]
+	])('that another empties, all keys go on working: Enter %s', (_, at) => {
+		const { a, b, pass } = two(100);
+		a.editor.commands.setContent({ type: 'doc', content: [p('Top'), p('Harbor'), p('End')] });
+		pass(1000);
+		a.editor.commands.setTextSelection({ from: 6, to: 12 });
+		a.undo.stopCapturing();
+		a.editor.commands.deleteSelection();
+		b.editor.commands.setTextSelection(12);
+		b.editor.commands.insertContent(content);
+		pass(1000);
+		expect(b.text()).toBe('Top\n*\nEnd');
+		// Undone, the words that were taken out are beside what was put in, and done again gone.
+		for (const [key, says] of [
+			['Mod-z', 'Top\nHarbor*\nEnd'],
+			['Mod-y', 'Top\n*\nEnd']
+		]) {
+			a.press(key);
+			pass(1000);
+			expect(a.text()).toBe(says);
+			expect(b.text()).toBe(says);
+		}
+		for (const [h, letter] of [
+			[a, 'y'],
+			[b, 'z']
+		] as const) {
+			h.undo.stopCapturing();
+			h.editor.commands.setTextSelection(at);
+			h.press('Enter');
+			h.type(letter);
+			pass(1000);
+			expect(h.text().split('\n')).toHaveLength(h === a ? 4 : 5);
+			expect(b.text()).toBe(a.text());
+			expect(xml(b)).toBe(xml(a));
+		}
+		expect(a.text().replace(/\n/g, '')).toMatch(/^T.*o.*p.*\*.*E.*n.*d/);
+		expect(of(a.text(), 'yz')).toHaveLength(2);
+	});
+});
+
+describe('the editor and the live document', () => {
+	it('agree on an empty note, where each begins a line of their own', () => {
+		for (const lag of [0, 1, 3, 100]) {
+			const { a, b, pass } = two(lag);
+			for (const h of [a, b]) h.editor.commands.setTextSelection(1);
+			for (let i = 0; i < ONE.length; i++) {
+				a.type(ONE[i]);
+				b.type(TWO[i]);
+				pass(1);
+			}
+			pass(1000);
+			expect(b.text(), `lag ${lag}`).toBe(a.text());
+			expect(of(a.text(), ONE), `lag ${lag}`).toBe(ONE);
+			expect(of(a.text(), TWO), `lag ${lag}`).toBe(TWO);
+		}
+	});
+
+	it('agree when someone else empties a list that is all selected here', () => {
+		const { a, b, pass } = two(0);
+		a.editor.commands.toggleBulletList();
+		a.type('rope');
+		pass(1);
+		b.editor.commands.setTextSelection({ from: 3, to: b.editor.state.doc.content.size - 1 });
+		a.editor.commands.setTextSelection({ from: 3, to: 7 });
+		a.editor.commands.deleteSelection();
+		pass(1);
+		expect(b.editor.getJSON()).toEqual(a.editor.getJSON());
+		expect(b.editor.getJSON().content![0].type).toBe('bulletList');
 	});
 });

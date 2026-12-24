@@ -11,33 +11,31 @@
 // After an undo, or when somebody else empties a list, the editor would show a paragraph
 // where the note has a list still, and write that in with the next letter typed.
 //
-// And a new line has no text in the live document until somebody writes in it. When two
-// people did at once, each made one, and the line held two texts: the editor shows them as
-// one, and makes them one by copying, which each side did, so letters were there twice or
-// in another order. So who makes a line makes its text too, and there is only ever one.
-// Where a line holds two all the same, as in a note from before that, the editor must not
-// note where letters went with an Enter elsewhere: it would copy the second text then too.
+// And with an Enter, the editor notes for everyone where each letter of the note went. It
+// takes for granted that a line's texts in the live document are those it shows, and they
+// are not always: two people who begin in the same empty line at once each make a text in
+// it, and a line that one person empties while another puts a line break or a picture in
+// it holds an empty text beside that. The editor would then copy the second text once
+// more, or fail and write nothing, wherever in the note the Enter was. So while there is
+// such a line it notes nothing. All that costs is that somebody's cursor in the second half
+// of a line that is cut in two may stay behind in the first.
+//
+// No line is given a text before there are words for it, though the two would then share
+// it: the editor puts a line break or a picture in the place of an empty text, with what
+// someone else is typing in it.
 import Collaboration from '@tiptap/extension-collaboration';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
-import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
 import * as Y from 'yjs';
-import { fillLines } from './fillLines';
 
-/** What the editor writes with, as far as it is needed here. */
-interface Writes {
-	_prosemirrorChanged: (doc: PMNode, plan?: unknown) => void;
-}
-
-/** Whether a line anywhere holds two texts. */
-function holdsTwo(parent: Y.XmlFragment): boolean {
-	let last: unknown = null;
-	for (const child of parent.toArray()) {
-		if (child instanceof Y.XmlText && last instanceof Y.XmlText) return true;
-		if (child instanceof Y.XmlElement && holdsTwo(child)) return true;
-		last = child;
-	}
-	return false;
+/** Whether a line anywhere holds a text that is not shown as one: a second beside the first, or an empty one. */
+function holdsUnshown(parent: Y.XmlFragment): boolean {
+	const all = parent.toArray();
+	return all.some((child, i) =>
+		child instanceof Y.XmlText
+			? all.length > 1 && (!child.length || all[i + 1] instanceof Y.XmlText)
+			: child instanceof Y.XmlElement && holdsUnshown(child)
+	);
 }
 
 export const LiveText = Collaboration.extend({
@@ -48,16 +46,6 @@ export const LiveText = Collaboration.extend({
 		sync.spec.view = (view) => {
 			const own = made.call(sync, view);
 			const frag = ySyncPluginKey.getState(view.state)!.type as Y.XmlFragment;
-			const { binding } = ySyncPluginKey.getState(view.state)!;
-			const writes = binding as unknown as Writes;
-			const write = writes._prosemirrorChanged.bind(binding);
-			// Called as part of the change it makes to the live document.
-			writes._prosemirrorChanged = (now, plan) => {
-				const { doc } = binding;
-				const from = Y.getState(doc.store, doc.clientID);
-				write(now, plan && holdsTwo(frag) ? null : plan);
-				fillLines(doc, from, now.type.schema);
-			};
 			return {
 				...own,
 				update: (now, before) => {
@@ -66,6 +54,24 @@ export const LiveText = Collaboration.extend({
 					own.update?.(now, before);
 				}
 			};
+		};
+		const state = sync.spec.state!;
+		const { apply } = state;
+		state.apply = (tr, was, before, now) => {
+			const next = () => apply.call(sync, tr, was, before, now);
+			const { binding, type } = was as {
+				binding: { prosemirrorView: unknown };
+				type: Y.XmlFragment;
+			};
+			if (!tr.docChanged || tr.getMeta(ySyncPluginKey) || !holdsUnshown(type)) return next();
+			// With no view to look after it notes nothing.
+			const view = binding.prosemirrorView;
+			binding.prosemirrorView = null;
+			try {
+				return next();
+			} finally {
+				binding.prosemirrorView = view;
+			}
 		};
 		const shown = new Plugin({
 			// Not to refuse any: the one place where every change is seen before Tiptap acts on it.

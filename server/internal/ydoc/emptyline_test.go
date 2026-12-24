@@ -1,15 +1,16 @@
 package ydoc
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/reearth/ygo/crdt"
 )
 
-// Two people who begin to write in the same empty table cell at once write in one
-// text only when it is there already: web/src/lib/docs/liveText.ts says why.
-func TestEmptyLinesHaveTheirText(t *testing.T) {
-	update, err := Replace(nil, Parse("| Kind | Found |\n| --- | --- |\n| Crab |  |"), 7)
+// An empty line has no text: a line break or a picture put in it would take the place
+// of one, with what someone else is typing in it. web/src/lib/docs/liveText.ts says more.
+func TestEmptyLinesHaveNoText(t *testing.T) {
+	update, err := Replace(nil, Parse("Tide\n\n&nbsp;\n\n- \n\n| Kind |\n| --- |\n|  |"), 7)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -17,7 +18,7 @@ func TestEmptyLinesHaveTheirText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines := 0
+	var texts []int
 	var walk func(n any)
 	walk = func(n any) {
 		e, ok := n.(*crdt.YXmlElement)
@@ -25,10 +26,7 @@ func TestEmptyLinesHaveTheirText(t *testing.T) {
 			return
 		}
 		if textblocks[e.NodeName] {
-			lines++
-			if n := len(e.Children()); n != 1 {
-				t.Errorf("line %d holds %d texts, want 1", lines, n)
-			}
+			texts = append(texts, len(e.Children()))
 		}
 		for _, c := range e.Children() {
 			walk(c)
@@ -37,7 +35,8 @@ func TestEmptyLinesHaveTheirText(t *testing.T) {
 	for _, c := range doc.GetXmlFragment(Fragment).Children() {
 		walk(c)
 	}
-	if lines < 4 {
-		t.Fatalf("%d lines", lines)
+	// Tide, the empty line, the empty item, Kind and the cell below it.
+	if want := []int{1, 0, 0, 1, 0}; !slices.Equal(texts, want) {
+		t.Errorf("the lines hold %v texts, want %v", texts, want)
 	}
 }

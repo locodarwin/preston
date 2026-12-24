@@ -335,7 +335,9 @@ People with a note open are in a room together, for their cursors and names. The
 
 Each editor reads Markdown with a parser of its own (`docs/ownMarkdown.ts`), and so does whatever reads a text without one. The one that the package shares keeps every editor it was ever given, with its note, and asks each of them about every line. `editormemory.e2e.ts` opens many notes and counts the editors left.
 
-Whoever makes a line in a note makes its text with it, empty as it is: the editor (`docs/liveText.ts`), the Markdown view, a restore from history and the server. Two people who begin to write in that line at once then write in one text. With none there, each would make their own, and the editor would copy one into the other on both sides, so letters were there twice.
+An empty line has no text in the live document until somebody writes in it, whoever made it: the editor, the Markdown view, a restore from history or the server. Two people who begin in it at once each make one, and the editor makes one of the two by copying, so letters of that line can be there twice, or in another order. None is gone. A text put in with the line would prevent that, but must not be: the editor puts a line break or a picture in the place of an empty text, with what someone else is typing in it.
+
+A line can hold an empty text beside a line break or a picture all the same, when one person takes out its words while another puts that in. The editor keeps note of where letters go with an Enter, and fails when it comes upon such a line, wherever the Enter was, so it is not asked to while there is one (`docs/liveText.ts`).
 
 ### Undo
 

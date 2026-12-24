@@ -20,7 +20,6 @@ function noteOf(md: string) {
 	new MarkdownCopy(y, schema).write(parse(md));
 	return y;
 }
-const isLine = (x: unknown) => x instanceof Y.XmlElement && x.nodeName === 'paragraph';
 /** Has two devices' notes say the same, as sync does. */
 function sync(a: Y.Doc, b: Y.Doc) {
 	Y.applyUpdate(a, Y.encodeStateAsUpdate(b));
@@ -32,13 +31,6 @@ describe("a note's Markdown view", () => {
 		const md = '# Plan\n\n- one\n- two\n\n**Bold** words';
 		expect(read(noteOf(md))).toBe(md);
 		expect(read(noteOf(''))).toBe('');
-	});
-
-	it('gives an empty line its text, for two who begin in it at once to share', () => {
-		const y = noteOf('| Kind | Found |\n| --- | --- |\n| Crab |  |');
-		const lines = [...y.getXmlFragment(FRAGMENT).createTreeWalker(isLine)] as Y.XmlElement[];
-		expect(lines.map((x) => x.length)).toEqual(lines.map(() => 1));
-		expect(lines.length).toBeGreaterThan(3);
 	});
 
 	it('leaves in what came from elsewhere since its text was read', () => {
