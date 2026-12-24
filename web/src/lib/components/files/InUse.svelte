@@ -20,7 +20,9 @@
 	});
 	const after = $derived.by(() => {
 		if (what === 'version') return `A link to a version that is deleted leads nowhere.`;
-		const shows = used.length ? "They'll show" : 'A note that does will show';
+		const isOne = used.length === 1 && used[0].notes === 1;
+		const uses = isOne ? 'It will' : "They'll";
+		const shows = used.length ? `${uses} show` : 'A note that does will show';
 		return `${shows} the file as deleted. The trash keeps it for 30 days, so you can bring it back.`;
 	});
 </script>

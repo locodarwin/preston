@@ -104,6 +104,7 @@ test('old versions and unused files go, with what that frees, and come back', as
 	await page.getByRole('button', { name: /^Delete 1 file, .+: Largest files$/ }).click();
 	const ask = page.getByRole('dialog', { name: "Delete what's in use?" });
 	await expect(ask).toContainText('used.txt is used in 1 note.');
+	await expect(ask).toContainText('It will show the file as deleted.');
 	await ask.getByRole('button', { name: 'Cancel' }).click();
 	expect(await filesOf(page, ws)).toEqual(['loose.txt', 'used.txt']);
 	await context.close();
