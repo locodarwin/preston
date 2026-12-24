@@ -270,6 +270,7 @@ class SyncEngine {
 		this.#socket?.close();
 		this.#socket = null;
 		this.replicas.clear();
+		this.#loading.clear();
 		this.#samples.clear();
 		this.#seq.clear();
 		this.#copies.clear();
@@ -317,6 +318,7 @@ class SyncEngine {
 			const replica = this.replicas.get(ws);
 			const seq = this.#seq.get(ws) ?? meta?.seq ?? 0;
 			this.replicas.delete(ws);
+			this.#loading.delete(ws);
 			this.#seq.delete(ws);
 			this.#copies.delete(ws);
 			this.#epoch.delete(ws);
@@ -342,9 +344,24 @@ class SyncEngine {
 					// It is back while its copy was being let go of.
 					await this.#leaving.get(ws);
 					this.#apart.delete(ws);
-					if (!this.replicas.has(ws)) await this.#load(ws);
+					if (!this.replicas.has(ws)) await this.#loadOnce(ws);
 				})
 		);
+	}
+
+	#loading = new Map<string, Promise<void>>();
+	/**
+	 * Loads a notebook, once though its place in the list is looked at again meanwhile. Two
+	 * copies on their way at once would each be taken for the newest there is.
+	 */
+	#loadOnce(ws: string): Promise<void> {
+		const under = this.#loading.get(ws);
+		if (under) return under;
+		const load = this.#load(ws).finally(() => {
+			if (this.#loading.get(ws) === load) this.#loading.delete(ws);
+		});
+		this.#loading.set(ws, load);
+		return load;
 	}
 
 	/** The notebooks this person is in, loaded or not. */
@@ -1912,6 +1929,8 @@ class SyncEngine {
 					params: { path: { notebookId: ws }, query: { schema: SYNC_SCHEMA } }
 				})
 			);
+			// It was let go of, and may be loaded anew by now.
+			if (this.replicas.get(ws) !== replica) return;
 			const rows = snap.rows.map((r) => ({
 				entity: r.entity,
 				id: r.id,
