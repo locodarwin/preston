@@ -457,6 +457,28 @@ func (h *handlers) GetFilesUsage(w http.ResponseWriter, r *http.Request, noteboo
 	writeJSON(w, http.StatusOK, api.FilesUsage{Used: used, NotebookLimit: limits.Notebook, FileLimit: limits.File})
 }
 
+func (h *handlers) GetUntidy(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
+	}
+	u, err := h.sync.Untidy(r.Context(), a.User.ID, notebookID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out := api.Untidy{EmptyNotes: u.EmptyNotes, UnusedFiles: u.UnusedFiles}
+	out.Links = make([]api.LostLink, len(u.Links))
+	for i, l := range u.Links {
+		out.Links[i] = api.LostLink{NoteId: l.Note, TargetId: l.Target, InTrash: l.InTrash}
+	}
+	out.Files = make([]api.LostFile, len(u.Files))
+	for i, f := range u.Files {
+		out.Files[i] = api.LostFile{NoteId: f.Note, Kind: api.LostFileKind(f.Kind), Id: f.ID, InTrash: f.InTrash}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 func (h *handlers) GetFileLimits(w http.ResponseWriter, r *http.Request) {
 	a := h.requireUser(w, r)
 	if a == nil {

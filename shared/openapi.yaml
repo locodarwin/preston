@@ -2358,6 +2358,24 @@ paths:
               schema: { $ref: "#/components/schemas/FilesUsage" }
         default: { $ref: "#/components/responses/Error" }
 
+  /notebooks/{notebookId}/untidy:
+    get:
+      tags: [sync]
+      operationId: getUntidy
+      description: >-
+        What there is to tidy up in the notebook, as far as the caller sees it: links, pictures and
+        files in notes that lead to nothing, notes with nothing in them, and files that no note
+        uses. It changes nothing. Of what is there but out of the caller's sight it says nothing.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Untidy" }
+        default: { $ref: "#/components/responses/Error" }
+
   /me/tokens:
     get:
       tags: [me]
@@ -5164,6 +5182,45 @@ components:
         used: { type: integer, format: int64, description: "Bytes the notebook's Files hold." }
         notebook_limit: { type: integer, format: int64, description: "What they may hold in all; 0 is no limit." }
         file_limit: { type: integer, format: int64, description: "The largest one file may be; 0 is no limit." }
+    Untidy:
+      type: object
+      required: [links, files, empty_notes, unused_files]
+      properties:
+        links:
+          type: array
+          description: Links in notes to a note that is gone for good, or in the trash.
+          items: { $ref: "#/components/schemas/LostLink" }
+        files:
+          type: array
+          description: Pictures and files that a note shows or links to and that are gone, or in the trash.
+          items: { $ref: "#/components/schemas/LostFile" }
+        empty_notes:
+          type: array
+          description: >-
+            Notes the caller may delete that have no title, word, tag or anything else in them, now or
+            in their history, and haven't changed for an hour. Daily notes are never among them.
+          items: { type: string }
+        unused_files:
+          type: array
+          description: >-
+            Files in Files that no note uses, not even one the caller can't see or one in the trash.
+            No comment or template names them either.
+          items: { type: string }
+    LostLink:
+      type: object
+      required: [note_id, target_id, in_trash]
+      properties:
+        note_id: { type: string }
+        target_id: { type: string }
+        in_trash: { type: boolean }
+    LostFile:
+      type: object
+      required: [note_id, kind, id, in_trash]
+      properties:
+        note_id: { type: string }
+        kind: { type: string, enum: [picture, file] }
+        id: { type: string }
+        in_trash: { type: boolean }
     FileLimits:
       type: object
       required: [notebook, file]
@@ -5418,13 +5475,18 @@ components:
             True for a row of a document (note_update) that
             puts back what a text said before. It is a version of its own in
             the history, where typing joins the one being written.
+        keepHistory:
+          type: boolean
+          description: >-
+            With ifBlank, true to keep the note's history as any other deleted note's.
         ifBlank:
           type: boolean
           description: >-
             True for an op that puts a note in the trash only if there is
             nothing in it. The server decides: with anything in the note, a
             title, a word, a picture or a note under it, whoever put it there,
-            the note stays, and the next pull says so. The same for a note_field
+            the note stays, and the next pull says so. Its history goes with it,
+            unless keepHistory is true. The same for a note_field
             that goes only if it is not filled in.
 
     SyncResult:

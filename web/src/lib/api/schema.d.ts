@@ -1772,6 +1772,23 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/notebooks/{notebookId}/untidy': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description What there is to tidy up in the notebook, as far as the caller sees it: links, pictures and files in notes that lead to nothing, notes with nothing in them, and files that no note uses. It changes nothing. Of what is there but out of the caller's sight it says nothing. */
+		get: operations['getUntidy'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/me/tokens': {
 		parameters: {
 			query?: never;
@@ -3382,6 +3399,28 @@ export interface components {
 			 */
 			file_limit: number;
 		};
+		Untidy: {
+			/** @description Links in notes to a note that is gone for good, or in the trash. */
+			links: components['schemas']['LostLink'][];
+			/** @description Pictures and files that a note shows or links to and that are gone, or in the trash. */
+			files: components['schemas']['LostFile'][];
+			/** @description Notes the caller may delete that have no title, word, tag or anything else in them, now or in their history, and haven't changed for an hour. Daily notes are never among them. */
+			empty_notes: string[];
+			/** @description Files in Files that no note uses, not even one the caller can't see or one in the trash. No comment or template names them either. */
+			unused_files: string[];
+		};
+		LostLink: {
+			note_id: string;
+			target_id: string;
+			in_trash: boolean;
+		};
+		LostFile: {
+			note_id: string;
+			/** @enum {string} */
+			kind: 'picture' | 'file';
+			id: string;
+			in_trash: boolean;
+		};
 		FileLimits: {
 			/**
 			 * Format: int64
@@ -3602,7 +3641,9 @@ export interface components {
 			};
 			/** @description True for a row of a document (note_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written. */
 			restore?: boolean;
-			/** @description True for an op that puts a note in the trash only if there is nothing in it. The server decides: with anything in the note, a title, a word, a picture or a note under it, whoever put it there, the note stays, and the next pull says so. The same for a note_field that goes only if it is not filled in. */
+			/** @description With ifBlank, true to keep the note's history as any other deleted note's. */
+			keepHistory?: boolean;
+			/** @description True for an op that puts a note in the trash only if there is nothing in it. The server decides: with anything in the note, a title, a word, a picture or a note under it, whoever put it there, the note stays, and the next pull says so. Its history goes with it, unless keepHistory is true. The same for a note_field that goes only if it is not filled in. */
 			ifBlank?: boolean;
 		};
 		SyncResult: {
@@ -8013,6 +8054,29 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['FilesUsage'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getUntidy: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Untidy'];
 				};
 			};
 			default: components['responses']['Error'];

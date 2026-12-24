@@ -721,6 +721,24 @@ func (e GivenSubnotebookRole) Valid() bool {
 	}
 }
 
+// Defines values for LostFileKind.
+const (
+	LostFileKindFile    LostFileKind = "file"
+	LostFileKindPicture LostFileKind = "picture"
+)
+
+// Valid indicates whether the value is a known member of the LostFileKind enum.
+func (e LostFileKind) Valid() bool {
+	switch e {
+	case LostFileKindFile:
+		return true
+	case LostFileKindPicture:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NoteFieldKind.
 const (
 	NoteFieldKindChoice    NoteFieldKind = "choice"
@@ -3097,6 +3115,24 @@ type LinkedImage struct {
 	Url string `json:"url"`
 }
 
+// LostFile defines model for LostFile.
+type LostFile struct {
+	Id      string       `json:"id"`
+	InTrash bool         `json:"in_trash"`
+	Kind    LostFileKind `json:"kind"`
+	NoteId  string       `json:"note_id"`
+}
+
+// LostFileKind defines model for LostFile.Kind.
+type LostFileKind string
+
+// LostLink defines model for LostLink.
+type LostLink struct {
+	InTrash  bool   `json:"in_trash"`
+	NoteId   string `json:"note_id"`
+	TargetId string `json:"target_id"`
+}
+
 // Member defines model for Member.
 type Member struct {
 	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
@@ -4604,9 +4640,12 @@ type SyncOp struct {
 	Hlc string `json:"hlc"`
 	Id  string `json:"id"`
 
-	// IfBlank True for an op that puts a note in the trash only if there is nothing in it. The server decides: with anything in the note, a title, a word, a picture or a note under it, whoever put it there, the note stays, and the next pull says so. The same for a note_field that goes only if it is not filled in.
-	IfBlank *bool  `json:"ifBlank,omitempty"`
-	OpId    string `json:"opId"`
+	// IfBlank True for an op that puts a note in the trash only if there is nothing in it. The server decides: with anything in the note, a title, a word, a picture or a note under it, whoever put it there, the note stays, and the next pull says so. Its history goes with it, unless keepHistory is true. The same for a note_field that goes only if it is not filled in.
+	IfBlank *bool `json:"ifBlank,omitempty"`
+
+	// KeepHistory With ifBlank, true to keep the note's history as any other deleted note's.
+	KeepHistory *bool  `json:"keepHistory,omitempty"`
+	OpId        string `json:"opId"`
 
 	// Restore True for a row of a document (note_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written.
 	Restore *bool `json:"restore,omitempty"`
@@ -4791,6 +4830,21 @@ type TokenReach struct {
 // TokenRequest defines model for TokenRequest.
 type TokenRequest struct {
 	Token string `json:"token"`
+}
+
+// Untidy defines model for Untidy.
+type Untidy struct {
+	// EmptyNotes Notes the caller may delete that have no title, word, tag or anything else in them, now or in their history, and haven't changed for an hour. Daily notes are never among them.
+	EmptyNotes []string `json:"empty_notes"`
+
+	// Files Pictures and files that a note shows or links to and that are gone, or in the trash.
+	Files []LostFile `json:"files"`
+
+	// Links Links in notes to a note that is gone for good, or in the trash.
+	Links []LostLink `json:"links"`
+
+	// UnusedFiles Files in Files that no note uses, not even one the caller can't see or one in the trash. No comment or template names them either.
+	UnusedFiles []string `json:"unused_files"`
 }
 
 // UpdateNotice A newer release of Preston than the one running, from GitHub, which the server asks once a day when PRESTON_UPDATE_CHECK is on (it is off unless set). Absent when none is known.
@@ -7115,6 +7169,9 @@ type ServerInterface interface {
 
 	// (GET /notebooks/{notebookId}/trash)
 	ListTrash(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (GET /notebooks/{notebookId}/untidy)
+	GetUntidy(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
 
 	// (GET /openapi.json)
 	GetOpenApi(w http.ResponseWriter, r *http.Request)
@@ -15419,6 +15476,32 @@ func (siw *ServerInterfaceWrapper) ListTrash(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetUntidy operation middleware
+func (siw *ServerInterfaceWrapper) GetUntidy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUntidy(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOpenApi operation middleware
 func (siw *ServerInterfaceWrapper) GetOpenApi(w http.ResponseWriter, r *http.Request) {
 
@@ -15660,6 +15743,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/file-versions/{fileVersionId}/file", wrapper.DownloadFileVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/file-saves", wrapper.SaveToFiles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/files-usage", wrapper.GetFilesUsage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/untidy", wrapper.GetUntidy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/tokens", wrapper.ListApiTokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/tokens", wrapper.CreateApiToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/tokens/{tokenId}", wrapper.RevokeApiToken)

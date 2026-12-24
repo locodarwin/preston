@@ -70,6 +70,9 @@ type Op struct {
 	// IfBlank says a note is to go in the trash, or a field off its note, only if there
 	// is nothing in it, which the server decides (blank.go).
 	IfBlank bool `json:"ifBlank,omitempty"`
+	// KeepHistory has a note that goes for having nothing in it keep its history, as
+	// any other in the trash does: Tidy, which did not see it emptied, says so.
+	KeepHistory bool `json:"keepHistory,omitempty"`
 
 	// trusted ops come from the server itself (an upload creating its
 	// attachment row) and may set server-only fields.
