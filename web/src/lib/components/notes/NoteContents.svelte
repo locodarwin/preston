@@ -3,6 +3,7 @@
 	// they follow what is being typed, and the one being read is marked.
 	import { untrack } from 'svelte';
 	import { announce } from '../../announce.svelte';
+	import { revealInFolds } from '../../docs/folds';
 	import { currentHeading, indents } from '../../noteContents';
 
 	interface Props {
@@ -26,7 +27,10 @@
 		if (!scroller) return;
 		const line = scroller.getBoundingClientRect().top + barHeight + 16;
 		current = currentHeading(
-			found.map((h) => h.el.getBoundingClientRect().top),
+			// One that is folded away is nowhere.
+			found.map(({ el }) =>
+				el.closest('.folded-away') ? Infinity : el.getBoundingClientRect().top
+			),
 			line,
 			{
 				top: scroller.scrollTop,
@@ -80,6 +84,7 @@
 	});
 
 	function go(h: { el: HTMLElement; text: string }) {
+		revealInFolds(h.el);
 		h.el.scrollIntoView({ block: 'start' });
 		announce(h.text);
 	}

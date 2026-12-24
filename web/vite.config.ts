@@ -20,6 +20,15 @@ export default defineConfig({
 	},
 	plugins: [
 		startupChunks(),
+		{
+			// Math's fonts once, as every browser this runs in takes them, and not in three formats.
+			name: 'math-fonts',
+			enforce: 'pre',
+			transform: (code, id) =>
+				id.split('?')[0].endsWith('/katex.min.css')
+					? { code: code.replace(/,url\([^)]*\.(?:woff|ttf)\) format\("[a-z]+"\)/g, ''), map: null }
+					: undefined
+		},
 		sveltekit({
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.

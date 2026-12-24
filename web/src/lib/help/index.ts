@@ -79,6 +79,11 @@ export const HELP: Topic[] = [
 				]
 			},
 			{
+				id: 'tabs',
+				title: 'Notes in tabs',
+				keywords: ['tab', 'tabs', 'open several', 'switch']
+			},
+			{
 				id: 'templates',
 				title: 'Templates',
 				keywords: ['template', 'meeting', 'recipe', 'trip', 'person', 'fields', 'start from']
@@ -369,13 +374,54 @@ export const HELP: Topic[] = [
 					'note',
 					'tip',
 					'warning',
-					'divider'
+					'divider',
+					'emoji',
+					'smiley',
+					'sort',
+					'sum',
+					'total',
+					'add up'
 				]
 			},
 			{
 				id: 'columns',
 				title: 'Columns and foldable sections',
 				keywords: ['columns', 'side by side', 'fold', 'toggle', 'collapse', 'details', 'expand']
+			},
+			{
+				id: 'folding',
+				title: 'Folding under a heading',
+				keywords: ['fold', 'collapse', 'hide', 'heading', 'section', 'arrow']
+			},
+			{
+				id: 'find',
+				title: 'Find and replace',
+				keywords: ['find', 'replace', 'search in a note', 'change every', 'whole words']
+			},
+			{
+				id: 'replace',
+				title: 'Find and replace in many notes',
+				keywords: ['replace', 'change every', 'all notes', 'bulk', 'rename']
+			},
+			{
+				id: 'views',
+				title: 'Reading view, focus mode and word count',
+				keywords: [
+					'read',
+					'read-only',
+					'focus',
+					'full screen',
+					'distraction',
+					'count',
+					'words',
+					'letters',
+					'characters'
+				]
+			},
+			{
+				id: 'math',
+				title: 'Math',
+				keywords: ['math', 'latex', 'tex', 'formula', 'equation', 'dollar']
 			},
 			{
 				id: 'diagrams',
@@ -446,8 +492,16 @@ export const HELP: Topic[] = [
 					'mention',
 					'unlinked',
 					'link all',
-					'rename'
+					'rename',
+					'preview',
+					'hover',
+					'paragraph'
 				]
+			},
+			{
+				id: 'shown',
+				title: 'A note inside another note',
+				keywords: ['embed', 'include', 'show a note', 'inside', 'frame']
 			},
 			{ id: 'markdown', title: 'Markdown', keywords: ['source', 'api', 'html'] }
 		],

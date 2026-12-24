@@ -41,17 +41,19 @@ export interface LinkChoice {
 /**
  * The `[[` being typed before the caret, with what follows it so far: the
  * menu is open while this is found. from and to are the positions the
- * link replaces.
+ * link replaces. `![[` shows the note there, and does not only link to it.
  */
-export function linkAt(editor: Editor): { query: string; from: number; to: number } | null {
+export function linkAt(
+	editor: Editor
+): { query: string; from: number; to: number; isShown: boolean } | null {
 	const { selection } = editor.state;
 	if (!selection.empty) return null;
 	const $from = selection.$from;
 	if (!$from.parent.isTextblock || $from.parent.type.name === 'codeBlock') return null;
 	const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '￼');
-	const m = /\[\[([^[\]\n￼]{0,60})$/.exec(before);
+	const m = /(!?)\[\[([^[\]\n￼]{0,60})$/.exec(before);
 	if (!m) return null;
-	return { query: m[1], from: $from.pos - m[0].length, to: $from.pos };
+	return { query: m[2], from: $from.pos - m[0].length, to: $from.pos, isShown: !!m[1] };
 }
 
 /** How well a title answers a query: lower is better, null for not at all. */

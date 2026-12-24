@@ -119,6 +119,9 @@ export class Draft {
 	begin(stored: string) {
 		this.drop();
 		this.text = this.#saved = stored;
+		// The page may not write it there: the field was changed past it (showIn), and what the
+		// page wrote last can be this very text.
+		if (this.#field && this.#field.value !== stored) this.#field.value = stored;
 		this.#seen = [stored];
 		this.#isCut = this.#isAnew = false;
 		this.#isStored();

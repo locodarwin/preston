@@ -20,6 +20,7 @@
 	import Tag from '@lucide/svelte/icons/tag';
 	import Sun from '@lucide/svelte/icons/sun';
 	import HardDrive from '@lucide/svelte/icons/hard-drive';
+	import Replace from '@lucide/svelte/icons/replace';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import SunMoon from '@lucide/svelte/icons/sun-moon';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -92,6 +93,7 @@
 		registry('go.unfiled', Inbox),
 		registry('go.files', Folder),
 		registry('go.space', HardDrive),
+		registry('go.replace', Replace),
 		registry('go.tidy', Sparkles),
 		registry('go.tags', Tag),
 		registry('go.archive', Archive),

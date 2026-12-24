@@ -80,6 +80,12 @@ export const BLOCKS: Block[] = [
 		insert: (e) => chain(e).toggleCodeBlock().run()
 	},
 	{
+		id: 'math',
+		label: 'Math',
+		words: ['latex', 'tex', 'formula', 'equation', 'katex'],
+		insert: (e) => chain(e).setNode('codeBlock', { language: 'math' }).run()
+	},
+	{
 		id: 'quote',
 		label: 'Quote',
 		words: ['blockquote', 'cite'],
@@ -125,6 +131,12 @@ export const BLOCKS: Block[] = [
 		words: ['draw', 'sketch', 'whiteboard', 'shapes', 'canvas']
 	},
 	// A diagram asks which kind to start from; each kind is found by typing too.
+	{
+		id: 'shown-note',
+		label: 'Another note',
+		words: ['embed', 'include', 'show a note', 'inside'],
+		insert: (e) => chain(e).insertContent('![[').run()
+	},
 	{ id: 'diagram', label: 'Diagram', words: ['mermaid', 'chart', 'flowchart', 'drawing'] },
 	...STARTERS.map((d): Block => ({
 		id: `diagram-${d.id}`,

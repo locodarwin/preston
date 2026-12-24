@@ -82,6 +82,7 @@ export const COMMANDS = [
 	{ id: 'go.unfiled', name: 'Go to Unfiled', scope: 'anywhere', keys: ['g u'] },
 	{ id: 'go.files', name: 'Go to files', scope: 'anywhere', keys: ['g f'] },
 	{ id: 'go.space', name: 'See what takes up room in files', scope: 'anywhere', keys: [] },
+	{ id: 'go.replace', name: 'Find and replace in many notes', scope: 'anywhere', keys: [] },
 	{ id: 'go.tidy', name: 'Tidy: lost links and empty notes', scope: 'anywhere', keys: [] },
 	{ id: 'go.tags', name: 'Go to tags', scope: 'anywhere', keys: [] },
 	{ id: 'go.archive', name: 'Go to the archive', scope: 'anywhere', keys: ['g a'] },
@@ -110,6 +111,49 @@ export const COMMANDS = [
 		inFields: true,
 		repeat: true
 	},
+	{
+		id: 'doc.find',
+		name: 'Find and replace in the note',
+		scope: 'elsewhere',
+		keys: ['Mod+f'],
+		inFields: true
+	},
+	{
+		id: 'doc.focus',
+		name: 'Focus mode on or off',
+		scope: 'elsewhere',
+		keys: ['Mod+Shift+f'],
+		inFields: true
+	},
+	{
+		id: 'doc.read',
+		name: 'Reading view on or off',
+		scope: 'elsewhere',
+		keys: ['Mod+Alt+r'],
+		inFields: true
+	},
+	{
+		id: 'doc.fold',
+		name: 'Fold or show the text under a heading',
+		scope: 'elsewhere',
+		keys: ['Mod+Alt+f'],
+		inFields: true
+	},
+	{
+		id: 'tab.next',
+		name: 'Go to the next note tab',
+		scope: 'elsewhere',
+		keys: ['Alt+PageDown'],
+		inFields: true
+	},
+	{
+		id: 'tab.before',
+		name: 'Go to the note tab before',
+		scope: 'elsewhere',
+		keys: ['Alt+PageUp'],
+		inFields: true
+	},
+	{ id: 'tab.close', name: 'Close the note tab', scope: 'elsewhere', keys: [], inFields: true },
 	{ id: 'go.settings', name: 'Open settings', scope: 'anywhere', keys: [] },
 	{ id: 'go.preferences', name: 'Open preferences', scope: 'anywhere', keys: [] },
 	{ id: 'go.keyboard', name: 'Open keyboard settings', scope: 'anywhere', keys: [] },

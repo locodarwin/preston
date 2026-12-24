@@ -37,6 +37,7 @@ export const ACTIONS: Partial<Record<CommandId, () => unknown>> = {
 	'go.unfiled': () => goto(resolve('/(app)/unfiled')),
 	'go.files': () => goto(resolve('/(app)/files')),
 	'go.space': () => goto(resolve('/(app)/files/space')),
+	'go.replace': () => goto(resolve('/(app)/replace')),
 	'go.tidy': () => goto(resolve('/(app)/tidy')),
 	// eslint-disable-next-line svelte/no-navigation-without-resolve -- tagHref resolves it
 	'go.tags': () => goto(tagHref()),

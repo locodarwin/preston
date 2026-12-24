@@ -18,13 +18,22 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 
 - **For one person.** Keep real notes in it by yourself, on as many devices as you like. Two people changing the same line of a note at the same moment can still double or lose words there, so don't share a notebook with notes that matter yet. The same goes for typing in one note on two of your own devices at once.
 - **Reload every window after an update.** An old and a new version open side by side can get out of step.
-- **Not in it yet:** the daily note, import and export, bots, and the desktop app.
+- **Not in it yet:** import and export, bots, and the desktop app.
 
 ## Things to try
 
 - **Quick note.** Press N, type, and close it with Escape. The note is in Unfiled, named by its first line.
 - **File it.** Make a subnotebook with the plus in the left pane. In Unfiled, pick a note or a few and press M, or drag them onto the subnotebook.
 - **Tags.** Press T on a note, or use + Tag under its title, in Quick note or in a template. Type `house/roof` to put a tag inside another. Click a tag for its page, and rename it there on every note at once.
+- **Today.** Press Today in the left pane and write. Each day has its own note, made when you first type in it.
+- **Files.** Open a picture, a PDF, a Word or an Excel file in a note or in Files to look at it without downloading. They can be read there, not changed.
+- **Find and replace in a note.** Press Ctrl+F in a note. Replace all is undone with one Ctrl+Z.
+- **More in a note's menu.** Focus mode, a reading view with nothing to edit by accident, and a word count. Rest the pointer beside a heading to fold what is under it, on a link to a note to see its start, and type `:smile` for an emoji.
+- **Order.** In a subnotebook's menu, sort its notes by name or date. In a note's menu, pin it, duplicate it, archive it or give it an icon. Ctrl+[ and Ctrl+] go back and forward through the notes you visited.
+- **Tables and math.** Sort a table by a column from the table's menu, or add one up. Type `$x^2$` and a space for math.
+- **Notes in notes.** Show a note inside another, or link to one paragraph of it.
+- **Tabs.** Off until you turn them on in Settings, Preferences.
+- **Find and replace in many notes.** From the command palette. It shows every change first, and Undo takes all of it back.
 - **Search.** Press `/` and type. Narrow it with the buttons, or type `tag:roof`, `in:garden`, `"exact words"` or `-not`. Enter opens the note at the match. Save this search keeps it in the left pane.
 - **Named without a link.** Name one note in the text of another. At the bottom of the first, the place is listed with a Link button.
 - **Notes inside notes.** In a subnotebook, make a note under another, start one from a template, and type `[[` to link to another note.

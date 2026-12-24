@@ -6,8 +6,9 @@ import { Plugin } from '@tiptap/pm/state';
 import { mount, unmount } from 'svelte';
 import { untilIn } from './arriving.svelte';
 import DiagramCard from '../components/doc/Diagram.svelte';
+import MathCard from '../components/doc/MathBlock.svelte';
 import DrawingCard from '../components/drawing/DrawingView.svelte';
-import { editDiagram, editingIn, isDiagram, leaveDiagram, safeLanguage } from './diagrams';
+import { editDiagram, editingIn, isDrawn, isMath, leaveDiagram, safeLanguage } from './diagrams';
 import { OPEN_FOLD } from './folds';
 
 const CHEVRON =
@@ -94,14 +95,15 @@ export const FoldReveal = Extension.create({
 export { imageView } from './imageView';
 
 /**
- * A code block, and a diagram when its language is `mermaid`: the drawing,
+ * A code block, and a diagram when its language is `mermaid`, or math: the drawing,
  * and under or beside it the source, the block's own text, shown while the
  * caret is in it (diagrams.ts marks the block `editing`).
  */
 export const codeBlockView: NodeViewRenderer = ({ node, editor, getPos, decorations }) => {
 	let current = node;
 	const language = (n: typeof node) => safeLanguage(n.attrs.language);
-	if (!isDiagram(node.attrs.language)) {
+	const math = isMath(node.attrs.language);
+	if (!isDrawn(node.attrs.language)) {
 		const pre = document.createElement('pre');
 		const code = document.createElement('code');
 		if (language(node)) code.className = `language-${language(node)}`;
@@ -110,7 +112,7 @@ export const codeBlockView: NodeViewRenderer = ({ node, editor, getPos, decorati
 			dom: pre,
 			contentDOM: code,
 			update(next) {
-				if (next.type !== current.type || isDiagram(next.attrs.language)) return false;
+				if (next.type !== current.type || isDrawn(next.attrs.language)) return false;
 				if (language(next) !== language(current)) return false;
 				current = next;
 				return true;
@@ -124,9 +126,9 @@ export const codeBlockView: NodeViewRenderer = ({ node, editor, getPos, decorati
 	figure.contentEditable = 'false';
 	const pre = document.createElement('pre');
 	pre.className = 'diagram-source';
-	pre.setAttribute('aria-label', 'Diagram source');
+	pre.setAttribute('aria-label', math ? 'Math source' : 'Diagram source');
 	const code = document.createElement('code');
-	code.className = 'language-mermaid';
+	code.className = `language-${math ? 'math' : 'mermaid'}`;
 	code.spellcheck = false;
 	pre.append(code);
 	const inner = document.createElement('div');
@@ -146,12 +148,12 @@ export const codeBlockView: NodeViewRenderer = ({ node, editor, getPos, decorati
 			if (typeof pos === 'number') leaveDiagram(editor.view, pos);
 		}
 	});
-	const card = mount(DiagramCard, { target: figure, props });
+	const card = mount(math ? MathCard : DiagramCard, { target: figure, props });
 	return {
 		dom,
 		contentDOM: code,
 		update(next, decos) {
-			if (next.type !== current.type || !isDiagram(next.attrs.language)) return false;
+			if (next.type !== current.type || language(next) !== language(current)) return false;
 			current = next;
 			if (props.source !== next.textContent) props.source = next.textContent;
 			props.editing = editingIn(decos);
