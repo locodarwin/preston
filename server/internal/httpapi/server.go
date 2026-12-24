@@ -61,6 +61,8 @@ type Deps struct {
 	Notify   *notify.Service
 	// Imports are the files people sent to be imported (exchange.go).
 	Imports *exchange.Imports
+	// Exports is the export made every day, or nil without a folder for it.
+	Exports *exchange.Schedule
 	// Backup makes and lists backups for the admin page; nil when there
 	// is none (tests).
 	Backup *backup.Service
@@ -161,6 +163,7 @@ func New(d Deps) (http.Handler, error) {
 		// slowly to hold the disk's room do.
 		uploading:  newUploading(8),
 		imports:    d.Imports,
+		scheduled:  d.Exports,
 		exports:    make(chan struct{}, maxExports),
 		writeBytes: ratelimit.NewPerHour(writeBudget, writeBudget),
 		backup:     d.Backup,

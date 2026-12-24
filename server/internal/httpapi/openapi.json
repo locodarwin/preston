@@ -4769,6 +4769,23 @@
         }
       }
     },
+    "/admin/exports": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "requestExport",
+        "description": "Queues an export of the notes to the folder on the server now, beside the daily ones (PRESTON_EXPORT_DIR). The status shows it once it is done.",
+        "responses": {
+          "202": {
+            "description": "Queued."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/admin/users": {
       "get": {
         "tags": [
@@ -12416,6 +12433,52 @@
           }
         }
       },
+      "ExportStatus": {
+        "type": "object",
+        "required": [
+          "dir",
+          "hour",
+          "keep",
+          "missing",
+          "kept"
+        ],
+        "properties": {
+          "dir": {
+            "type": "string",
+            "description": "The folder on the server that takes the exports (PRESTON_EXPORT_DIR)."
+          },
+          "hour": {
+            "type": "integer",
+            "description": "The hour of the daily export, UTC."
+          },
+          "keep": {
+            "type": "integer",
+            "description": "How many are kept."
+          },
+          "lastOkAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "lastErrorAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "missing": {
+            "type": "integer",
+            "description": "How many files the last one left out, for they are not on the disk."
+          },
+          "kept": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The folders of those that are kept, newest first."
+          }
+        }
+      },
       "DesktopCode": {
         "type": "object",
         "required": [
@@ -12490,6 +12553,9 @@
           },
           "backup": {
             "$ref": "#/components/schemas/BackupStatus"
+          },
+          "export": {
+            "$ref": "#/components/schemas/ExportStatus"
           },
           "update": {
             "$ref": "#/components/schemas/UpdateNotice"

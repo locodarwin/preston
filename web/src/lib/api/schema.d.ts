@@ -2124,6 +2124,23 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/admin/exports': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Queues an export of the notes to the folder on the server now, beside the daily ones (PRESTON_EXPORT_DIR). The status shows it once it is done. */
+		post: operations['requestExport'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/admin/users': {
 		parameters: {
 			query?: never;
@@ -4219,6 +4236,23 @@ export interface components {
 			/** @description Every backup kept, newest first. */
 			recent: components['schemas']['Backup'][];
 		};
+		ExportStatus: {
+			/** @description The folder on the server that takes the exports (PRESTON_EXPORT_DIR). */
+			dir: string;
+			/** @description The hour of the daily export, UTC. */
+			hour: number;
+			/** @description How many are kept. */
+			keep: number;
+			/** Format: date-time */
+			lastOkAt?: string;
+			lastError?: string;
+			/** Format: date-time */
+			lastErrorAt?: string;
+			/** @description How many files the last one left out, for they are not on the disk. */
+			missing: number;
+			/** @description The folders of those that are kept, newest first. */
+			kept: string[];
+		};
 		DesktopCode: {
 			code: string;
 		};
@@ -4252,6 +4286,7 @@ export interface components {
 			/** @description Accounts on the instance, deleted ones left out. */
 			users: number;
 			backup?: components['schemas']['BackupStatus'];
+			export?: components['schemas']['ExportStatus'];
 			update?: components['schemas']['UpdateNotice'];
 		};
 		/** @description A newer release of Preston than the one running, from GitHub, which the server asks once a day when PRESTON_UPDATE_CHECK is on (it is off unless set). Absent when none is known. */
@@ -9199,6 +9234,25 @@ export interface operations {
 		};
 	};
 	requestBackup: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Queued. */
+			202: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	requestExport: {
 		parameters: {
 			query?: never;
 			header?: never;

@@ -307,6 +307,9 @@ func asFileName(name, otherwise string) string {
 	return name
 }
 
+// FileName is a name that a folder can have on any computer.
+func FileName(name string) string { return asFileName(name, "Preston") }
+
 // asKeptName is asFileName for a file with an ending, which it keeps.
 func asKeptName(name string) string {
 	name = files.CleanName(name)

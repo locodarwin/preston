@@ -2865,6 +2865,7 @@ type AdminStatus struct {
 
 	// EmailMode smtp (sent), file (written to a folder, for tests) or log (printed in the server's log).
 	EmailMode AdminStatusEmailMode `json:"emailMode"`
+	Export    *ExportStatus        `json:"export,omitempty"`
 
 	// LatestSchema The newest migration this binary carries.
 	LatestSchema int64 `json:"latestSchema"`
@@ -3528,6 +3529,27 @@ type Error struct {
 	// Field The field of the request at fault, when there is one.
 	Field   *string `json:"field,omitempty"`
 	Message string  `json:"message"`
+}
+
+// ExportStatus defines model for ExportStatus.
+type ExportStatus struct {
+	// Dir The folder on the server that takes the exports (PRESTON_EXPORT_DIR).
+	Dir string `json:"dir"`
+
+	// Hour The hour of the daily export, UTC.
+	Hour int `json:"hour"`
+
+	// Keep How many are kept.
+	Keep int `json:"keep"`
+
+	// Kept The folders of those that are kept, newest first.
+	Kept        []string   `json:"kept"`
+	LastError   *string    `json:"lastError,omitempty"`
+	LastErrorAt *time.Time `json:"lastErrorAt,omitempty"`
+	LastOkAt    *time.Time `json:"lastOkAt,omitempty"`
+
+	// Missing How many files the last one left out, for they are not on the disk.
+	Missing int `json:"missing"`
 }
 
 // Favorite A note or a subnotebook you keep at hand, which the app shows at the top of its left pane. Nobody else sees which. Its ID is made from you and what it is, so adding one again answers with the one there, brought back if it was removed. One whose note or subnotebook is gone, or no longer yours to see, stays and shows nowhere.
@@ -7502,6 +7524,9 @@ type ServerInterface interface {
 	// (POST /admin/backups)
 	RequestBackup(w http.ResponseWriter, r *http.Request)
 
+	// (POST /admin/exports)
+	RequestExport(w http.ResponseWriter, r *http.Request)
+
 	// (GET /admin/files)
 	GetFileLimits(w http.ResponseWriter, r *http.Request)
 
@@ -8186,6 +8211,20 @@ func (siw *ServerInterfaceWrapper) RequestBackup(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RequestBackup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestExport operation middleware
+func (siw *ServerInterfaceWrapper) RequestExport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestExport(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17449,6 +17488,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/sign-in/organization/try", wrapper.TryOrgSignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/sign-in/organization/off", wrapper.TurnOffOrgSignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/backups", wrapper.RequestBackup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/exports", wrapper.RequestExport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/users", wrapper.ListAdminUsers)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/admin/users/{userId}", wrapper.UpdateAdminUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/users/{userId}/sign-out", wrapper.SignOutUser)

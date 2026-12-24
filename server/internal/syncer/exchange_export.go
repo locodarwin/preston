@@ -12,6 +12,7 @@ import (
 	"maps"
 	"os"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -599,6 +600,11 @@ func (x *Export) outside(from, address string) string {
 	return address
 }
 
+// plainKey is a name that needs no quotes in YAML, but for yamlWords.
+var plainKey = regexp.MustCompile(`^\p{L}[\p{L}\p{N}_-]*( [\p{L}\p{N}_-]+)*$`)
+
+var yamlWords = map[string]bool{"null": true, "true": true, "false": true, "yes": true, "no": true, "on": true, "off": true, "y": true, "n": true}
+
 // frontMatter says of a note, for other apps and for people, what is not in its text. The
 // import reads all of it from preston.json.
 func (x *Export) frontMatter(w *bytes.Buffer, n *row) {
@@ -606,7 +612,10 @@ func (x *Export) frontMatter(w *bytes.Buffer, n *row) {
 	used := map[string]bool{}
 	line := func(name string, val any) {
 		// JSON is YAML too.
-		k, v := plainJSON(name), plainJSON(val)
+		k, v := name, plainJSON(val)
+		if !plainKey.MatchString(name) || yamlWords[strings.ToLower(name)] {
+			k = plainJSON(name)
+		}
 		w.WriteString(k + ": " + v + "\n")
 		used[strings.ToLower(name)] = true
 	}

@@ -82,6 +82,8 @@ type handlers struct {
 	// those being written (exchange.go).
 	imports *exchange.Imports
 	exports chan struct{}
+	// scheduled is the export made every day, or nil.
+	scheduled *exchange.Schedule
 	// writeBytes is what each person writes through sync and REST, in
 	// bytes (writebudget.go).
 	writeBytes *ratelimit.Limiter

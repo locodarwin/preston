@@ -389,7 +389,7 @@ func TestTheFilesOfAnExportReadWithoutPreston(t *testing.T) {
 		}
 		md, err := os.ReadFile(filepath.Join(dir, "House/Roof tiles.md"))
 		must(t, err)
-		for _, want := range []string{"title\": \"Roof / tiles?\"", `"tags": ["house/roof","repair"]`, `"Due": "in spring"`,
+		for _, want := range []string{"title: \"Roof / tiles?\"", `tags: ["house/roof","repair"]`, `Due: "in spring"`,
 			"[red ones](Roof%20tiles/Second%20line%20first.md#p=25.0.the.red.ones)", "![A tile](Roof%20tiles.files/Tile%20red.png)",
 			"[manual](Files/Manuals/Old/Boiler.pdf)", "[Loose](../Unfiled/Loose.md)", "(https://example.com/a?b=c#d)"} {
 			if !strings.Contains(string(md), want) {

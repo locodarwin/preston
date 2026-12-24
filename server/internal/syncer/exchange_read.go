@@ -25,16 +25,17 @@ import (
 	"github.com/locodarwin/preston/server/internal/ydoc"
 )
 
-// What one import may hold. Variables for tests.
+// What one import may hold, on a server with a gigabyte or two of memory that others share.
+// Variables for tests.
 var (
 	// maxImportEntries is how many files.
 	maxImportEntries = 300_000
 	// maxImportNotes and maxImportRows are how many notes, and rows of all kinds.
 	maxImportNotes = 50_000
-	maxImportRows  = 1_000_000
+	maxImportRows  = 300_000
 	// maxImportHead and maxImportText are the bytes of preston.json, and of all texts.
-	maxImportHead int64 = 512 << 20
-	maxImportText int64 = 1 << 30
+	maxImportHead int64 = 128 << 20
+	maxImportText int64 = 256 << 20
 	// maxImportGrowth is how many times its own size a file may unpack to, past the first
 	// 256 MB. Text packs to a tenth at best, and what goes far beyond that is a trap.
 	maxImportGrowth int64 = 60
@@ -48,7 +49,7 @@ const (
 	// maxOneText is the bytes of one note's Markdown or document.
 	maxOneText = 8 << 20
 	// maxOneHistory is the bytes of one note's earlier versions.
-	maxOneHistory = 128 << 20
+	maxOneHistory = 32 << 20
 	// maxNoteDeep is how deep notes go.
 	maxNoteDeep = 64
 )

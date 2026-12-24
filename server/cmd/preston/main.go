@@ -251,6 +251,9 @@ func serve(args []string) error {
 	syncSvc.SetHandOverNotice(notify.SubnotebookHandedOver)
 	acc.SetNotices(notifier)
 	acc.SetContent(syncSvc)
+	exportHour, exportKeep := cfg.Exports()
+	exports := exchange.NewSchedule(st, syncSvc, attachments, log, runner, exchange.ScheduleConfig{
+		Dir: cfg.ExportDir, Hour: exportHour, Keep: exportKeep, Mail: queueMail(st, runner)})
 	backups := backup.New(st, log, runner, backupConfig(cfg, st, runner))
 	// Whether a newer Preston is out, asked of GitHub once a day: only when
 	// whoever runs this turned the check on.
@@ -298,6 +301,7 @@ func serve(args []string) error {
 		Files:           attachments,
 		Notify:          notifier,
 		Imports:         imports,
+		Exports:         exports,
 		Backup:          backups,
 		Schema:          d,
 		Dialect:         string(d.Dialect),
