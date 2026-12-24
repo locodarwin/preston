@@ -25,6 +25,11 @@ let pulls: number[] = [];
 let offline = false;
 /** What a push is answered with, by the op; nothing for one that is taken. */
 let answer: (op: Op) => Partial<OpResult> | null = () => null;
+/** The server works out no ID of these, and refuses one that looks as if it did (ids.IsHashed). */
+const notWorkedOut = ({ entity, id }: Op): Partial<OpResult> | null =>
+	/^(note_update|note_thread|note_comment)$/.test(entity) && /^.{8}-.{4}-8/.test(id)
+		? { message: 'The server could not read it.' }
+		: null;
 let pushed: Op[] = [];
 /** What an answer to a push waits for. */
 let hold: Promise<void> | undefined;
@@ -71,7 +76,7 @@ vi.mock('../api/client', async (actual) => {
 				await hold;
 				return {
 					results: body.ops.map((op) => {
-						const no = answer(op);
+						const no = answer(op) ?? notWorkedOut(op);
 						return { opId: op.opId, status: no ? 'rejected' : 'applied', ...no };
 					})
 				};

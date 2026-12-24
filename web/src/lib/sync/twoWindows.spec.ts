@@ -9,6 +9,11 @@ import type { Op, OpResult } from './replica.svelte';
 import { testStorage } from './testStorage';
 
 let answer: (op: Op) => Partial<OpResult> | null = () => null;
+/** The server works out no ID of these, and refuses one that looks as if it did (ids.IsHashed). */
+const notWorkedOut = ({ entity, id }: Op): Partial<OpResult> | null =>
+	/^(note_update|note_thread|note_comment)$/.test(entity) && /^.{8}-.{4}-8/.test(id)
+		? { message: 'The server could not read it.' }
+		: null;
 /** Refuses a push whole, by throwing. */
 let whole: (ops: Op[]) => void = () => {};
 let pushed: Op[] = [];
@@ -50,7 +55,7 @@ vi.mock('../api/client', async (actual) => {
 				pushed.push(...body.ops);
 				return {
 					results: body.ops.map((op) => {
-						const no = answer(op);
+						const no = answer(op) ?? notWorkedOut(op);
 						return { opId: op.opId, status: no ? 'rejected' : 'applied', ...no };
 					})
 				};

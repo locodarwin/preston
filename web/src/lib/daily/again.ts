@@ -47,8 +47,12 @@ export interface Again {
 	starts: boolean;
 }
 
-/** The ID that something on such a day has on the note it goes on in. */
-const idOn = (note: unknown, id: unknown): string => hashId(`again\n${note}\n${id}`);
+/**
+ * The ID that something on such a day has on the note it goes on in. It is of version 5, as
+ * names give: the server takes one of version 8 only for a row whose ID it works out as well.
+ */
+const idOn = (note: unknown, id: unknown): string =>
+	hashId(`again\n${note}\n${id}`).replace(/^(.{14})8/, '$15');
 
 /** Edits as they are under the new IDs, in the order made. */
 export function again(edits: Op[], ids: ReadonlyMap<string, string>, rows: Rows): Again[] {
