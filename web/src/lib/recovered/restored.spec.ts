@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import type { Entity, Values } from '../sync/entities';
 import type { Op } from '../sync/replica.svelte';
+import { testStorage } from '../sync/testStorage';
 
 interface Kept {
 	entity: Entity;
@@ -239,11 +240,7 @@ const said = () => toasts.items.map((t) => t.message).join('\n');
 
 beforeEach(async () => {
 	const saved = new Map<string, string>();
-	vi.stubGlobal('localStorage', {
-		getItem: (k: string) => saved.get(k) ?? null,
-		setItem: (k: string, v: string) => void saved.set(k, v),
-		removeItem: (k: string) => void saved.delete(k)
-	});
+	vi.stubGlobal('localStorage', testStorage(saved));
 	const target = { addEventListener: () => {}, removeEventListener: () => {} };
 	vi.stubGlobal('window', target);
 	vi.stubGlobal('location', { protocol: 'http:', host: 'localhost' });

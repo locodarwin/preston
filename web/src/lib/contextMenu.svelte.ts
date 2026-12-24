@@ -205,6 +205,12 @@ export const subnotebookActions =
 	() =>
 		import('./menus').then((m) => m.subnotebookMenu(ws, id));
 
+/** The menu of a favorite, the same way. */
+export const favoriteActions =
+	(ws: string, id: string): MenuSource =>
+	() =>
+		import('./menus').then((m) => m.favoriteMenu(ws, id));
+
 /** The menu of a saved search, the same way. */
 export const searchActions =
 	(ws: string, id: string): MenuSource =>

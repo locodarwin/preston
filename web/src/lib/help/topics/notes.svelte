@@ -103,6 +103,19 @@
 	away, see <HelpLink topic="subnotebooks" section="archiving">Archiving a subnotebook</HelpLink>.
 </p>
 
+<h2 id="merging" tabindex="-1">Merging and splitting notes</h2>
+<p>
+	To make one note of several, select them, right-click one of them (hold it on a phone) and choose
+	Merge. The text of the others goes at the end of the one you choose, each under its title, with
+	their pictures, fields, tags and comments. Links to them lead to that note from then on. The
+	others go to the trash as they were, so nothing is lost.
+</p>
+<p>
+	Split at its headings, in a note's menu, does the opposite: each main heading becomes a note under
+	this one. What comes before the first heading stays, and the note's history keeps the whole text.
+	Both need a connection.
+</p>
+
 <h2 id="several" tabindex="-1">Several notes at once</h2>
 <p>
 	Tick the boxes beside notes in the list to move them, or put them in the trash, together. In a

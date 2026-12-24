@@ -29,10 +29,11 @@ A list of shapes (`model.ts`). Each has a kind, a box, words, a style, a sort ke
 
 ## SVG files from elsewhere
 
-Such a file is never put in the page or parsed by the browser. `svg/` reads it as text:
+Such a file is never put in the page or parsed by the browser. `svg/` reads it as text, in a worker of its own (`away.ts`, `worker.ts`) that is ended after 5 seconds: a small file can be made to take minutes. A browser that starts no worker does not open one.
 
 - `xml.ts` reads the elements, within limits on letters, elements, depth and attributes. It knows only the five entities that XML has.
 - `read.ts` makes shapes of what can be a shape.
 - `clean.ts` writes anew what can't: parts with gradients, filters, masks and the like become small SVG files that are pictures in the drawing. It writes only elements and attributes from its lists, gives every ID a new name, lets `url()` name only what is in the same file, and counts what a browser would have to draw. It also cleans the pictures that go in a saved file.
+- `budget.ts` has what may be spent on one file, with the SVG files in it: what is read counts each time it is used, and so does what a browser would have to draw. A filter, a mask or a see-through group counts much more than a plain shape.
 
 What is let through is always on a list. To let through more, add it to a list, and a try at getting past it to `svg/svg.spec.ts`.

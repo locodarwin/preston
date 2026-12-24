@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/locodarwin/preston/server/internal/apperr"
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/dbtest"
 	"github.com/locodarwin/preston/server/internal/syncer"
@@ -172,6 +173,150 @@ func TestAHistoryIsThinnedAsItGrows(t *testing.T) {
 			if n := last[fmt.Sprintf("Day %d, ", day)]; n != want {
 				t.Errorf("day %d has %d versions, want %d", day, n, want)
 			}
+		}
+	})
+}
+
+func (w *writing) names(id, name string) *syncer.NoteVersion {
+	w.t.Helper()
+	ctx := context.Background()
+	var v *syncer.NoteVersion
+	var err error
+	if id == "" {
+		v, err = w.svc.NameNote(ctx, w.users["owner"], w.ws, w.id, name)
+	} else {
+		v, err = w.svc.NameVersion(ctx, w.users["owner"], w.ws, w.id, id, name)
+	}
+	must(w.t, err)
+	return v
+}
+
+// says is a history, oldest first, each version with its name.
+func (w *writing) says() []string {
+	w.t.Helper()
+	out := []string{}
+	for _, v := range w.history() {
+		out = append(out, strings.TrimPrefix(v.Name+": "+v.Body, ": "))
+	}
+	slices.Reverse(out)
+	return out
+}
+
+// A version with a name says what it said when it was named, whoever types on and however
+// soon, and nothing that was there before it is written over either.
+func TestANamedVersionIsNotWrittenOver(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWriting(t, d, time.Now().UTC().Truncate(time.Hour))
+		w.types(time.Second, "member", "One")
+		w.types(time.Second, "owner", "One two")
+		if v := w.names("", "Before the rewrite"); v.Name != "Before the rewrite" || v.Body != "One two" || v.ActorName != "owner" {
+			t.Fatalf("named %+v", v)
+		}
+		w.types(time.Second, "owner", "One two three")
+		w.types(time.Second, "owner", "One two three four")
+		// Naming what has a name already leaves both.
+		w.names("", "Four")
+		w.names("", "Also four")
+		w.types(time.Second, "owner", "Five")
+		want := []string{"One", "Before the rewrite: One two", "Four: One two three four", "Also four: One two three four", "Five"}
+		if got := w.says(); !slices.Equal(got, want) {
+			t.Fatalf("history = %q, want %q", got, want)
+		}
+		// An older one takes a name, another, and none.
+		first := w.history()[4].ID
+		w.names(first, "Start")
+		w.names(first, "The start")
+		if got := w.says()[0]; got != "The start: One" {
+			t.Errorf("renamed, it is %q", got)
+		}
+		w.names(first, "")
+		if got := w.says()[0]; got != "One" {
+			t.Errorf("without its name it is %q", got)
+		}
+	})
+}
+
+// However much is written after it and however old it is, a version with a name stays.
+func TestANamedVersionIsNeverThinnedOut(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWriting(t, d, time.Now().UTC().Truncate(24*time.Hour).Add(9*time.Hour))
+		w.restores(time.Minute, "owner", "Kept")
+		w.names("", "Mine")
+		w.restores(time.Minute, "owner", "Not kept")
+		syncer.SetMaxHistory(t, 5_000)
+		for i := range 12 {
+			w.restores(time.Minute, "owner", fmt.Sprintf("%s %d", strings.Repeat("x", 1_000), i))
+		}
+		w.now = w.now.Add(400 * 24 * time.Hour)
+		w.restores(0, "owner", "A year on")
+		got := w.says()
+		if got[0] != "Mine: Kept" || slices.Contains(got, "Not kept") || got[len(got)-1] != "A year on" {
+			t.Fatalf("a year on the history has %.40q", got)
+		}
+	})
+}
+
+// Whoever may read a note's history may name what is in it, and nobody else; and a name is
+// one line, of a note that says something.
+func TestWhoNamesAVersion(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		w := newWriting(t, d, time.Now().UTC())
+		w.types(time.Second, "owner", "One two")
+		id := w.history()[0].ID
+		if _, err := w.svc.NameNote(ctx, w.users["member"], w.ws, w.id, "Theirs"); err != nil {
+			t.Errorf("an editor: %v", err)
+		}
+		if _, err := w.svc.NameVersion(ctx, w.users["guest"], w.ws, w.id, id, "No"); apperr.KindOf(err) != apperr.NotFound {
+			t.Errorf("a guest without the note: %v", err)
+		}
+		other := newWriting(t, d, time.Now().UTC())
+		other.types(time.Second, "owner", "Other")
+		for what, version := range map[string]string{"another note's version": other.history()[0].ID, "one that is gone": uuid.NewString()} {
+			if _, err := w.svc.NameVersion(ctx, w.users["owner"], w.ws, w.id, version, "No"); apperr.KindOf(err) != apperr.NotFound {
+				t.Errorf("%s: %v", what, err)
+			}
+		}
+		for _, name := range []string{"", " ", "Two\nlines", strings.Repeat("x", 101)} {
+			if _, err := w.svc.NameNote(ctx, w.users["owner"], w.ws, w.id, name); apperr.KindOf(err) != apperr.Invalid {
+				t.Errorf("the name %.20q: %v", name, err)
+			}
+		}
+		empty := uuid.NewString()
+		w.push("owner", op("note", empty, hlcAt(w.now, "a"), newNote(nil, nil, "")))
+		if _, err := w.svc.NameNote(ctx, w.users["owner"], w.ws, empty, "Nothing"); err == nil {
+			t.Error("a note that says nothing was given a version")
+		}
+	})
+}
+
+// A device is given the newest of a history, as many as it asks for and no more text than
+// it has room for, and hears whether there is more.
+func TestTheNewestOfAHistory(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWriting(t, d, time.Now().UTC().Truncate(time.Hour))
+		for i := range 5 {
+			w.restores(time.Second, "owner", fmt.Sprintf("Text %d", i))
+		}
+		newest := func(limit int) (out []string) {
+			t.Helper()
+			all, err := w.svc.NewestVersions(context.Background(), w.users["owner"], w.ws, w.id, limit)
+			must(t, err)
+			for _, v := range all {
+				out = append(out, fmt.Sprintf("%.6s %v", v.Body, v.More))
+			}
+			return out
+		}
+		if got := newest(2); !slices.Equal(got, []string{"Text 4 false", "Text 3 true"}) {
+			t.Errorf("the newest two are %q", got)
+		}
+		if got := newest(5); len(got) != 5 || got[4] != "Text 0 false" {
+			t.Errorf("all five are %q", got)
+		}
+		w.restores(time.Second, "owner", strings.Repeat("long ", 180_000))
+		w.restores(time.Second, "owner", strings.Repeat("more ", 180_000))
+		if got := newest(5); !slices.Equal(got, []string{"more m true"}) {
+			t.Errorf("of the long ones there are %q", got)
 		}
 	})
 }

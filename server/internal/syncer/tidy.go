@@ -161,7 +161,7 @@ func (s *Service) isLost(ctx context.Context, v *viewer, entity, id string) (gon
 	if err != nil {
 		return false, false, err
 	}
-	if !r.exists || isEmptied(e, r) {
+	if !r.exists {
 		return true, false, nil
 	}
 	if entity == "note_attachment" {

@@ -9,6 +9,7 @@ export {
 	readBox,
 	readPoints,
 	readStyle,
+	withRightColors,
 	SHAPE_KINDS,
 	type Font,
 	type Shape,

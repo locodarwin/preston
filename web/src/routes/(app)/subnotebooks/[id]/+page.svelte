@@ -1,6 +1,6 @@
 <script lang="ts">
-	// A subnotebook: its notes, at the one open (?note=<id>), and its files
-	// (?tab=files). On a phone the list and what is open take the screen in turn.
+	// A subnotebook: its notes, at the one open (?note=<id>), those as a table
+	// (?tab=table), and its files (?tab=files). On a phone the list and what is open take the screen in turn.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -21,7 +21,10 @@
 	const phone = new MediaQuery('max-width: 720px');
 	const ws = $derived(session.notebook?.id ?? '');
 	const subnotebook = $derived(engine.replica(ws)?.anySubnotebook(page.params.id ?? ''));
-	const tab = $derived(page.url.searchParams.get('tab') === 'files' ? 'files' : 'notes');
+	const tab = $derived.by(() => {
+		const asked = page.url.searchParams.get('tab');
+		return asked === 'files' || asked === 'table' ? asked : 'notes';
+	});
 	const asked = $derived(page.url.searchParams.get('note'));
 	const template = $derived(page.url.searchParams.get('template'));
 	/** Nobody else is in My Notebook. Who is in a private subnotebook only the server knows. */
@@ -34,7 +37,7 @@
 
 	// The one that this person's daily notes are in has a page of its own, but for its files.
 	$effect(() => {
-		if (!subnotebook || subnotebook.deletedAt || tab === 'files' || template) return;
+		if (!subnotebook || subnotebook.deletedAt || tab !== 'notes' || template) return;
 		if (!isDailyHome(ws, subnotebook.id)) return;
 		const day = engine.replica(ws)?.note(asked ?? '')?.day ?? null;
 		// With what a notification or a link to a heading points at.
@@ -112,6 +115,10 @@
 							go={(to) => go({ tab: 'files', ...to })}
 						/>
 					</div>
+				{/await}
+			{:else if tab === 'table'}
+				{#await pagePart(() => import('#lib/components/notes/NoteTable.svelte')) then { default: NoteTable }}
+					{#key subnotebook.id}<NoteTable {ws} subnotebookId={subnotebook.id} />{/key}
 				{/await}
 			{:else}
 				{#await pagePart(() => import('#lib/components/notes/Notes.svelte')) then { default: Notes }}

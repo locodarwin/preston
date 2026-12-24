@@ -122,12 +122,27 @@ type querier interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
-// loadRow reads a row by ID, or returns an empty row that does not exist.
+// loadRow reads a row by ID, or returns an empty row that does not exist, as
+// one does not that a purge emptied and left (keptpictures.go).
 func loadRow(ctx context.Context, q querier, dialect db.Dialect, e *entity, id string) (*row, error) {
+	r, err := loadLeft(ctx, q, dialect, e, id)
+	if err == nil && r.exists && isEmptied(e, r) {
+		return noRow(id), nil
+	}
+	return r, err
+}
+
+// noRow is a row that does not exist.
+func noRow(id string) *row {
+	return &row{id: id, values: map[string]any{}, clocks: map[string]string{}}
+}
+
+// loadLeft is loadRow that reads those that a purge left as well.
+func loadLeft(ctx context.Context, q querier, dialect db.Dialect, e *entity, id string) (*row, error) {
 	query := rebind(dialect, "SELECT "+strings.Join(columns(e), ", ")+" FROM "+e.table+" WHERE id = ?")
 	r, err := scanRow(e, q.QueryRowContext(ctx, query, id).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
-		return &row{id: id, values: map[string]any{}, clocks: map[string]string{}}, nil
+		return noRow(id), nil
 	}
 	return r, err
 }

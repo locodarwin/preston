@@ -33,7 +33,13 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 - **Tables and math.** Sort a table by a column from the table's menu, or add one up. Type `$x^2$` and a space for math.
 - **Notes in notes.** Show a note inside another, or link to one paragraph of it.
 - **Tabs.** Off until you turn them on in Settings, Preferences.
-- **Find and replace in many notes.** From the command palette. It shows every change first, and Undo takes all of it back.
+- **Find and replace in many notes.** From the command palette. It shows every change first. Undo takes all of it back while its message is there, and each note's history keeps the text from before.
+- **Two notes side by side.** Show another note beside, in a note's menu, or Ctrl+Alt+S.
+- **History.** Open a note's history and name a version, such as "Before the rewrite". Put one paragraph of an earlier version back, not the whole note. The newest versions of the notes opened last are there with no connection too.
+- **Drawings.** Open one: layers, groups, alignment, more shapes, curves. Save it as SVG or PNG, or open an SVG file from Insert a drawing.
+- **Favorites.** Add a note or a subnotebook from its menu. They are in the left pane, for you alone.
+- **Merge and split.** Pick a few notes and merge them, or split a note at its headings, from its menu.
+- **Table.** Look at a subnotebook as a table, with its templates' fields as columns.
 - **Search.** Press `/` and type. Narrow it with the buttons, or type `tag:roof`, `in:garden`, `"exact words"` or `-not`. Enter opens the note at the match. Save this search keeps it in the left pane.
 - **Named without a link.** Name one note in the text of another. At the bottom of the first, the place is listed with a Link button.
 - **Notes inside notes.** In a subnotebook, make a note under another, start one from a template, and type `[[` to link to another note.

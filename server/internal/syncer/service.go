@@ -454,7 +454,11 @@ func (s *Service) visible(ctx context.Context, v *viewer, notebookID string, nam
 				if e.name == "note" {
 					notes[r.id] = true
 				}
-				emit(e, r)
+				// What a purge left for a picture's sake is gone, and the picture alone is told
+				// of: a device lets go of the files that the server's copy has no row of.
+				if !isEmptied(e, r) {
+					emit(e, r)
+				}
 			}
 		}
 	}
@@ -541,7 +545,7 @@ func (s *Service) Pull(ctx context.Context, userID, notebookID string, after int
 			continue
 		}
 		at, there := places[note]
-		there = there && at.notebookID == notebookID
+		there = there && at.notebookID == notebookID && !at.emptied
 		if c.Moved {
 			var data moveData
 			if err := json.Unmarshal([]byte(c.Data), &data); err != nil {
@@ -885,14 +889,20 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		return err
 	}
 	taken := false
-	if r.exists && r.notebookID == notebookID && isEmptied(e, r) {
-		// Gone for good, but for a picture: what is written in it is refused as for
-		// any other that is gone, and the device keeps it.
-		if op.synced() && makesDaily(e, op, notebookID, v.userID) {
-			return usedUp()
+	if _, may := keptFields[e.name]; may && (!r.exists || e.name == "note_attachment") {
+		// A purge left it for a picture's sake, or it is that picture: it is gone, as any
+		// other that a purge took, and the device keeps what it wrote there.
+		there, err := loadLeft(ctx, tx, d.Dialect, e, op.ID)
+		if err != nil {
+			return err
 		}
-		taken, before = true, members
-		r = &row{id: op.ID, values: map[string]any{}, clocks: map[string]string{}}
+		gone, err := isLeft(ctx, tx, d.Dialect, e, there)
+		if err != nil {
+			return err
+		}
+		if gone {
+			taken, before, r = true, members, noRow(op.ID)
+		}
 	}
 	if op.synced() && makesDaily(e, op, notebookID, v.userID) {
 		gone := r.exists && r.notebookID != notebookID
@@ -916,7 +926,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			return usedUp()
 		}
 		taken, before = true, members
-		r = &row{id: op.ID, values: map[string]any{}, clocks: map[string]string{}}
+		r = noRow(op.ID)
 	}
 	if op.rest != nil {
 		// Its condition, the fields a new row is given, and its HLC.

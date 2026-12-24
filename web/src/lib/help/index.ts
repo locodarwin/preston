@@ -59,6 +59,11 @@ export const HELP: Topic[] = [
 				keywords: ['archive', 'put away', 'hide', 'take out']
 			},
 			{
+				id: 'merging',
+				title: 'Merging and splitting notes',
+				keywords: ['merge', 'combine', 'join', 'split', 'divide', 'headings']
+			},
+			{
 				id: 'several',
 				title: 'Several notes at once',
 				keywords: [
@@ -236,7 +241,17 @@ export const HELP: Topic[] = [
 		sections: [
 			{ id: 'making', title: 'Making a subnotebook', keywords: ['new', 'add', 'start'] },
 			{ id: 'notebook', title: 'The notebook page', keywords: ['home', 'list', 'order', 'count'] },
+			{
+				id: 'favorites',
+				title: 'Favorites',
+				keywords: ['favorite', 'star', 'bookmark', 'at hand', 'shortcut']
+			},
 			{ id: 'inside', title: 'Notes and Files', keywords: ['tab', 'tabs', 'files'] },
+			{
+				id: 'table',
+				title: 'Notes as a table',
+				keywords: ['table', 'columns', 'sort', 'filter', 'fields', 'spreadsheet', 'database']
+			},
 			{
 				id: 'details',
 				title: 'Name, color, icon and language',
@@ -265,6 +280,11 @@ export const HELP: Topic[] = [
 				id: 'versions',
 				title: 'Earlier versions of a note',
 				keywords: ['compare', 'changes', 'before', 'old', 'diff', 'who wrote']
+			},
+			{
+				id: 'naming',
+				title: 'Naming a version',
+				keywords: ['name', 'label', 'milestone', 'keep', 'checkpoint', 'snapshot']
 			},
 			{
 				id: 'restoring',

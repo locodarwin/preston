@@ -491,7 +491,7 @@ func (s *Service) settle(ctx context.Context, notebookID, subnotebookID string, 
 	moved := false
 	err = s.inNotebooks(ctx, held, func(q store.Queries, tx *sql.Tx) error {
 		reset, moved = nil, false
-		r, err := loadRow(ctx, tx, d.Dialect, entities["subnotebook"], subnotebookID)
+		r, err := loadLeft(ctx, tx, d.Dialect, entities["subnotebook"], subnotebookID)
 		if err != nil || !r.exists || r.notebookID != notebookID || r.values["owner_id"] != p.OwnerID.String && p.OwnerID.Valid {
 			return err // settled meanwhile
 		}
@@ -503,6 +503,10 @@ func (s *Service) settle(ctx context.Context, notebookID, subnotebookID string, 
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
+		}
+		if isEmptied(entities["subnotebook"], r) {
+			reset, err = s.settleEmptied(ctx, q, tx, r, returning)
+			return err
 		}
 		if r.values["private"] != true {
 			to, err := q.FirstOwner(ctx, notebookID)
@@ -554,6 +558,28 @@ func (s *Service) settle(ctx context.Context, notebookID, subnotebookID string, 
 		s.tellAccessChanged(personal, []string{owner})
 	}
 	return nil
+}
+
+// settleEmptied is settle for a subnotebook that a purge emptied and left for a picture's
+// sake. Nobody hears of it, and it goes to nobody's personal notebook, where nothing
+// shows the picture: it is someone else's here, or goes. It returns whom it reset.
+func (s *Service) settleEmptied(ctx context.Context, q store.Queries, tx *sql.Tx, r *row, returning bool) ([]string, error) {
+	if returning {
+		return nil, nil // it goes with the notebook
+	}
+	next := func() (string, error) { return q.FirstOwner(ctx, r.notebookID) }
+	if r.values["private"] == true {
+		next = func() (string, error) { return q.NextOwner(ctx, r.id) }
+	}
+	to, err := next()
+	if errors.Is(err, sql.ErrNoRows) {
+		return s.dropSubnotebook(ctx, q, tx, r.notebookID, r.id)
+	}
+	if err != nil {
+		return nil, err
+	}
+	_, err = tx.ExecContext(ctx, rebind(s.st.DB().Dialect, "UPDATE subnotebooks SET owner_id = ? WHERE id = ?"), to, r.id)
+	return nil, err
 }
 
 // leaveNotebook resets everyone in a subnotebook as it leaves a notebook, and takes

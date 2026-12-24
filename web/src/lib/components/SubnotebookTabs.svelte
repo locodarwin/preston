@@ -1,9 +1,9 @@
 <script lang="ts">
-	// The tabs of a subnotebook: its notes and its files. Each is a link, to the
+	// The tabs of a subnotebook: its notes, the same as a table, and its files. Each is a link, to the
 	// address it is at.
 	import { page } from '$app/state';
 
-	export type SubnotebookTab = 'notes' | 'files';
+	export type SubnotebookTab = 'notes' | 'table' | 'files';
 
 	interface Props {
 		/** What the tabs are of, for screen readers. */
@@ -18,12 +18,13 @@
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- made afresh each time
 		const query = new URLSearchParams(page.url.search);
 		for (const key of OWN) query.delete(key);
-		if (tab === 'files') query.set('tab', tab);
+		if (tab !== 'notes') query.set('tab', tab);
 		const search = query.toString();
 		return page.url.pathname + (search ? `?${search}` : '');
 	}
 	const TABS: { tab: SubnotebookTab; name: string }[] = [
 		{ tab: 'notes', name: 'Notes' },
+		{ tab: 'table', name: 'Table' },
 		{ tab: 'files', name: 'Files' }
 	];
 </script>

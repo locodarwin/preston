@@ -8,6 +8,7 @@ import { startOf } from './hlc';
 import {
 	addFieldToNotes,
 	addNoteField,
+	archiveNotes,
 	cleanNames,
 	createNote,
 	createTemplate,
@@ -16,11 +17,13 @@ import {
 	moveField,
 	moveNote,
 	moveNotes,
+	pinNotes,
 	restoreNote,
 	setAliases,
 	setFieldValue,
 	setNoteLock,
 	setNoteTemplate,
+	unarchiveNote,
 	updateTemplate
 } from './notes';
 import { noteFieldId } from './workedids';
@@ -345,4 +348,44 @@ it('two thousand notes are listed in a moment', async () => {
 	for (let i = 0; i < 10; i++) lib().notes(house);
 	expect((performance.now() - start) / 10).toBeLessThan(50);
 	expect(lib().noteCount(house)).toBe(2000);
+});
+
+describe('notes put away and pinned', () => {
+	it('go to the archive with those under them, and come back as they went', async () => {
+		const boiler = await createNote(ws, { subnotebookId: house, title: 'Boiler' });
+		const manual = await createNote(ws, {
+			subnotebookId: house,
+			title: 'Manual',
+			parentId: boiler
+		});
+		const old = await createNote(ws, { subnotebookId: house, title: 'Old', parentId: boiler });
+		await createNote(ws, { subnotebookId: house, title: 'Roof' });
+		await archiveNotes(ws, [old]);
+		vi.useFakeTimers({ now: Date.now() + 5000 });
+		const tops = await archiveNotes(ws, [boiler, manual]);
+		vi.useRealTimers();
+		expect(tops.map((n) => n.id)).toEqual([boiler]);
+		expect(titles(house)).toEqual(['Roof']);
+		expect(lib().note(manual)).toMatchObject({ parentId: boiler, deletedAt: null });
+
+		await unarchiveNote(ws, boiler);
+		expect(new Set(titles(house))).toEqual(new Set(['Boiler', 'Manual', 'Roof']));
+		// One that was there before stays, and brings those above it when it is taken out.
+		expect(lib().note(old)?.archivedAt).toBeTruthy();
+		await archiveNotes(ws, [boiler]);
+		await unarchiveNote(ws, old);
+		expect(lib().note(boiler)?.archivedAt).toBeNull();
+	});
+
+	it('are pinned and unpinned in one step, and keep their place', async () => {
+		const one = await createNote(ws, { subnotebookId: house, title: 'One' });
+		const two = await createNote(ws, { subnotebookId: house, title: 'Two' });
+		const { done, undo } = engine.track(() => pinNotes(ws, [one, two], true));
+		await done;
+		expect(lib().note(two)?.pinnedAt).toBeTruthy();
+		const key = lib().note(two)?.sortKey;
+		await undo();
+		expect(lib().note(one)?.pinnedAt).toBeNull();
+		expect(lib().note(two)).toMatchObject({ pinnedAt: null, sortKey: key });
+	});
 });

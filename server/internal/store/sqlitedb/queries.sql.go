@@ -3962,7 +3962,7 @@ SELECT p.id, p.notebook_id, p.name, p.deleted_at, EXISTS (
     SELECT 1 FROM subnotebook_people pp JOIN memberships m ON m.notebook_id = p.notebook_id AND m.user_id = pp.user_id
     WHERE pp.subnotebook_id = p.id AND pp.role = 'editor' AND m.role <> 'guest' AND pp.user_id <> p.owner_id) AS taken_over
 FROM subnotebooks p JOIN notebooks l ON l.id = p.notebook_id
-WHERE p.owner_id = ?1 AND p.private = TRUE AND l.deleted_at IS NULL
+WHERE p.owner_id = ?1 AND p.private = TRUE AND p.sort_key <> '' AND l.deleted_at IS NULL
 ORDER BY p.name, p.id
 `
 
@@ -4277,15 +4277,17 @@ func (q *Queries) ListSubnotebookPeople(ctx context.Context, notebookID string) 
 }
 
 const listSubnotebooks = `-- name: ListSubnotebooks :many
-SELECT id, private, owner_id FROM subnotebooks WHERE notebook_id = ?1
+SELECT id, private, owner_id, sort_key FROM subnotebooks WHERE notebook_id = ?1
 `
 
 type ListSubnotebooksRow struct {
 	ID      string
 	Private bool
 	OwnerID sql.NullString
+	SortKey string
 }
 
+// One with no sort key was purged, and stays for a picture (syncer/keptpictures.go).
 func (q *Queries) ListSubnotebooks(ctx context.Context, notebookID string) ([]ListSubnotebooksRow, error) {
 	rows, err := q.db.QueryContext(ctx, listSubnotebooks, notebookID)
 	if err != nil {
@@ -4295,7 +4297,12 @@ func (q *Queries) ListSubnotebooks(ctx context.Context, notebookID string) ([]Li
 	var items []ListSubnotebooksRow
 	for rows.Next() {
 		var i ListSubnotebooksRow
-		if err := rows.Scan(&i.ID, &i.Private, &i.OwnerID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Private,
+			&i.OwnerID,
+			&i.SortKey,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -5083,7 +5090,7 @@ func (q *Queries) PersonalNotebookOf(ctx context.Context, userID string) (string
 }
 
 const privateUse = `-- name: PrivateUse :one
-SELECT COUNT(*) AS subnotebooks, CAST(COALESCE(SUM(
+SELECT COUNT(NULLIF(p.sort_key, '')) AS subnotebooks, CAST(COALESCE(SUM(
     COALESCE((SELECT SUM(fv.size) FROM file_versions fv JOIN files f ON f.id = fv.file_id WHERE f.subnotebook_id = p.id), 0)
   + COALESCE((SELECT SUM(a.size) FROM note_attachments a JOIN notes g ON g.id = a.note_id WHERE g.subnotebook_id = p.id), 0)
   + COALESCE((SELECT SUM(octet_length(u.data)) FROM note_updates u JOIN notes g ON g.id = u.note_id WHERE g.subnotebook_id = p.id), 0)

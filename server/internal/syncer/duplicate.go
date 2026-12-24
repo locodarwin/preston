@@ -80,6 +80,9 @@ func (c *copying) rows(ctx context.Context, from string, to *row, names []string
 					if f.name != "storage_key" {
 						val = renamed.Replace(v)
 					}
+					if e.name == "note_thread" && f.name == "anchor" {
+						val = "" // a place in the other document: its quote finds it here
+					}
 				}
 				made.values[f.name] = val
 				made.clocks[f.name] = hlc

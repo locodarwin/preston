@@ -151,6 +151,13 @@ func (s *Service) takeUnfiled(ctx context.Context, q store.Queries, tx *sql.Tx, 
 		}
 	}
 	now := s.now()
+	// Those that a purge left for a picture's sake go along, as who sees the picture goes by
+	// where they are. No device is told of one: it is gone, and a change would make an empty
+	// note of it there.
+	left, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT id FROM notes WHERE "+theirs+" AND "+emptied), from, userID)
+	if err != nil {
+		return "", err
+	}
 	const notes = "(SELECT id FROM notes WHERE " + theirs + ")"
 	for _, query := range []string{
 		"DELETE FROM notifications WHERE note_thread_id IN (SELECT id FROM note_threads WHERE note_id IN " + notes + ")",
@@ -172,6 +179,9 @@ func (s *Service) takeUnfiled(ctx context.Context, q store.Queries, tx *sql.Tx, 
 	}
 	in := unfiledOf(userID)
 	for _, id := range ids {
+		if slices.Contains(left, id) {
+			continue
+		}
 		if err := logMarker(ctx, q, userID, home, id, in, "", now); err != nil {
 			return "", err
 		}

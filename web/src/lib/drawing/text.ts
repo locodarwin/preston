@@ -28,9 +28,9 @@ export function wrapText(
 				line = w.trimStart();
 			} else line = next;
 			// A word longer than the width is broken where it must be.
-			while (measure(line, size, bold, font) > width && line.length > 1) {
-				let cut = line.length - 1;
-				while (cut > 1 && measure(line.slice(0, cut), size, bold, font) > width) cut--;
+			for (;;) {
+				const cut = fitting(line, (part) => measure(part, size, bold, font) <= width);
+				if (cut >= line.length) break;
 				lines.push(line.slice(0, cut));
 				line = line.slice(cut);
 			}
@@ -38,6 +38,26 @@ export function wrapText(
 		lines.push(line.trimEnd());
 	}
 	return lines;
+}
+
+/**
+ * How many letters of a word fit, one at the least. It tries twice as many each time and then
+ * halves, as measuring a long word a letter shorter each time takes seconds.
+ */
+function fitting(word: string, fits: (part: string) => boolean): number {
+	let least = 1;
+	let most = 2;
+	while (most <= word.length && fits(word.slice(0, most))) {
+		least = most;
+		if (most === word.length) return most;
+		most = Math.min(word.length, most * 2);
+	}
+	while (most - least > 1) {
+		const half = (least + most) >> 1;
+		if (fits(word.slice(0, half))) least = half;
+		else most = half;
+	}
+	return least;
 }
 
 export const lineHeight = (size: number) => Math.round(size * 1.3);

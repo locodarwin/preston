@@ -110,6 +110,8 @@ const under = `WITH RECURSIVE under(id) AS (
 type notePlace struct {
 	notebookID string
 	in         scope
+	// emptied is whether a purge took it and left it for a picture's sake (keptpictures.go).
+	emptied bool
 }
 
 // places is where each of some notes is now. One that is gone for good is not
@@ -129,21 +131,22 @@ func (s *Service) places(ctx context.Context, q querier, ids []string) (map[stri
 }
 
 func (s *Service) readPlaces(ctx context.Context, q querier, out map[string]notePlace, where string, args ...any) error {
-	rows, err := q.QueryContext(ctx, rebind(s.st.DB().Dialect, "SELECT id, notebook_id, COALESCE(subnotebook_id, ''), COALESCE(unfiled_by, '') FROM notes WHERE "+where), args...)
+	rows, err := q.QueryContext(ctx, rebind(s.st.DB().Dialect, "SELECT id, notebook_id, COALESCE(subnotebook_id, ''), COALESCE(unfiled_by, ''), "+emptied+" FROM notes WHERE "+where), args...)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var id, notebook, subnotebook, unfiled string
-		if err := rows.Scan(&id, &notebook, &subnotebook, &unfiled); err != nil {
+		var isLeft bool
+		if err := rows.Scan(&id, &notebook, &subnotebook, &unfiled, &isLeft); err != nil {
 			return err
 		}
 		in := scope(subnotebook)
 		if subnotebook == "" {
 			in = unfiledOf(unfiled)
 		}
-		out[id] = notePlace{notebook, in}
+		out[id] = notePlace{notebook, in, isLeft}
 	}
 	return rows.Err()
 }

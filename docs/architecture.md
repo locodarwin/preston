@@ -16,6 +16,7 @@ Preston is one Go program with the web app inside it. The web app keeps a copy o
 | Field on a note (Date, Serves) | `note_field`                                                                         |
 | Dictionary                     | `dictionary_word`: a word the spell checker accepts                                  |
 | Saved search                   | `saved_search`: words and filters to search by, under a name                         |
+| Favorite                       | `favorite`: a note or a subnotebook that someone keeps at hand                       |
 
 ## Synced rows
 
@@ -23,9 +24,9 @@ Every synced row is described in `server/internal/syncer/entities.go`, in the mi
 
 A migration that has been in a build never changes: a database that ran it doesn't run it again. Every change after that is a new migration, for SQLite and for Postgres. `internal/db/released_test.go` holds the released ones to what they said, and opens a database of each earlier build to see that every row of it is kept.
 
-`subnotebook`: `name`, `description`, `color`, `language` (for the spell checker), `sort_key`, `archived_at`, `owner_id`, `private`, `deleted_at`. The server alone sets `owner_id` and `private` (`syncer/ownership.go`).
+`subnotebook`: `name`, `description`, `color`, `icon`, `language` (for the spell checker), `sort_by`, `sort_key`, `archived_at`, `owner_id`, `private`, `deleted_at`. The server alone sets `owner_id` and `private` (`syncer/ownership.go`).
 
-`note`: `subnotebook_id`, `unfiled_by`, `parent_id`, `created_by`, `template_id`, `title`, `body`, `aliases`, `tags`, `picture_id` (one of the note's own files), `sort_key`, `deleted_at`, `locked_by`, `locked_at`, `changed_by`. `body` is Markdown the server writes from the live document.
+`note`: `subnotebook_id`, `unfiled_by`, `parent_id`, `created_by`, `template_id`, `title`, `body`, `aliases`, `tags`, `icon`, `picture_id` (one of the note's own files), `sort_key`, `deleted_at`, `pinned_at`, `archived_at`, `locked_by`, `locked_at`, `changed_by`. `body` is Markdown the server writes from the live document.
 
 - `subnotebook_id` and `unfiled_by` say where the note is. Exactly one of them is set, and the database holds them to it. `unfiled_by` is whose Unfiled it is in.
 - A note with a `parent_id` is always in the same place as that note.
@@ -169,7 +170,7 @@ When the journal has no room either, the edit is in the page and nowhere else. T
 
 ### Two windows on one device
 
-Every window has the notes in memory for itself, as far as it has heard. IndexedDB and the outbox are shared. So an edit writes only the fields it changed into the stored row, and only where they are newer (`#putParts`), and what a window hears from the server goes into the stored rows field by field too (`#store`). If the stored copy goes further than what the window has heard, its change number stays, and a row that is not in it is not put back. If another window put an older copy there, the window asks again for what came after that one. If another deleted it, the changes alone would be part of a copy, so it is made again whole.
+Every window has the notes in memory for itself, as far as it has heard. IndexedDB and the outbox are shared. So an edit writes only the fields it changed into the stored row, and only where they are newer (`#putParts`), and what a window hears from the server goes into the stored rows field by field too (`#store`). If the stored copy goes further than what the window has heard, its change number stays, and a row that is not in it is not put back. If another window put an older copy there, the window asks again for what came after that one. If another deleted it, the changes alone would be part of a copy, so it is made again whole. A window that opens shows the stored rows with the edits of the outbox over them, as another one may have written a whole copy just after an edit.
 
 In the journal each edit has a key of its own, `preston.journal/` and its ID. Windows are processes of their own, and hear of what another one put in localStorage a moment later. Of one list that all of them read, add to and write back, as versions before had it under `preston.journal`, they would undo what another just did. The time in each edit puts them in order (`at`), and never goes back, even if the device's clock does. What is still in the old list comes first, and is cleared one by one, as a window of that version may be open beside.
 
@@ -286,7 +287,9 @@ What was deleted stays 30 days. Some of it stays longer (`heldInTrash` in `synce
 - A note or folder stays while anything under it is live, or was deleted less than 30 days ago. A note also stays for 30 days after a field on it was written.
 - A subnotebook stays for 30 days after the last write to anything in it.
 
-A picture is a file on one note, and a copy of that note's text in another note shows it from there. When the note goes for good while the text of something that stays still shows one of its pictures, everything it said goes, and the note itself stays in the database, deleted, empty and in its old place, with that picture on it (`syncer/keptpictures.go`). So exactly the people who got the picture before still get it, wherever it is shown. A subnotebook that goes for good with such a note in it stays in the same way, without its name. The trash lists neither, and to a device that still has something to send there they are gone. Each purge looks again, and once nothing shows the picture they go too. What shows it can be a note in any notebook, in the trash or not, or a template. A picture in an older version of a note, in its history, doesn't count.
+A picture is a file on one note, and a copy of that note's text in another note shows it from there. When the note goes for good while the text of something that stays still shows one of its pictures, everything it said goes, and the note itself stays in the database, deleted, empty and in its old place, with that picture on it (`syncer/keptpictures.go`). So does the subnotebook it was in, with its people, where that goes as well. So exactly the people who got the picture before still get it, wherever it is shown. To the trash, the API and every device these rows are gone (`loadRow` finds none), and what a device still has to send for them is refused or placed as for any other that is gone. A device is given the picture's row alone, since it lets go of the files it has no row of. What the change log says of a private subnotebook goes as it is emptied, as it does for one that goes whole, and its people load the notebook afresh. A day whose note was emptied goes on under its next ID. Each purge looks again, and once nothing shows the picture they go too.
+
+What shows it can be a note in any notebook, in the trash or not, or a template. It is found by the picture's ID alone, as a subnotebook that moved to another notebook still names the old one in its texts. One run of the purge reads the texts of other notebooks once, and again only those of a notebook whose change number has moved. A picture in an older version of a note, in its history, doesn't count.
 
 The trash shows a person what they can see: what is in the subnotebooks they are in, and in their own Unfiled.
 
@@ -325,6 +328,22 @@ A note made from a template starts with its tags: in the app as the note is made
 A quick note keeps its tags in its session until it is made (`QuickSession`). Tags alone are nothing to keep: neither `hasOnlyText` nor the server's `isBlank` looks at them, so a note with only tags goes as a blank one, and has them still if words for it come later.
 
 A device whose copy is from before there were tags reads a note or template without the field as one with none. An edit names only the fields it sets, so an older app, which knows no tags, never takes them off.
+
+## Lists of notes
+
+How a list is shown is in the rows, so it is the same for everyone: a subnotebook's `sort_by` (by hand, unless it says otherwise) and a note's `pinned_at` and `archived_at`. `sort_key` stays as it is under any of them, so By hand always comes back as it was (`noteOrder.ts`). A note goes to the archive with those under it, all with one `archived_at`, and that time says which come back with it.
+
+A favorite (`favorite`) is a row of one person's, like a saved search. It names its note or subnotebook by ID and is no reference, so it stays while that is in the trash, and is passed over meanwhile (`lib/sync/favorites.ts`).
+
+The notes opened last and the way through them (`opened.svelte.ts`), and how a table is sorted (`NoteTable.svelte`), are only on the device.
+
+## Copying, merging and splitting notes
+
+The server does these, each in one transaction, on what it has: the app sends what is waiting first, and none of them can be done without a connection (`onServer.ts`). What hangs off a note goes to another as new rows (`copying` in `duplicate.go`), written without telling anyone, and the texts name the new ones.
+
+- **A copy** has the text, tags, fields, pictures, drawings and files of the note and of those under it. The history, comments, pins and locks stay behind.
+- **Merging** (`merge.go`) works on the live document, so the comments in the note that stays keep their places. The others' text comes at its end. Their comments go along with an empty `anchor` and find their words by the quote. A field that both have keeps its value, and the other one is written into the text. Links to them in texts, fields and comments are changed to lead to the note that stays. They go to the trash as they were.
+- **Splitting** is at the highest headings, but for one alone at the very top. A comment goes with the part that has its words, unless what stays has them too. The history keeps the whole text.
 
 ## Search
 
@@ -370,7 +389,7 @@ A session ends when someone signs out here, in another tab or from another devic
 
 **Someone else signs in** before the first person is back. What waited, and what is left in a copy nobody signed out of, goes to the first person's Recovered text. Each edit and each picture on the device says whose it is, and nobody else's is ever sent or shown.
 
-**A comment being written** is in no note until it is posted. The device keeps it as it is typed (`preston.drafts`), and the box shows it again after a reload, a closed tab or signing in again. When its note goes out of sight or in the trash, or the thread or the comment it is on is deleted, it goes to Recovered text right then and the person is told (`keepComments` in the engine). If it can't be written there, it stays where it is and is tried again.
+**A comment being written** is in no note until it is posted. The device keeps it as it is typed (`preston.drafts/`, a key for each), and the box shows it again after a reload, a closed tab or signing in again. When its note goes out of sight or in the trash, or the thread or the comment it is on is deleted, it goes to Recovered text right then and the person is told (`keepComments` in the engine). If it can't be written there, it stays where it is and is tried again.
 
 ## After a restore
 
@@ -480,7 +499,7 @@ Runs are kept as long as the trash, 30 days, and hold the words of notes for tha
 
 ## History
 
-A note's history has a version for each editing session (one person's edits with no gap of more than five minutes, for fifteen minutes at most) and one for each body written whole. It thins with age. `web/src/lib/components/history` compares two of them (`compare.ts`): paragraphs first, then words within a pair of paragraphs.
+A note's history has a version for each editing session (one person's edits with no gap of more than five minutes, for fifteen minutes at most) and one for each body written whole. It thins with age. One that someone named (`note_versions.name`) is never written over nor thinned out: it goes only with its note. Naming one ends the sessions there are, so what is typed next is a version of its own. `web/src/lib/components/history` compares two of them (`compare.ts`): paragraphs first, then words within a pair of paragraphs.
 
 What is put back is an edit on the device that writes only the paragraphs that differ. The others keep their place in the document, so what someone else types in them meanwhile stays, and undo has the restore as one step. It is saved apart from the typing before it, as an edit marked `restore`, and the server ends the typing's version for it: what the restore replaced is in the history, even when it was typed a minute earlier. A text is only put back when all of its words were read from its Markdown (`readsWhole` in `read.ts`). Otherwise nothing is written, and the person is told. A version is drawn by `draw.ts`, which loads no picture from elsewhere and makes no link that can be followed.
 
@@ -491,7 +510,9 @@ What is put back is an edit on the device that writes only the paragraphs that d
 - The list of links (`note_links`) is brought up to date, also where the text stays as it is.
 - A text that can't be read, or that the renderer fails on, stays as it was, and the log names the note. When the database fails instead, all of them are looked over again at the next start.
 - The server answers nobody before it is done, or for 20 seconds at most, so that no device keeps something from the middle of it. The rest is done while it answers, and each note is told to the devices as any change is. The jobs wait for all of it, since the purge goes by the texts for the pictures that are still shown. What a stop leaves is done at the next start.
-- A device takes the new text as any change. It keeps no version of the history; a history that is open is fetched again when the server is back.
+- A device takes the new text as any change. The versions it keeps of a history (below) are those the server had then; a history that is open is fetched again when the server is back.
+
+**With no connection** a device has the newest versions of the notes opened lately (`sync/keptHistory.ts`): 30 of each of 40 notes at most, and no more than 1 MB of one. It asks for them a few seconds after a note is opened, every three minutes while the note's text changes, once more after it is left, and whenever its history is looked at. They are a copy only. They go with the note, with the right to read its history, with the notebook and at sign-out. The dialog says that there is no connection and from when they are, and compares with the note as the device has it, since the server alone writes `body`.
 
 A note's locks and unlocks, and tags put on it or taken off, are rows of `note_versions` with an `event` and no text, the newest 100 of each of the two kept.
 
@@ -514,7 +535,7 @@ They are anyone's, so nothing in one runs, fetches anything or holds the page up
 
 The drawing editor is in `web/src/lib/drawing/`, and its README says how it works and how another app can have it. It reaches the app through one object, which `components/drawing/DrawingEditor.svelte` makes. Groups and layers are rows of `drawing_shape` like any shape, and what is in one names it in its style, so an app that does not know them draws the shapes where they are and keeps the rest.
 
-An SVG file that someone opens as a drawing is anyone's. It is read as text by a reader of our own, never by the browser, within limits (10 million letters, 50,000 elements, 100 deep). Shapes are made of what can be one. Parts with gradients, filters or masks are written anew as pictures, from lists of allowed elements and attributes, and may name nothing outside themselves. The pictures in a drawing that is saved as a file go through the same. The server checks each shape's kind, numbers and colors.
+An SVG file that someone opens as a drawing is anyone's. It is read as text by a reader of our own, never by the browser, within limits (10 million letters, 50,000 elements, 100 deep). Limits on what is in the file are not enough, since a few lines can use one large part thousands of times: each use counts again, for reading and for drawing (`svg/budget.ts`). It is all done in a worker that is ended after 5 seconds, so that the page never waits for a file. Shapes are made of what can be one. Parts with gradients, filters or masks are written anew as pictures, from lists of allowed elements and attributes, and may name nothing outside themselves. The pictures in a drawing that is saved as a file go through the same, 10 seconds for all of them together, and one that is too much is left out. The server checks each shape's kind, numbers and colors.
 
 ### What takes up room, and Tidy
 

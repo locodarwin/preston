@@ -50,6 +50,7 @@
 		setPicture,
 		tagsLeftOut
 	} from '../../sync/notes';
+	import { followHistory } from '../../sync/keptHistory';
 	import { isUnmade } from '../../sync/unmade';
 	import { toasts } from '../../toasts.svelte';
 	import { immersive } from '../../ui.svelte';
@@ -196,6 +197,11 @@
 		return note.lockedAt
 			? `Locked by ${who}, ${formatDate(new Date(note.lockedAt))}`
 			: `Locked by ${who}`;
+	});
+	// The newest of its history is on this device too, for when there is no connection.
+	$effect(() => {
+		const [notebook, id] = [ws, currentId];
+		return untrack(() => followHistory(notebook, id));
 	});
 	const deleteReason = $derived(unmade?.why ?? lockReason(notes, note.id, 'delete'));
 	const moveReason = $derived(unmade?.why ?? lockReason(notes, note.id, 'move'));
@@ -746,6 +752,7 @@
 							unavailable: unmade?.why
 						}
 					]),
+			...(editable ? [] : (more?.(note) ?? [])),
 			'separator',
 			{ id: 'find', label: fixed ? 'Find in the note' : 'Find and replace', run: find },
 			...(editable && !locked

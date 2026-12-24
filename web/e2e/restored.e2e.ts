@@ -584,7 +584,11 @@ test('an answer being written to a comment that is gone is kept', async ({ brows
 	const kept = await recovered(page);
 	expect(kept).toContain('Which harbor?');
 	expect(kept).toContain('Replyword');
-	expect(await page.evaluate(() => localStorage.getItem('preston.drafts'))).toBeNull();
+	expect(
+		await page.evaluate(() =>
+			Object.keys(localStorage).filter((k) => k.startsWith('preston.drafts'))
+		)
+	).toEqual([]);
 	await context.close();
 });
 

@@ -102,6 +102,10 @@ const HAND: [string, string][] = [
 	['a bullet that begins with a bullet', '- - inner\n- after'],
 	['a bullet that begins with a table', '- | a | b |\n  | --- | --- |\n  | c | d |\n- after'],
 	['a bullet that begins with a box', '- > [!NOTE]\n  > inner\n- after'],
+	[
+		'entities escaped by hand',
+		String.raw`One \&nbsp; two \&lt;b> \&amp; \&#35; and &lt; &amp;lt; \\&lt; **\&lt;**`
+	],
 	['marks in a numbered item', '1. a **bold** word and `code`\n2. [x] done'],
 	['loose list', '- one\n\n  more of one\n- two'],
 	['list in a quote', '> - in quote\n>\n> after'],

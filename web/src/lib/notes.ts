@@ -23,6 +23,9 @@ export function placeHref(subnotebookId: string | null, noteId?: string | null):
 	return noteId ? `${base}?note=${noteId}` : base;
 }
 
+/** A subnotebook's own page. */
+export const subnotebookHref = (id: string): string => resolve('/(app)/subnotebooks/[id]', { id });
+
 /** A day's note, or another one among the daily notes. */
 export function dayHref(day: string | null, noteId?: string | null): string {
 	const base = resolve('/(app)/today');

@@ -25,6 +25,11 @@ let pulls: number[] = [];
 let offline = false;
 /** What a push is answered with, by the op; nothing for one that is taken. */
 let answer: (op: Op) => Partial<OpResult> | null = () => null;
+/** The server works out no ID of these, and refuses one that looks as if it did (ids.IsHashed). */
+const notWorkedOut = ({ entity, id }: Op): Partial<OpResult> | null =>
+	/^(note_update|note_thread|note_comment)$/.test(entity) && /^.{8}-.{4}-8/.test(id)
+		? { message: 'The server could not read it.' }
+		: null;
 let pushed: Op[] = [];
 /** What an answer to a push waits for. */
 let hold: Promise<void> | undefined;
@@ -71,7 +76,7 @@ vi.mock('../api/client', async (actual) => {
 				await hold;
 				return {
 					results: body.ops.map((op) => {
-						const no = answer(op);
+						const no = answer(op) ?? notWorkedOut(op);
 						return { opId: op.opId, status: no ? 'rejected' : 'applied', ...no };
 					})
 				};
@@ -86,6 +91,7 @@ const { fromBase64, LiveDoc, toBase64 } = await import('./docs');
 const { openText } = await import('./openTexts');
 const { createSubnotebook } = await import('./data');
 const { createNote, moveNote, setFieldValue, setNoteTitle } = await import('./notes');
+const { replyToThread, startThread } = await import('./noteComments');
 const { DaySession } = await import('../daily/session.svelte');
 const { dailySubnotebookId, dayNoteId } = await import('../daily/ids');
 const { noteOfDay } = await import('../daily/where');
@@ -199,6 +205,16 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+it('the history kept of a note goes with it, and not that of another', async () => {
+	tell(...whole('rake'));
+	await engine.pull(ws);
+	const all = async () => (await local.histories.toArray()).map((h) => h.note);
+	for (const note of ['hose', 'rake']) await local.histories.put({ ws, note, at: 1, versions: [] });
+	leave('hose');
+	await engine.pull(ws);
+	await vi.waitFor(async () => expect(await all()).toEqual(['rake']));
+});
+
 describe('a day whose ID is used up', () => {
 	/** The day, begun as the page does, with something written in it. */
 	async function writes(day: string, words: string) {
@@ -257,6 +273,35 @@ describe('a day whose ID is used up', () => {
 		expect(toasts.items.map((t) => t.message).join()).toContain('what you wrote is in a new one');
 		// Nobody shows it as gone: the page goes on with the other.
 		expect(told).toEqual([]);
+	});
+
+	it('takes its comments, its pictures and the notes under it along', async () => {
+		const day = '2026-11-06';
+		const [one, two] = [1, 2].map((n) => dayNoteId(ws, 'ada', day, n));
+		answer = refuse(one);
+		offline = true;
+		await writes(day, 'Ice on the pond.');
+		const thread = await startThread(ws, one, 'ada', { anchor: 'x', quote: 'pond' }, 'How thick?');
+		await replyToThread(ws, one, thread, 'ada', 'Two inches.');
+		const under = await createNote(ws, {
+			parentId: one,
+			subnotebookId: lib().note(one)!.subnotebookId!
+		});
+		await local.pictures.put({ id: 'pic', user: 'ada', ws, note: one, name: 'ice.png' } as never);
+		offline = false;
+		await engine.flush();
+		await engine.flush();
+		const comments = [...lib().rows.values()].filter((r) => r.entity === 'note_comment');
+		expect(comments.map((r) => r.values.body).sort()).toEqual(['How thick?', 'Two inches.']);
+		const [its] = [...lib().rows.values()].filter((r) => r.entity === 'note_thread');
+		expect(its.values).toMatchObject({ note_id: two, quote: 'pond' });
+		for (const { values } of comments)
+			expect(values).toMatchObject({ note_id: two, thread_id: its.id });
+		expect(lib().note(under)?.parentId).toBe(two);
+		await vi.waitFor(async () => expect((await local.pictures.get('pic'))?.note).toBe(two));
+		expect(await kept()).toEqual([]);
+		expect(await local.outbox.count()).toBe(0);
+		await local.pictures.clear();
 	});
 
 	it('goes on in the one after that when the next is used up too', async () => {

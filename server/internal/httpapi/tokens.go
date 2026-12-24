@@ -115,7 +115,8 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 	}
 	// A row, or one of the few things named under a row: what else hangs off
 	// one, such as a subnotebook's guests, is not the work itself.
-	if len(parts) == 5 && !tokenSubpaths[parts[2]+"/"+parts[4]] || len(parts) > 5 {
+	naming := len(parts) == 6 && parts[2]+"/"+parts[4] == "notes/versions" && method == http.MethodPatch
+	if len(parts) == 5 && !tokenSubpaths[parts[2]+"/"+parts[4]] || len(parts) > 5 && !naming {
 		return closed
 	}
 	if !read && !t.CanWrite {

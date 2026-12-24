@@ -203,7 +203,12 @@ func (s *Service) Get(ctx context.Context, userID, notebookID, entity, id string
 	if err != nil {
 		return nil, err
 	}
-	if len(recs) == 0 || recs[0].notebookID != notebookID || isEmptied(e, recs[0].row) {
+	if len(recs) == 0 || recs[0].notebookID != notebookID {
+		return nil, noSuch(e)
+	}
+	if gone, err := isLeft(ctx, d, d.Dialect, e, recs[0].row); err != nil {
+		return nil, err
+	} else if gone {
 		return nil, noSuch(e)
 	}
 	in, err := scopeOf(ctx, d, d.Dialect, e, recs[0].row)
@@ -238,6 +243,8 @@ func listWhere(e *entity, v *viewer, notebookID string, q Query) (where string, 
 	args = []any{notebookID, q.After}
 	if !q.IncludeDeleted {
 		conds = append(conds, "deleted_at IS NULL")
+	} else if cond, more := notLeft(e, notebookID); cond != "" {
+		conds, args = append(conds, cond), append(args, more...)
 	}
 	if cond, more := seenWhere(e, v, notebookID, e.table, !q.IncludeDeleted, 0); cond != "" {
 		conds = append(conds, cond)

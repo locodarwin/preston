@@ -22,6 +22,7 @@
 	import SidebarLink from '#lib/components/SidebarLink.svelte';
 	import SyncDot from '#lib/components/SyncDot.svelte';
 	import NotebookSwitcher from '#lib/components/NotebookSwitcher.svelte';
+	import FavoriteNav from '#lib/components/FavoriteNav.svelte';
 	import SubnotebookNav from '#lib/components/SubnotebookNav.svelte';
 	import SearchNav from '#lib/components/find/SearchNav.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
@@ -382,6 +383,7 @@
 				{/if}
 			</ul>
 
+			<FavoriteNav />
 			<SearchNav />
 			<SubnotebookNav />
 
