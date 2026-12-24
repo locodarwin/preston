@@ -1,7 +1,6 @@
 // A field that is open on one device while another changes it: the title of a note and what
 // its fields hold. The change shows at once, the cursor stays, and no words go.
-import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './test';
+import { expect, test, type Locator, type Page } from './test';
 import { apiCall, newPerson, noteTitle, openNote, SIGNED_OUT } from './helpers';
 
 const LONG = Array.from({ length: 60 }, (_, i) => `Line ${i + 1} of what is known of it.`);
