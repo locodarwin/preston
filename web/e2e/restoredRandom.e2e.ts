@@ -1,7 +1,10 @@
 // Devices that write, go offline and are closed at random, on a server that is restored
 // to random earlier points: at the end every word anyone wrote is in its note, or in
-// that person's Recovered text, or a person deleted or replaced it. A run is told by its
-// seed, which is in the test's name. Others are run with, for instance,
+// that person's Recovered text, or a person deleted or replaced it. They write in new empty
+// lines, with a line break or a picture in some, in the Markdown view while others type, in
+// a note of 220 lines that say the same, and beside spaces, emoji and words that are there
+// already. A run is told by its seed, which is in the test's name. Others are run with, for
+// instance,
 //   PRESTON_SEEDS=100-140 make test-e2e E2E=e2e/restoredRandom.e2e.ts E2E_SHARDS=1
 import { expect, test, type BrowserContext, type Page } from './test';
 import { random } from '../src/lib/random';
@@ -37,6 +40,12 @@ interface Word {
 	kind: 'text' | 'title' | 'comment' | 'quick';
 	at: number;
 }
+/** What is there again and again, typed before a word. */
+const AGAIN = ['', '', ' the tide', '  ', ' \u{1f30a}', ' \u{1f332}\u{1f30a}', ' aa'];
+const LONG = Array.from(
+	{ length: 220 },
+	(_, i) => ['The tide was out.', 'Nobody spoke.', 'aa'][i % 3]
+);
 
 /** Everything in this browser's Recovered text, read or not, as it is stored. */
 const recovered = (page: Page) =>
@@ -87,7 +96,10 @@ for (const seed of seeds)
 				ada.page,
 				ws,
 				{ name: 'For all' },
-				['One', 'Two', 'Three'].map((title) => ({ title, body: 'Begun.' }))
+				['One', 'Two', 'Three'].map((title) => ({
+					title,
+					body: title === 'Three' ? ['Begun.', ...LONG].join('\n\n') : 'Begun.'
+				}))
 			);
 			const { id: attic } = await makeSubnotebook(ada.page, ws, { name: 'Attic' });
 			const hide = `/notebooks/${ws}/subnotebooks/${attic}/private`;
@@ -141,6 +153,48 @@ for (const seed of seeds)
 				return word;
 			};
 
+			/** Puts a picture that is there already in the line, as copied from a note. */
+			const pastePicture = (page: Page) =>
+				noteText(page).evaluate((el) => {
+					const data = new DataTransfer();
+					data.setData('text/html', '<img src="/favicon.svg" alt="A boat">');
+					el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }));
+				});
+			/** Turns a note's Markdown view on or off, from the bar or, on a phone, the note's menu. */
+			const turn = async (page: Page) => {
+				const button = page.getByRole('button', { name: 'Markdown', exact: true });
+				if (await button.isVisible()) return button.click();
+				const done = page.locator('.leaf').getByRole('button', { name: 'Done', exact: true });
+				if (await done.isVisible()) await done.click();
+				await page.getByRole('button', { name: 'More for this note' }).click();
+				await page.getByRole('menuitem', { name: /^(Edit as Markdown|Show formatted)$/ }).click();
+			};
+			/** Writes in the Markdown view while someone else, if they have the note too, types in it. */
+			const inMarkdown = async (d: Device, note: string, n: number, step: number) => {
+				const page = d.page!;
+				await turn(page);
+				const view = page.getByLabel('Note as Markdown');
+				await view.focus();
+				await page.keyboard.press('Control+End');
+				await page.keyboard.type(`${one(['\n\n', ' ', '\n\n- ', '\n\n  \n'])}`);
+				const word = newWord(d, note, 'text', step);
+				await page.keyboard.type(word.slice(0, 5));
+				const other = one(devices.filter((x) => x !== d));
+				let and = '';
+				if (other.page && (await at(other, note))) {
+					await noteText(other.page).click();
+					await other.page.keyboard.press(one(['Control+End', 'Control+Home', 'End']));
+					const theirs = newWord(other, note, 'text', step);
+					await write(other.page, theirs);
+					and = ` while ${other.name} types ${theirs}`;
+				}
+				await page.keyboard.type(word.slice(5));
+				await view.blur();
+				await turn(page);
+				await expect(noteText(page)).toBeVisible();
+				return `${d.name} writes ${word} in ${n} as Markdown${and}`;
+			};
+
 			const doOne = async (step: number): Promise<string> => {
 				const d = one(devices);
 				const note = one(notes as string[]);
@@ -152,10 +206,16 @@ for (const seed of seeds)
 					if (!(await at(d, note))) return `${d.name} has no note ${n}`;
 					await noteText(d.page!).click();
 					await d.page!.keyboard.press('Control+End');
+					const how = one(['', '', 'line', 'break', 'picture', 'Markdown'] as const);
+					if (how === 'Markdown') return inMarkdown(d, note, n, step);
+					if (how) await d.page!.keyboard.press('Enter');
+					if (how === 'break') await d.page!.keyboard.press('Shift+Enter');
+					if (how === 'picture') await pastePicture(d.page!);
+					await d.page!.keyboard.insertText(one(AGAIN));
 					await d.page!.keyboard.type(' ');
 					const word = newWord(d, note, 'text', step);
 					await write(d.page!, word);
-					return `${d.name} types ${word} in ${n}`;
+					return `${d.name} types ${word} in ${n}${how && `, after a ${how}`}`;
 				}
 				if (what < 46) {
 					if (!(await at(d, note))) return `${d.name} has no note ${n}`;
@@ -295,6 +355,11 @@ for (const seed of seeds)
 						);
 				}
 
+				for (const id of notes) {
+					const { body } = await apiCall(devices[0].page!, 'GET', `/notebooks/${ws}/notes/${id}`);
+					// Half an emoji is none.
+					expect(body?.body ?? '').not.toContain('\ufffd');
+				}
 				const has = (all: string, w: Word) => {
 					if (all.includes(w.word)) return true;
 					// The server's text can take the place of what is typed in the middle of a word.
@@ -312,7 +377,7 @@ for (const seed of seeds)
 				const lost = words.filter((w) => !isGone(w) && !has(there + kept[w.user], w));
 				const inText = words.filter((w) => kept[w.user].includes(w.word)).length;
 				console.log(
-					`seed ${seed}: ${words.length} words, ${restores} restores, ${inText} in Recovered text, ${words.filter(isGone).length} deleted or out of sight, ${lost.length} lost`
+					`seed ${seed}: ${words.length} words, ${restores} restores, ${inText} in Recovered text, ${words.filter(isGone).length} deleted or out of sight, ${lost.length} lost; ${log.filter((l) => l.includes('after a')).length} in a new line, ${log.filter((l) => l.includes('as Markdown')).length} as Markdown, ${log.filter((l) => l.includes(' while ')).length} of them while someone typed`
 				);
 				expect(lost).toEqual([]);
 			} catch (err) {
