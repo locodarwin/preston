@@ -4,7 +4,7 @@
 // made from Omarchy's against every contrast pair, and reduced motion. A theme is a person's own, so each
 // test signs up someone new.
 import { readFileSync } from 'node:fs';
-import { expect, routed, test, type Browser, type Page } from './test';
+import { expect, test, unstarted, type Browser, type Page } from './test';
 import { oklchToLinearSrgb, toHex } from '../src/lib/theme/color';
 import { check, pairTokens } from '../src/lib/theme/contrast';
 import { parseColor, type Resolved } from '../src/lib/theme/resolve';
@@ -108,7 +108,7 @@ async function savedTheme(page: Page, id: string, test: (t: Record<string, unkno
 		.toBe(true);
 }
 
-routed(
+unstarted(
 	'a new theme changes the preview, not the app, until it is used, and paints first',
 	async ({ browser }) => {
 		const own = await person(browser, 'Thea');
@@ -424,7 +424,7 @@ test('every theme from Omarchy passes every contrast pair as drawn', async ({ br
 	await context.close();
 });
 
-routed(
+unstarted(
 	'a theme from Omarchy is picked like a built-in, takes its scheme, paints first and can be copied',
 	async ({ browser }) => {
 		const own = await person(browser, 'Omar');

@@ -1,4 +1,4 @@
-import { expect, routed, test, type Page } from './test';
+import { expect, routed, test, unstarted, type Page } from './test';
 import {
 	atHome,
 	controlled,
@@ -180,7 +180,7 @@ test('signing out is in reach on every screen size', async ({ browser, isMobile 
 	await context.close();
 });
 
-routed('the saved theme is applied before the app starts', async ({ page }) => {
+unstarted('the saved theme is applied before the app starts', async ({ page }) => {
 	await page.addInitScript(() =>
 		localStorage.setItem(
 			'preston.appearance',

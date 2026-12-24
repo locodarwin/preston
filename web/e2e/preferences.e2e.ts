@@ -1,4 +1,4 @@
-import { expect, routed, test, type Browser, type Page } from './test';
+import { expect, test, unstarted, type Browser, type Page } from './test';
 import { axe } from './axe';
 import { atHome, newPerson, OWNER, saved, SIGNED_OUT } from './helpers';
 
@@ -63,7 +63,7 @@ test('a setting changed just before the page closes reaches the other devices', 
 	await other.context().close();
 });
 
-routed('XL and XXL make text and rows larger, and paint first', async ({ browser }) => {
+unstarted('XL and XXL make text and rows larger, and paint first', async ({ browser }) => {
 	const { page: own } = await person(browser, 'Xavier');
 	await own.goto('/settings/appearance');
 	const heading = own.getByRole('heading', { name: 'Appearance' });
@@ -85,7 +85,7 @@ routed('XL and XXL make text and rows larger, and paint first', async ({ browser
 	await own.context().close();
 });
 
-routed('the accent is painted before the app starts', async ({ browser }) => {
+unstarted('the accent is painted before the app starts', async ({ browser }) => {
 	const { page: own } = await person(browser, 'Indigo');
 	await own.goto('/settings/appearance');
 	await own.getByRole('slider', { name: 'Accent hue' }).fill('140');

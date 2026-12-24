@@ -53,3 +53,11 @@ export const test = base.extend<Watched>({
  * the worker is needed all the same, wait for it first (controlled, in helpers.ts).
  */
 export const routed = test.extend({ serviceWorkers: 'block' });
+
+/** For a test that blocks the app's own code, to see what is there before it. The browser says that it did not load. */
+export const unstarted = routed.extend({
+	allowed: [
+		[/^TypeError: Failed to fetch dynamically imported module: \S+\/_app\//],
+		{ option: true }
+	]
+});
