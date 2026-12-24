@@ -101,8 +101,8 @@ routed('what a window had not sent as it closed is sent by the one left', async 
 });
 
 routed('the same at an address on plain HTTP, with two windows left', async () => {
-	const { project, testId } = test.info();
-	const server = await OwnServer.start(`${project.name}-${testId}`, 'preston.test');
+	const name = `${test.info().project.name}-${test.info().testId}`;
+	const server = await OwnServer.start(name, 'preston.test');
 	const args = ['--host-resolver-rules=MAP preston.test 127.0.0.1'];
 	const browser = await chromium.launch({ args });
 	try {
