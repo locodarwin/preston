@@ -329,10 +329,10 @@ it('shows the list the note has when undo empties it with all of it picked', () 
 	expect(lines(h)).toBe('<ul><li><p>oil</p></li></ul><p></p>');
 });
 
-// Known, until the editor has another writer. A line break or a picture put in a line cuts
-// its text in two, for which the editor makes the second half again as a new text. When the
-// first person's Undo then brings back words over such a break, it also brings back the half
-// that has since been made again elsewhere.
+// Known, until the editor changes the document in another way. A line break or a picture put
+// in a line cuts its text in two, for which the editor makes the second half again as a new
+// text. When the first person's Undo then brings back words over such a break, it also brings
+// back the half that has since been made again elsewhere.
 it.skip('brings back words deleted over a line break once, with another put in that line since', () => {
 	const [a, b] = two(['Harbor lights']);
 	b.editor.commands.setTextSelection(7);

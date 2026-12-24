@@ -180,9 +180,10 @@ describe.each(ATOMS)('as one puts %s in a line', (_, content) => {
 			}
 	});
 
-	// Known, until the editor has another writer: an emptied line keeps its text, with nothing
-	// in it, and that text is deleted when something is put in the line. What the other
-	// types in it at that moment leaves the note, and goes to their Recovered text.
+	// Known, until the editor changes the document in another way: an emptied line keeps its
+	// text, with nothing in it, and that text is deleted when something is put in the line.
+	// What the other types in it at that moment leaves the note, and goes to their
+	// Recovered text.
 	it.skip('all that another types in it is kept: someone emptied it', () => {
 		const { a, b, pass } = two(100);
 		a.editor.commands.setContent({ type: 'doc', content: [p('Top'), p('x')] });
