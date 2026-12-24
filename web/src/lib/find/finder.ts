@@ -18,7 +18,7 @@ import type { Term } from './query';
 import { fieldLines, readNames, readText, textLines } from './read';
 
 /** How long it works before it lets the page in, and after how long it says what it has so far. */
-const STRETCH = 8;
+export const STRETCH = 8;
 const SOON = 80;
 /** How long what was read is kept after the last search: it takes up as much room as the notes. */
 const KEPT = 5 * 60_000;
@@ -99,7 +99,7 @@ function ahead(replica: Replica, row: Row): Row | undefined {
 }
 
 /** A note's text: the row's own, or when it lacks something typed, what its document says. */
-function bodyOf(replica: Replica, row: Row): string {
+export function bodyOf(replica: Replica, row: Row): string {
 	const last = ahead(replica, row);
 	return (last && typed.get(last)?.body) ?? words(row.values.body);
 }
@@ -174,7 +174,7 @@ function aroundOf(ws: string, replica: Replica, asked: Asked): Around {
 }
 
 /** Lets the page have its turn, and says whether to go on. */
-function turn(): Promise<void> {
+export function turn(): Promise<void> {
 	const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
 	return scheduler?.yield?.() ?? new Promise((done) => setTimeout(done));
 }

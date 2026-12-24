@@ -306,6 +306,8 @@ Who last changed a note is `changed_by`. Only the server sets it, with the chang
 
 A note opened from search goes to the words it was found by (`docs/wordsAt.ts`) and marks them on the page, never in the document. The palette stays for names and commands. Its last line hands what was typed to search.
 
+Under what links to a note are the places where others name it without a link (`find/unlinked.ts`). Search finds the notes that have one of its names. Their Markdown is then read with links and code set apart, and a name counts where it stands as whole words outside those. Nothing is looked for until the end of the note is on the screen. Linking one (`find/linkNames.ts`) finds the same places in the live document and marks that one as a link: no letter is written. When the document has another number of them by then, nothing is changed.
+
 A saved search (`saved_search`) is a row of one person's, like their own dictionary words: only they are sent it, and to anyone else the API says there is none. `query` is what was typed, as it was typed, so a parser that learns more reads it anew. `filters` is what was picked, by ID. A kind of filter that an app doesn't know finds nothing rather than too much. Its page and the search box share one way of asking (`find/following.svelte.ts`): the answer is worked out again after the notes change, at most each 0.4 seconds, and what went out of sight is gone at once.
 
 ## Saving what is typed

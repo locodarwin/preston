@@ -12,6 +12,8 @@ interface Line {
 	text: string;
 	/** The place in the document of each character, and after the last. */
 	at: number[];
+	/** Where in it links and code are. */
+	apart: [number, number][];
 }
 
 /** A document's paragraphs, headings, cells and code, with white space as one space. */
@@ -19,7 +21,7 @@ export function linesOf(doc: PMNode): Line[] {
 	const out: Line[] = [];
 	doc.descendants((node, start) => {
 		if (!node.isTextblock) return true;
-		let line: Line = { text: '', at: [] };
+		let line: Line = { text: '', at: [], apart: [] };
 		let end = start + 1;
 		const add = (c: string, pos: number) => {
 			end = pos + c.length;
@@ -33,16 +35,27 @@ export function linesOf(doc: PMNode): Line[] {
 		const close = () => {
 			line.at.push(end);
 			if (line.text.trim()) out.push(line);
-			line = { text: '', at: [] };
+			line = { text: '', at: [], apart: [] };
 		};
 		node.forEach((child, offset) => {
 			const pos = start + 1 + offset;
-			if (child.isText)
+			if (child.isText) {
+				const isApart =
+					node.type.spec.code ||
+					child.marks.some((m) => m.type.name === 'link' || m.type.name === 'code');
+				let from = line.text.length;
+				const part = () => {
+					if (isApart && line.text.length > from) line.apart.push([from, line.text.length]);
+					from = 0;
+				};
 				for (let i = 0; i < child.text!.length; i++) {
-					if (child.text![i] === '\n') close();
-					else add(child.text![i], pos + i);
+					if (child.text![i] === '\n') {
+						part();
+						close();
+					} else add(child.text![i], pos + i);
 				}
-			else if (child.type.name === 'hardBreak') close();
+				part();
+			} else if (child.type.name === 'hardBreak') close();
 		});
 		close();
 		return false;

@@ -31,6 +31,7 @@ const lengthen = (page: Page, notebook: string) =>
 		const rows = tx.objectStore('rows');
 		const range = IDBKeyRange.bound([ws, 'note', ''], [ws, 'note', '\uffff']);
 		let n = 0;
+		const named: string[] = [];
 		rows.openCursor(range).onsuccess = (e) => {
 			const cursor = (e.target as IDBRequest<IDBCursorWithValue | null>).result;
 			if (!cursor) return;
@@ -42,6 +43,11 @@ const lengthen = (page: Page, notebook: string) =>
 			n++;
 			const row = cursor.value;
 			row.values.body = lines.join('\n\n');
+			// One is called by a word that one note has, and one by a word that 2,000 have.
+			if (n === 10 || n === 11) {
+				row.values.aliases = [n === 10 ? 'Heron' : words[1234]];
+				named.push(row.id);
+			}
 			cursor.update(row);
 			cursor.continue();
 		};
@@ -50,7 +56,7 @@ const lengthen = (page: Page, notebook: string) =>
 			tx.onerror = no;
 		});
 		db.close();
-		return n;
+		return { n, named };
 	}, notebook);
 
 test.describe('search', () => {
@@ -58,6 +64,7 @@ test.describe('search', () => {
 	let context: BrowserContext;
 	let page: Page;
 	const results: string[] = [];
+	let named: string[] = [];
 
 	test.beforeAll(async ({ browser }) => {
 		const notebook = filled();
@@ -67,7 +74,9 @@ test.describe('search', () => {
 		await page.goto('/');
 		await markTime(page, 'preston:ready');
 		await page.evaluate(() => navigator.serviceWorker.ready);
-		expect(await lengthen(page, notebook)).toBe(5000);
+		const made = await lengthen(page, notebook);
+		expect(made.n).toBe(5000);
+		named = made.named;
 	});
 	test.afterAll(async () => {
 		console.log('\n' + results.join('\n'));
@@ -168,5 +177,42 @@ test.describe('search', () => {
 		);
 		expect(cold, 'the first key (ms)').toBeLessThan(COLD);
 		expect(used, 'memory (MB)').toBeLessThan(MEMORY);
+	});
+
+	test('where a note is named without a link is found while one types', async () => {
+		const section = page.getByRole('region', { name: 'Named without a link' });
+		const text = page.getByRole('textbox', { name: 'Note', exact: true });
+		for (const [i, id] of named.entries()) {
+			await page.goto(`/notes?note=${id}`);
+			await expect(text).toBeVisible();
+			const began = Date.now();
+			await section.scrollIntoViewIfNeeded();
+			await expect(section.getByRole('listitem').first()).toBeVisible();
+			const all = await section.getByRole('button', { name: /^Link all|^Link it/ }).count();
+			results.push(
+				`${i ? 'a word in many notes' : 'a name in one note'}: ${Date.now() - began} ms`
+			);
+			expect(all).toBeGreaterThan(0);
+			expect(Date.now() - began, 'the places (ms)').toBeLessThan(5 * COLD);
+			await text.click();
+			await page.evaluate(() => {
+				const w = window as unknown as { long: number[] };
+				w.long = [];
+				new PerformanceObserver((l) =>
+					w.long.push(...l.getEntries().map((e) => e.duration))
+				).observe({ type: 'longtask' });
+			});
+			// It is looked for again as the note changes.
+			await page.keyboard.type('Some more words, slowly, so that it is found again.', {
+				delay: 60
+			});
+			const long = await page.evaluate(() => (window as unknown as { long: number[] }).long);
+			results.push(
+				`typing meanwhile, long tasks: ${long.map((t) => t.toFixed(0)).join(', ') || 'none'}`
+			);
+			expect(Math.max(0, ...long), 'the longest that a key waited (ms)').toBeLessThanOrEqual(
+				LONGEST_TASK
+			);
+		}
 	});
 });

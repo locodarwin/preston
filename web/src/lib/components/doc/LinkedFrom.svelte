@@ -16,6 +16,17 @@
 	let { ws, id, bare = false }: Props = $props();
 	const replica = $derived(engine.replica(ws));
 	const from = $derived(replica?.linkedFrom(id) ?? []);
+
+	// Where the note is named without a link is looked for once the end of it is near.
+	let isNear = $state(false);
+	function near(node: HTMLElement) {
+		if (typeof IntersectionObserver === 'undefined') return void (isNear = true);
+		const seen = new IntersectionObserver((all) => {
+			if (all.some((e) => e.isIntersecting)) isNear = true;
+		});
+		seen.observe(node);
+		return { destroy: () => seen.disconnect() };
+	}
 </script>
 
 {#snippet list()}
@@ -35,9 +46,19 @@
 		{@render list()}
 	{:else}
 		<section class="linked" aria-labelledby={`linked-${id}`}>
-			<h3 id={`linked-${id}`}>Linked from</h3>
+			<h2 id={`linked-${id}`}>Linked from</h2>
 			{@render list()}
 		</section>
+	{/if}
+{/if}
+{#if !bare}
+	<div use:near></div>
+	{#if isNear}
+		{#await import('./Unlinked.svelte') then { default: Unlinked }}
+			{#key id}<Unlinked {ws} {id} />{/key}
+		{:catch}
+			<!-- It is not on this device yet. -->
+		{/await}
 	{/if}
 {/if}
 
@@ -46,7 +67,7 @@
 		display: grid;
 		gap: var(--space-2);
 	}
-	h3 {
+	h2 {
 		font-size: var(--text-sm);
 		font-weight: 600;
 		color: var(--text-secondary);

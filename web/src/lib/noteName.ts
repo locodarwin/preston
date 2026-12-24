@@ -40,6 +40,13 @@ const ENTITIES: Record<string, string> = {
 	nbsp: ' '
 };
 const PUNCTUATION = /[!-/:-@[-`{-~]/;
+/**
+ * Around what `apart` asks to be told of in a line: links and code, and the line
+ * between two cells. No text has these: they are for private use.
+ */
+export const APART = { from: '\ue0f0', to: '\ue0f1' };
+const apartIf = (yes: boolean, words: string) => (yes ? APART.from + words + APART.to : words);
+
 /** What a line has to hold to read otherwise than it is written. */
 const MARK = /[\\`<&![*_~|]/;
 
@@ -67,11 +74,16 @@ export function shownName(note: { title: string; body: string }): string {
 /**
  * Hands over the lines of a Markdown text one by one as they read (plain), until
  * it is told to stop. Those of a block of code only for `code`, as they are, and
- * the first `most` characters of each, where that is given.
+ * the first `most` characters of each, where that is given. With `apart` the words of
+ * links and code are between APART's two characters.
  */
 export function eachLine(
 	body: string,
-	{ most = Infinity, code = false }: { most?: number; code?: boolean },
+	{
+		most = Infinity,
+		code = false,
+		apart = false
+	}: { most?: number; code?: boolean; apart?: boolean },
 	see: (words: string) => boolean | void
 ): void {
 	let inFence = '';
@@ -115,7 +127,7 @@ export function eachLine(
 		const heading = HEADING.exec(start);
 		line = heading ? withoutEnd(start.slice(heading[0].length) + rest) : start + rest;
 		if (TABLE_RULE.test(line) && line.includes('|')) continue;
-		const read = plain(line, /^[ \t]*\|/.test(line));
+		const read = plain(line, /^[ \t]*\|/.test(line), apart);
 		inComment = read.open;
 		if (see(read.words)) return;
 	}
@@ -138,7 +150,7 @@ function withoutEnd(line: string): string {
  * and in a row of a table a space between cells. open is true when a comment
  * starts in it that does not end in it.
  */
-function plain(line: string, row: boolean): { words: string; open: boolean } {
+function plain(line: string, row: boolean, apart = false): { words: string; open: boolean } {
 	if (!MARK.test(line)) return { words: line, open: false };
 	let words = '';
 	let i = 0;
@@ -152,7 +164,7 @@ function plain(line: string, row: boolean): { words: string; open: boolean } {
 			while (line[run] === '`') run++;
 			const length = run - i;
 			const end = closing(line, run, length);
-			words += end < 0 ? line.slice(i, run) : line.slice(run, end);
+			words += end < 0 ? line.slice(i, run) : apartIf(apart, line.slice(run, end));
 			i = end < 0 ? run : end + length;
 		} else if (line.startsWith('<!--', i)) {
 			const end = line.indexOf('-->', i + 4);
@@ -162,7 +174,7 @@ function plain(line: string, row: boolean): { words: string; open: boolean } {
 			const rest = line.slice(i);
 			const address = AUTOLINK.exec(rest);
 			const tag = address ? null : TAG.exec(rest);
-			if (address) words += address[1];
+			if (address) words += apartIf(apart, address[1]);
 			else if (!tag) words += '<';
 			else if (tag[1].toLowerCase() === 'br') words += ' ';
 			i += (address ?? tag)?.[0].length ?? 1;
@@ -178,14 +190,14 @@ function plain(line: string, row: boolean): { words: string; open: boolean } {
 			i = image ? image.end : i + 1;
 		} else if (c === '[') {
 			const found = link(line, i);
-			words += found ? plain(found.label, false).words : '[';
+			words += found ? apartIf(apart, plain(found.label, false).words) : '[';
 			i = found ? found.end : i + 1;
 		} else if (c === '*' || c === '_') {
 			i++;
 		} else if (line.startsWith('~~', i)) {
 			i += 2;
 		} else {
-			words += c === '|' && row ? ' ' : c;
+			words += c === '|' && row ? (apart ? APART.from + c + APART.to : ' ') : c;
 			i++;
 		}
 	}

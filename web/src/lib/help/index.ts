@@ -361,7 +361,16 @@ export const HELP: Topic[] = [
 			{
 				id: 'links',
 				title: 'Links to notes',
-				keywords: ['link', '[[', 'backlinks', 'linked from', 'mention', 'rename']
+				keywords: [
+					'link',
+					'[[',
+					'backlinks',
+					'linked from',
+					'mention',
+					'unlinked',
+					'link all',
+					'rename'
+				]
 			},
 			{ id: 'markdown', title: 'Markdown', keywords: ['source', 'api', 'html'] }
 		],

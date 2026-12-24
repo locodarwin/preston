@@ -27,7 +27,25 @@ const LENGTH = 200;
 export function around(line: string, words: string[]): Part[] {
 	const { folded, from } = foldPlaces(line);
 	const first = firstIn(folded, words);
-	let start = first ? from[first.at] : 0;
+	return cutAround(line, first ? from[first.at] : 0, (start, end) => mark(line, words, start, end));
+}
+
+/** A line cut the same way to what is around one place in it, with only that marked. */
+export const aroundPlace = (line: string, from: number, to: number): Part[] =>
+	cutAround(line, from, (start, end) =>
+		[
+			{ text: line.slice(start, from), hit: false },
+			{ text: line.slice(from, Math.min(to, end)), hit: true },
+			{ text: line.slice(to, end), hit: false }
+		].filter((p) => p.text)
+	);
+
+function cutAround(
+	line: string,
+	at: number,
+	partsOf: (start: number, end: number) => Part[]
+): Part[] {
+	let start = at;
 	if (start <= BEFORE) start = 0;
 	else {
 		// From the start of a word, if one begins near there.
@@ -35,7 +53,7 @@ export function around(line: string, words: string[]): Part[] {
 		start = near >= 0 && near < start ? near + 1 : wholeFrom(line, start - BEFORE);
 	}
 	const end = wholeFrom(line, Math.min(line.length, start + LENGTH));
-	const parts = mark(line, words, start, end);
+	const parts = partsOf(start, end);
 	if (start > 0) parts.unshift({ text: '…', hit: false });
 	if (end < line.length) parts.push({ text: '…', hit: false });
 	return parts;
