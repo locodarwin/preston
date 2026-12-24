@@ -29,6 +29,8 @@ export async function sayPart() {
 /** Stylesheets that did not load. The browser, and the bundler's loader, would not ask for them again. */
 const unstyled = new Set<string>();
 let styling: Promise<unknown> | undefined;
+/** Those being asked for again. Whoever asked hears of it, and may have let go since. */
+const again = new WeakSet<Element>();
 
 /** Loads the styles that did not load with their part. Fails if they still don't. */
 async function styles(): Promise<void> {
@@ -38,6 +40,7 @@ async function styles(): Promise<void> {
 			link.rel = 'stylesheet';
 			link.crossOrigin = '';
 			link.href = href;
+			again.add(link);
 			link.onload = () => {
 				unstyled.delete(href);
 				done();
@@ -199,7 +202,7 @@ export function watchParts(hasNew: () => Promise<boolean>, offer: () => void): (
 		if (!(link instanceof HTMLLinkElement) || link.rel !== 'stylesheet') return;
 		link.remove();
 		unstyled.add(link.href);
-		if (!loading) restyle();
+		if (!loading && !again.has(link)) restyle();
 	};
 	// The loader's own word for it, before it gives up: let it go on, to the module.
 	const preload = (e: Event) => {
