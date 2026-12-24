@@ -6,7 +6,6 @@
 	import Button from '#lib/components/Button.svelte';
 	import Checkbox from '#lib/components/Checkbox.svelte';
 	import Kbd from '#lib/components/Kbd.svelte';
-	import KeyRecorder from '#lib/components/keys/KeyRecorder.svelte';
 	import TextInput from '#lib/components/TextInput.svelte';
 	import { announce } from '#lib/announce.svelte.js';
 	import { assign, reset as resetKeys, type Overrides } from '#lib/keys/bindings.js';
@@ -14,12 +13,17 @@
 	import { COMMANDS, SCOPES, command, type CommandId } from '#lib/keys/commands.js';
 	import { conflicts, swap, swapConflicts, type Conflict } from '#lib/keys/conflicts.js';
 	import { keymap, list } from '#lib/keys/keymap.svelte.js';
+	import { part } from '#lib/part.js';
 	import { preferences } from '#lib/preferences.svelte.js';
 	import { session } from '#lib/session.svelte.js';
 	import { toasts } from '#lib/toasts.svelte.js';
 
 	/** How many keys one command can have. */
 	const MAX_KEYS = 4;
+
+	// Not in what the page waits for, but asked for at once: keys pressed before it is there
+	// would be shortcuts.
+	const recorder = part(() => import('#lib/components/keys/KeyRecorder.svelte'));
 
 	let query = $state('');
 	// The key being recorded: one to replace (old), or a new one.
@@ -292,12 +296,14 @@
 						<span class="keys">
 							{#each mine as b (b)}
 								{#if recording?.id === c.id && recording.old === b}
-									<KeyRecorder
-										name={c.name}
-										anywhere={c.scope === 'anywhere'}
-										onrecord={(key) => record(c.id, b, key)}
-										oncancel={() => canceled(c.id, b)}
-									/>
+									{#await recorder then { default: KeyRecorder }}
+										<KeyRecorder
+											name={c.name}
+											anywhere={c.scope === 'anywhere'}
+											onrecord={(key) => record(c.id, b, key)}
+											oncancel={() => canceled(c.id, b)}
+										/>
+									{/await}
 								{:else}
 									<span class="binding" class:dim={keymap.off(c.id, b)}>
 										<button
@@ -330,12 +336,14 @@
 							{/each}
 							{#if editable}
 								{#if recording?.id === c.id && !recording.old}
-									<KeyRecorder
-										name={c.name}
-										anywhere={c.scope === 'anywhere'}
-										onrecord={(key) => record(c.id, undefined, key)}
-										oncancel={() => canceled(c.id)}
-									/>
+									{#await recorder then { default: KeyRecorder }}
+										<KeyRecorder
+											name={c.name}
+											anywhere={c.scope === 'anywhere'}
+											onrecord={(key) => record(c.id, undefined, key)}
+											oncancel={() => canceled(c.id)}
+										/>
+									{/await}
 								{:else if mine.length < MAX_KEYS}
 									<Button
 										size="sm"
