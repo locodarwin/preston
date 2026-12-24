@@ -438,19 +438,35 @@ func TestMembersCannotManage(t *testing.T) {
 	})
 }
 
-func TestPasskeysOffOnAnIPAddress(t *testing.T) {
+// No address stops the server, and passkeys are on only where browsers have them.
+func TestPasskeysByAddress(t *testing.T) {
 	st := store.New(dbtest.Open(t))
-	svc, err := accounts.New(st, &outbox{}, slog.New(slog.NewTextHandler(io.Discard, nil)), accounts.Config{
-		BaseURL: "http://192.168.1.10:8080", Origin: "http://192.168.1.10:8080", RPID: "192.168.1.10",
-	})
-	if err != nil {
-		t.Fatalf("an IP address must not stop the server: %v", err)
+	for origin, want := range map[string]bool{
+		"http://192.168.1.10:8080": false, "https://192.168.1.10": false, "http://[fd00::10]:8080": false,
+		"http://nas:8080": false, "https://nas": false,
+		"http://nas.local:8080": false, "http://preston.example.com": false,
+		"https://nas.local": true, "https://preston.example.com": true,
+		"http://localhost:8080": true, "http://preston.localhost:8080": true,
+	} {
+		u, err := url.Parse(origin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		svc, err := accounts.New(st, &outbox{}, slog.New(slog.NewTextHandler(io.Discard, nil)), accounts.Config{
+			BaseURL: origin, Origin: origin, RPID: u.Hostname(),
+		})
+		if err != nil {
+			t.Errorf("%s must not stop the server: %v", origin, err)
+			continue
+		}
+		if got := svc.PasskeysAvailable(); got != want {
+			t.Errorf("passkeys at %s: %v, want %v", origin, got, want)
+		}
+		if !want {
+			_, err = svc.BeginPasskeyLogin(context.Background())
+			wantKind(t, err, accounts.Invalid)
+		}
 	}
-	if svc.PasskeysAvailable() {
-		t.Error("passkeys reported available on an IP address")
-	}
-	_, err = svc.BeginPasskeyLogin(context.Background())
-	wantKind(t, err, accounts.Invalid)
 }
 
 // Two settings changes at once, to different keys, both stick: the second

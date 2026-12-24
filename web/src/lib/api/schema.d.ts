@@ -3112,7 +3112,7 @@ export interface components {
 			/** @description The desktop app's mode: one person on this computer, with no sign-in and nobody else. */
 			local?: boolean;
 			setupRequired: boolean;
-			/** @description False when the instance is served from an IP address, where browsers refuse passkeys. */
+			/** @description False when the instance is served at an address where browsers have no passkeys, which is any but HTTPS at a domain name and localhost. */
 			passkeys: boolean;
 			user?: components['schemas']['User'];
 			/** @description The words on the organization sign-in's button; missing while signing in with the organization is off. */

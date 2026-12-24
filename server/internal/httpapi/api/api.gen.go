@@ -2876,7 +2876,7 @@ type AuthState struct {
 	// OrganizationButton The words on the organization sign-in's button; missing while signing in with the organization is off.
 	OrganizationButton *string `json:"organizationButton,omitempty"`
 
-	// Passkeys False when the instance is served from an IP address, where browsers refuse passkeys.
+	// Passkeys False when the instance is served at an address where browsers have no passkeys, which is any but HTTPS at a domain name and localhost.
 	Passkeys      bool  `json:"passkeys"`
 	SetupRequired bool  `json:"setupRequired"`
 	User          *User `json:"user,omitempty"`
