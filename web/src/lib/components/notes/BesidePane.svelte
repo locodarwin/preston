@@ -103,6 +103,7 @@
 		padding: var(--space-2) var(--space-3);
 	}
 	a {
+		align-content: center;
 		color: var(--accent-text);
 		font-size: var(--text-sm);
 	}

@@ -111,7 +111,7 @@
 	}
 </script>
 
-<div class="page">
+<div class="all">
 	<div class="ask">
 		<!-- svelte-ignore a11y_autofocus -->
 		<label
@@ -188,7 +188,7 @@
 </div>
 
 <style>
-	.page {
+	.all {
 		display: grid;
 		gap: var(--space-4);
 		max-width: 60rem;
@@ -242,6 +242,7 @@
 		font-size: var(--text-md);
 	}
 	h2 a {
+		align-content: center;
 		overflow: hidden;
 		color: var(--text-primary);
 		text-overflow: ellipsis;
