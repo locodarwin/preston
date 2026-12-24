@@ -10,6 +10,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/store"
 	"github.com/locodarwin/preston/server/internal/store/sqlitedb"
+	"github.com/locodarwin/preston/server/internal/syncer/places"
 )
 
 // Authenticated is a request's signed-in user and session.
@@ -18,15 +19,40 @@ type Authenticated struct {
 	Session store.Session
 	// Token is the API token the request came with; nil with a session.
 	Token *sqlitedb.ApiToken
-	// Reach is the notebooks Token reaches, when it does not reach all of
+	// Bot is the bot whose token it is, and User then the person whose bot it is, whose
+	// access it goes with.
+	Bot *store.User
+	// Reach is what Token reaches, when it does not reach all of
 	// the person's (Token.AllNotebooks).
-	Reach []string
+	Reach Reach
+}
+
+// ActorID is who the request's work shows as: the person, or their bot.
+func (a *Authenticated) ActorID() string {
+	if a.Bot != nil {
+		return a.Bot.ID
+	}
+	return a.User.ID
+}
+
+// Within are the places the request reaches of a notebook, or whole for all of it.
+func (a *Authenticated) Within(notebookID string) (in []places.Place, whole bool) {
+	if a.Token == nil || a.Token.AllNotebooks || slices.Contains(a.Reach.Notebooks, notebookID) {
+		return nil, true
+	}
+	for _, p := range a.Reach.Places {
+		if p.NotebookID == notebookID {
+			in = append(in, p.Place)
+		}
+	}
+	return in, false
 }
 
 // Reaches says whether the request may reach a notebook as far as its
 // token goes: a session, or a token for every notebook, reaches any.
 func (a *Authenticated) Reaches(notebookID string) bool {
-	return a.Token == nil || a.Token.AllNotebooks || slices.Contains(a.Reach, notebookID)
+	in, whole := a.Within(notebookID)
+	return whole || len(in) > 0
 }
 
 // Authenticate looks up the session for a cookie token, renewing its

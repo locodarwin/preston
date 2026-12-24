@@ -919,9 +919,20 @@ export const HELP: Topic[] = [
 	},
 	{
 		slug: 'api',
-		title: 'API tokens',
-		summary: 'Let a script or another app use Preston as you.',
-		keywords: ['api', 'token', 'tokens', 'integration', 'script', 'bearer'],
+		title: 'API tokens and bots',
+		summary: 'Let a script or an agent work in Preston, and undo what it did.',
+		keywords: [
+			'api',
+			'token',
+			'tokens',
+			'integration',
+			'script',
+			'bearer',
+			'agent',
+			'mcp',
+			'bot',
+			'bots'
+		],
 		sections: [
 			{
 				id: 'tokens',
@@ -938,12 +949,39 @@ export const HELP: Topic[] = [
 				]
 			},
 			{
+				id: 'agents',
+				title: 'An agent',
+				keywords: ['mcp', 'assistant', 'tools', 'server', 'connect']
+			},
+			{
+				id: 'bots',
+				title: 'A bot',
+				keywords: ['bots', 'picture', 'name', 'switch off', 'places']
+			},
+			{
+				id: 'undo',
+				title: 'Undoing what an agent did',
+				keywords: ['undo', 'back', 'revert', 'run', 'bot']
+			},
+			{
 				id: 'this-computer',
 				title: 'Programs on this computer',
 				keywords: ['desktop', 'local', 'address', 'port', 'script', '127.0.0.1']
 			}
 		],
 		related: ['desktop-app', 'signing-in']
+	},
+	{
+		slug: 'rules',
+		title: 'Rules',
+		summary: 'Have notes moved, tagged or pinned by themselves.',
+		keywords: ['rule', 'automatic', 'automation', 'by itself'],
+		sections: [
+			{ id: 'make', title: 'Making a rule', keywords: ['tag', 'template', 'move', 'pin'] },
+			{ id: 'works', title: 'How rules work', keywords: ['offline', 'loop', 'others', 'bots'] },
+			{ id: 'undo', title: 'Undoing what a rule did', keywords: ['undo', 'back', 'switch off'] }
+		],
+		related: ['tags', 'api']
 	},
 	{
 		slug: 'signing-in',
@@ -1100,7 +1138,7 @@ export const HELP_GROUPS: HelpGroup[] = [
 	{
 		id: 'notes',
 		title: 'Your notes',
-		topics: ['notes', 'unfiled', 'daily-notes', 'tags', 'search', 'subnotebooks', 'files']
+		topics: ['notes', 'unfiled', 'daily-notes', 'tags', 'rules', 'search', 'subnotebooks', 'files']
 	},
 	{
 		id: 'writing',

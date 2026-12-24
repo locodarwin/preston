@@ -55,6 +55,8 @@ export function settingsNav({ notebook: w, local, instanceAdmin, desktop }: NavF
 		// and revoked, for a program working there.
 		{ label: 'Security', icon: 'security', href: resolve('/(app)/settings/security') },
 		{ label: 'API tokens', icon: 'tokens', href: resolve('/(app)/settings/tokens') },
+		{ label: 'Bots', icon: 'bots', href: resolve('/(app)/settings/bots') },
+		{ label: 'Rules', icon: 'rules', href: resolve('/(app)/settings/rules') },
 		...(desktop
 			? [{ label: 'Desktop app', icon: 'app' as const, href: resolve('/(app)/settings/app') }]
 			: [])

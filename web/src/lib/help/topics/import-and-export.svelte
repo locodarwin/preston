@@ -45,7 +45,8 @@
 	Links between the notes lead to the new notes. Importing the same file twice makes two copies.
 	Someone else's comments say who wrote them, and are yours. Undo, in the message that follows,
 	takes the whole import back. What you wrote in those notes after it stays in the
-	<HelpLink topic="trash">trash</HelpLink>.
+	<HelpLink topic="trash">trash</HelpLink>. An import sets off none of your
+	<HelpLink topic="rules">rules</HelpLink>.
 </p>
 
 <h2 id="from" tabindex="-1">From other apps</h2>

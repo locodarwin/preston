@@ -175,6 +175,9 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, typedEmail string) 
 		if err := deleteUserRows(ctx, q, user); err != nil {
 			return err
 		}
+		if err := q.AnonymizeBots(ctx, sqlitedb.AnonymizeBotsParams{OwnerID: sql.NullString{String: userID, Valid: true}, Now: store.NullNow()}); err != nil {
+			return err
+		}
 		return q.AnonymizeUser(ctx, sqlitedb.AnonymizeUserParams{
 			ID: userID, Email: "deleted-" + userID + "@deleted.invalid", Now: store.NullNow(),
 		})
@@ -257,6 +260,7 @@ func deleteUserRows(ctx context.Context, q store.Queries, user store.User) error
 		q.DeleteUserDesktopCodes, q.DeleteUserPasskeys, q.DeleteUserSessions, q.DeleteUserSecurityEvents,
 		q.DeleteUserKnownDevices, q.DeleteUserThemes, q.DeleteUserEmailChanges,
 		q.DeleteUserSecondSteps, q.DeleteUserRecoveryCodes, q.DeleteUserSignInSteps, q.DeleteUserSecondStepDue, q.DeleteUserSecondStepReset, q.DeleteUserSecondStepFailures, q.DeleteUserAppCodeState,
+		q.DeleteUserRuns, q.DeleteUserRules,
 	} {
 		if err := del(ctx, user.ID); err != nil {
 			return err

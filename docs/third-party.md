@@ -64,3 +64,7 @@ The Rust packages it is made from are in `desktop/src-tauri/Cargo.toml`, and are
 > The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 >
 > THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## MCP for the server
+
+The server speaks MCP through the protocol's own [Go SDK](https://github.com/modelcontextprotocol/go-sdk) 1.8.0, under Apache-2.0, with its older parts under the MIT license. It brings [jsonschema-go](https://github.com/google/jsonschema-go) (MIT), [encoding](https://github.com/segmentio/encoding) (MIT), [asm](https://github.com/segmentio/asm) (MIT-0) and [uritemplate](https://github.com/yosida95/uritemplate) (BSD-3-Clause). All are in `server/go.mod`.

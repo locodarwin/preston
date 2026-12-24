@@ -26,9 +26,12 @@ info:
 
     A script or another app authenticates with a personal API token, made
     in Settings, API tokens, and sent as Authorization: Bearer <token>. It
-    acts as its owner, read only or read and write, in one notebook or
-    all of theirs. It reaches the rows below with a note's versions and
-    attachments, note-moves, tags, tag-changes, export, and files' bytes; and, to read only, GET /me, GET /notebooks, a notebook and its people,
+    acts as its owner, or as a bot of theirs, read only or read and write, in all
+    of their notebooks, in some, or in chosen places (a subnotebook, their Unfiled,
+    what belongs to the notebook itself), and never where its owner can't go at that
+    moment. A token for chosen places finds everything else answered as what does not
+    exist. It reaches the rows below with a note's versions and
+    attachments, parts of its text, note-moves, daily-notes, notes from a template, tags, tag-changes, export, and files' bytes; and, to read only, GET /me, GET /notebooks, a notebook and its people,
     members and trash. Anything else (the rest of /me among it) answers
     403 token_not_allowed, and a token that is not valid answers 401
     invalid_token.
@@ -115,6 +118,28 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Instance" }
+
+  /mcp:
+    post:
+      tags: [instance]
+      operationId: mcp
+      description: |
+        Preston's tools for an agent, over the Model Context Protocol (streamable
+        HTTP, with no session). It takes an API token, and no tool does or shows
+        what the token could not over the rest of this API. The guide is
+        docs/agents.md.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: The protocol's answer.
+          content:
+            application/json:
+              schema: { type: object }
+        default: { $ref: "#/components/responses/Error" }
 
   /openapi.json:
     get:
@@ -2173,6 +2198,87 @@ paths:
               schema: { $ref: "#/components/schemas/MadeNote" }
         default: { $ref: "#/components/responses/Error" }
 
+  /notebooks/{notebookId}/notes/{noteId}/text:
+    post:
+      tags: [sync]
+      operationId: editNoteText
+      description: >-
+        Changes part of a note's text: adds to its end, or finds words and replaces them. It starts
+        from the text as it is at that moment, and touches only what differs in the live document,
+        so nothing someone writes at the same time is lost. Words that are not there, or are in more
+        than one place without all, answer 409 with the code text_not_found or text_not_unique, and
+        a locked note 409 with note_locked. To write the whole text, PATCH the note's body with
+        If-Match.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/NoteId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoteTextEdit" }
+      responses:
+        "200":
+          description: The note as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/note-templates/{noteTemplateId}/notes:
+    post:
+      tags: [sync]
+      operationId: createNoteFromTemplate
+      description: >-
+        Makes a note from a template, as the app does: with its text, its tags and its fields, still
+        empty. The body has the note's own fields, such as title, subnotebook_id and parent_id; a
+        body or tags given there take the place of the template's.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/NoteTemplateId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoteCreate" }
+      responses:
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "200":
+          description: The note was there already (a retry, or a day that has its note).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/daily-notes/{day}:
+    put:
+      tags: [sync]
+      operationId: dailyNote
+      description: >-
+        Your daily note for a day, such as 2026-12-22, made if there is none: in your daily notes,
+        from the template you chose for them. One that is there comes back as it is.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { name: day, in: path, required: true, schema: { type: string } }
+      responses:
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "200":
+          description: It was there.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        default: { $ref: "#/components/responses/Error" }
+
   /notebooks/{notebookId}/notes/{noteId}/merge:
     post:
       tags: [sync]
@@ -2726,7 +2832,13 @@ paths:
                   type: array
                   items: { type: string }
                   maxItems: 500
-                  description: The notebooks it reaches. Left out (with notebookId), every notebook the person is in, now and later. They can be changed later without a new secret.
+                  description: The notebooks it reaches whole. What it reaches can be changed later without a new secret.
+                allNotebooks:
+                  {
+                    type: boolean,
+                    description: "Every notebook the person is in, now and later. Without it, name at least one notebook or place; with it, none.",
+                  }
+                places: { $ref: "#/components/schemas/AgentPlaces" }
                 expiresInDays: { type: integer, minimum: 1, maximum: 3650, description: "Left out, it never expires." }
       responses:
         "201":
@@ -2767,6 +2879,310 @@ paths:
         - { name: tokenId, in: path, required: true, schema: { type: string } }
       responses:
         "204": { description: Revoked. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/bots:
+    get:
+      tags: [me]
+      operationId: listBots
+      description: The caller's bots by name, with what each reaches and its tokens. Not open to a token.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Bot" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [me]
+      operationId: createBot
+      description: >-
+        Makes a bot: an agent with a name, a picture and tokens of its own, whose
+        changes show as its own. It reaches nothing until it is given places. 25 at
+        most. Not open to a token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 60 }
+      responses:
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bot" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/bots/{botId}:
+    patch:
+      tags: [me]
+      operationId: changeBot
+      description: >-
+        Changes a bot's name or places, or switches it off or on. Off, its tokens do
+        nothing from that moment. Places it did not reach before need a sign-in from
+        the last ten minutes (403 sign_in_again). Not open to a token.
+      parameters:
+        - { name: botId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 60 }
+                off: { type: boolean }
+                places: { $ref: "#/components/schemas/AgentPlaces" }
+      responses:
+        "200":
+          description: The bot as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bot" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [me]
+      operationId: deleteBot
+      description: Ends a bot and its tokens. What it did stays, under its name. Not open to a token.
+      parameters:
+        - { name: botId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/bots/{botId}/avatar:
+    put:
+      tags: [me]
+      operationId: setBotAvatar
+      description: Sets a bot's picture, as PUT /me/avatar sets yours, and counts as that does.
+      parameters:
+        - { name: botId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "200":
+          description: The bot, with the new picture.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bot" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [me]
+      operationId: removeBotAvatar
+      description: Removes a bot's picture.
+      parameters:
+        - { name: botId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The bot, without a picture.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bot" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/bots/{botId}/tokens:
+    post:
+      tags: [me]
+      operationId: createBotToken
+      description: >-
+        Makes an API token of a bot's, which reaches what the bot does. As POST
+        /me/tokens, it needs a recent sign-in, goes in the security log and emails you,
+        and the answer holds the token, shown only this once.
+      parameters:
+        - { name: botId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, canWrite]
+              properties:
+                name: { type: string, maxLength: 80 }
+                canWrite: { type: boolean, description: "False for read only." }
+                expiresInDays: { type: integer, minimum: 1, maximum: 3650, description: "Left out, it never expires." }
+      responses:
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NewApiToken" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/bots/{botId}/tokens/{tokenId}:
+    delete:
+      tags: [me]
+      operationId: revokeBotToken
+      description: Stops one of a bot's tokens working, at once.
+      parameters:
+        - { name: botId, in: path, required: true, schema: { type: string } }
+        - { name: tokenId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Revoked. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/agent-runs:
+    get:
+      tags: [me]
+      operationId: listAgentRuns
+      description: >-
+        What was done lately with the caller's own tokens, by one of their bots or by
+        their rules, a run at a time, the newest first. What one token does with less
+        than ten minutes between is one run, and so is what it sends with one
+        Preston-Run header, a name of the agent's choosing. A token begins 20 runs an
+        hour at most: what it does past that belongs to its latest. Runs are kept for
+        30 days.
+        Not open to a token.
+      parameters:
+        - { name: botId, in: query, schema: { type: string }, description: "What this bot did." }
+        - { name: rules, in: query, schema: { type: boolean, default: false }, description: "What the caller's rules did." }
+        - { name: after, in: query, schema: { type: string }, description: "The next of the page before." }
+      responses:
+        "200":
+          description: Fifty at a time.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentRunPage" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/agent-runs/{runId}/undo:
+    post:
+      tags: [me]
+      operationId: undoAgentRun
+      description: >-
+        Takes back all that a run did, as the caller. What someone has changed since
+        stays, and so does what the caller may no longer change; kept names it. Not open
+        to a token.
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The run, undone.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentRun" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/agent-runs/{runId}/undo-since:
+    post:
+      tags: [me]
+      operationId: undoAgentRunsSince
+      description: >-
+        Takes back a run and every later one in the same list (the caller's tokens, one
+        bot, or their rules), the last first, as undo does for one. It takes a few at
+        a time: ask again while more is true. Not open to a token.
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: How many it took back this time.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UndoneRuns" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/rules:
+    get:
+      tags: [me]
+      operationId: listRules
+      description: The caller's rules, the oldest first, in the notebooks they are in. Not open to a token.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Rule" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [me]
+      operationId: createRule
+      description: >-
+        Makes a rule. It acts on what the caller, or a bot or token of theirs, does from
+        now on, and never on what others do. 50 at most. Not open to a token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleSaid" }
+      responses:
+        "201":
+          description: Made, and on.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rule" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/rules/preview:
+    post:
+      tags: [me]
+      operationId: previewRule
+      description: Which of the notes there are now a rule would change, had what it waits for just happened. Changes nothing. Not open to a token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleSaid" }
+      responses:
+        "200":
+          description: The first ten, and how many more.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notes, more]
+                properties:
+                  notes:
+                    type: array
+                    items: { $ref: "#/components/schemas/AgentRunNote" }
+                  more: { type: integer }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/rules/{ruleId}:
+    patch:
+      tags: [me]
+      operationId: turnRule
+      description: Switches a rule on or off. Not open to a token.
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        "200":
+          description: The rule as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rule" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [me]
+      operationId: deleteRule
+      description: Deletes a rule. What it did stays. Not open to a token.
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted. }
         default: { $ref: "#/components/responses/Error" }
 
   /invites/preview:
@@ -5205,6 +5621,13 @@ components:
           type: string
           description: The IANA time zone the user's device last reported, or UTC.
         preferences: { $ref: "#/components/schemas/Preferences" }
+        bot:
+          type: object
+          required: [ownerId, ownerName]
+          description: There when a bot's token asks, which goes by the bot's own ID, name and picture. Whose bot it is, and so whose access it has at most.
+          properties:
+            ownerId: { type: string }
+            ownerName: { type: string }
 
     NotebookPerson:
       type: object
@@ -5876,6 +6299,14 @@ components:
         left: { type: integer, description: How many are still to be changed by sending the same again. }
         templates: { type: integer, description: "How many templates were changed, which changed does not count." }
 
+    NoteTextEdit:
+      type: object
+      additionalProperties: false
+      properties:
+        append: { type: string, maxLength: 1000000, description: "Markdown to add at the end, as a paragraph of its own. By itself, without find." }
+        find: { type: string, maxLength: 100000, description: "Words of the note's Markdown, exactly as they are there." }
+        replace: { type: string, maxLength: 1000000, description: "What takes their place. Nothing, when left out." }
+        all: { type: boolean, description: "Replace every place that has the words. Without, there must be one." }
     NoteMove:
       type: object
       additionalProperties: false
@@ -6180,7 +6611,7 @@ components:
 
     ApiToken:
       type: object
-      required: [id, name, canWrite, createdAt]
+      required: [id, name, canWrite, allNotebooks, createdAt]
       properties:
         id: { type: string }
         name: { type: string }
@@ -6189,20 +6620,161 @@ components:
         notebookIds:
           type: array
           items: { type: string }
-          description: "The notebooks it reaches. Left out, all its person's, now and later."
+          description: "The notebooks it reaches whole. Left out with allNotebooks."
+        places: { $ref: "#/components/schemas/AgentPlaces" }
+        allNotebooks:
+          {
+            type: boolean,
+            description: "Whether it reaches all its person's, now and later.",
+          }
         createdAt: { type: string, format: date-time }
         expiresAt: { type: string, format: date-time, description: "Left out, it never expires." }
         lastUsedAt: { type: string, format: date-time, description: When it was last used, to the minute or so. }
 
+    Bot:
+      type: object
+      required: [id, name, avatar, off, createdAt, places, tokens]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        avatar: { type: string, nullable: true, description: "The picture's path, /api/v1/avatars/<key>, or null to show initials." }
+        off: { type: boolean, description: Whether it is switched off. }
+        createdAt: { type: string, format: date-time }
+        places: { $ref: "#/components/schemas/AgentPlaces" }
+        tokens:
+          type: array
+          items: { $ref: "#/components/schemas/ApiToken" }
+
+    AgentRun:
+      type: object
+      required: [id, actorId, name, startedAt, lastAt, notes, more, kept]
+      properties:
+        id: { type: string }
+        actorId: { type: string, description: Who it shows as. }
+        name: { type: string, description: "What the token or the rule was called." }
+        ruleId: { type: string, description: The rule that did it. }
+        startedAt: { type: string, format: date-time }
+        lastAt: { type: string, format: date-time }
+        undoneAt: { type: string, format: date-time }
+        notes:
+          type: array
+          description: The first ten of the notes it made or changed that you still see.
+          items: { $ref: "#/components/schemas/AgentRunNote" }
+        more: { type: integer, description: How many other notes and things it touched. }
+        kept:
+          type: array
+          description: What undoing it left as it was.
+          items: { $ref: "#/components/schemas/AgentRunKept" }
+
+    AgentRunPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AgentRun" }
+        next:
+          {
+            type: string,
+            description: "What to give as after for more, if there is more.",
+          }
+
+    UndoneRuns:
+      type: object
+      required: [runs, kept, more]
+      properties:
+        runs: { type: integer, description: How many runs it took back. }
+        kept:
+          {
+            type: integer,
+            description: How many things in them it left as they were.,
+          }
+        more:
+          { type: boolean, description: Whether there are more to take back. }
+
+    AgentRunNote:
+      type: object
+      required: [notebookId, id, name, made]
+      properties:
+        notebookId: { type: string }
+        id: { type: string }
+        name: { type: string }
+        made: { type: boolean }
+
+    AgentRunKept:
+      type: object
+      required: [notebookId, noteId, name, entity, why]
+      properties:
+        notebookId: { type: string }
+        noteId: { type: string }
+        name: { type: string, description: "The note, or empty if you see it no more." }
+        entity: { type: string }
+        why: { type: string }
+
+    RuleSaid:
+      type: object
+      required: [notebookId, event, action]
+      properties:
+        notebookId: { type: string }
+        event:
+          type: string
+          enum: [tag, place, unfiled, template]
+          description: "What it waits for: a note gets a tag (or one inside it), comes to a subnotebook, comes to your Unfiled, or is made from a template."
+        eventValue: { type: string, maxLength: 200, description: "The tag, the subnotebook's ID, or the template's ID. Left out for unfiled." }
+        action: { type: string, enum: [move, unfile, tag, pin], description: "What it then does to the note: moves it to a subnotebook or to your Unfiled, tags it, or pins it." }
+        actionValue: { type: string, maxLength: 200, description: "The subnotebook's ID, or the tag. Left out for unfile and pin." }
+
+    Rule:
+      type: object
+      required: [id, notebookId, event, eventValue, eventName, action, actionValue, actionName, enabled, createdAt]
+      properties:
+        id: { type: string }
+        notebookId: { type: string }
+        event: { type: string }
+        eventValue: { type: string }
+        eventName: { type: string, description: "What that is called now, or empty when it is gone; the rule then does nothing." }
+        action: { type: string }
+        actionValue: { type: string }
+        actionName: { type: string, description: "As eventName. Empty for pin." }
+        enabled: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
     TokenReach:
       type: object
-      required: [notebookIds]
+      description: Either allNotebooks, or at least one notebook or place.
       properties:
+        allNotebooks:
+          {
+            type: boolean,
+            description: "Every notebook its person is in, now and later.",
+          }
         notebookIds:
           type: array
           items: { type: string }
           maxItems: 500
-          description: The notebooks it is to reach, each one its person is in. Empty for all of them, now and later.
+          description: The notebooks it is to reach whole, each one its person is in.
+        places: { $ref: "#/components/schemas/AgentPlaces" }
+
+    AgentPlaces:
+      type: array
+      maxItems: 500
+      items: { $ref: "#/components/schemas/AgentPlace" }
+      description: Places it reaches in other notebooks, and nothing else there.
+
+    AgentPlace:
+      type: object
+      required: [notebookId, place]
+      properties:
+        notebookId: { type: string }
+        place:
+          type: string
+          enum: [subnotebook, unfiled, shared, all]
+          description: "A subnotebook, unfiled for the person's own Unfiled, shared for what belongs to the notebook itself (its templates and Notebook Files), or all for the whole notebook, with the subnotebooks it gets later."
+        subnotebookId:
+          {
+            type: string,
+            description: "Which subnotebook, for one, and left out for the others.",
+          }
 
     NewApiToken:
       type: object
@@ -6292,10 +6864,12 @@ components:
 
     FormerMember:
       type: object
-      required: [userId, name, deleted]
+      required: [userId, name, deleted, bot, avatar]
       properties:
         userId: { type: string }
         name: { type: string }
+        bot: { type: boolean, description: True for a member's bot. }
+        avatar: { type: string, nullable: true, description: The address of a bot's picture. }
         deleted: { type: boolean, description: True for a deleted account. }
 
     SecurityEventKind:

@@ -11,8 +11,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"slices"
-
 	"github.com/locodarwin/preston/server/internal/accounts"
 	"github.com/locodarwin/preston/server/internal/apperr"
 	"github.com/locodarwin/preston/server/internal/authz"
@@ -55,6 +53,8 @@ type handlers struct {
 	notify      *notify.Service
 	// testMailLimit keeps "send a test email" from becoming a spam button.
 	testMailLimit *ratelimit.Limiter
+	// inside answers the requests that an agent's tools make (mcp.go).
+	inside http.Handler
 	// apiReads and apiWrites bound the REST entity endpoints per user; the
 	// app itself never calls them.
 	apiReads, apiWrites *ratelimit.Limiter
@@ -185,7 +185,12 @@ func (h *handlers) authenticate(next http.Handler) http.Handler {
 				return
 			}
 			ctx := context.WithValue(r.Context(), authKey{}, auth)
-			next.ServeHTTP(w, r.WithContext(syncer.WithVia(ctx, auth.Token.Name)))
+			kept := new(atomic.Int64)
+			next.ServeHTTP(w, r.WithContext(syncer.WithAgent(ctx, &syncer.Agent{
+				Owner: auth.User.ID, Actor: auth.ActorID(), TokenID: auth.Token.ID, Name: auth.Token.Name, Key: runName(r), Within: auth.Within, Kept: kept,
+			})))
+			// How much is known only once it is written: the next write waits for it.
+			h.writeBytes.Owe(auth.User.ID, float64(kept.Load()))
 			return
 		}
 		token, ok := h.sessionCookie(r)
@@ -590,9 +595,23 @@ func (h *handlers) SignOut(w http.ResponseWriter, r *http.Request, params api.Si
 // Me
 
 func (h *handlers) GetMe(w http.ResponseWriter, r *http.Request) {
-	if a := h.requireUser(w, r); a != nil {
-		writeJSON(w, http.StatusOK, userJSON(a.User))
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
 	}
+	out := userJSON(a.User)
+	if a.Token != nil && !a.Token.AllNotebooks {
+		// They name notebooks that the token may not reach.
+		out.Preferences.DailyTemplates = map[string]string{}
+	}
+	if a.Bot != nil {
+		out.Id, out.Name, out.Avatar, out.Email, out.IsInstanceAdmin = a.Bot.ID, a.Bot.Name, avatarPath(a.Bot.Avatar), "", false
+		out.Bot = &struct {
+			OwnerId   string `json:"ownerId"`
+			OwnerName string `json:"ownerName"`
+		}{a.User.ID, a.User.Name}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (h *handlers) UpdateMe(w http.ResponseWriter, r *http.Request) {
@@ -822,13 +841,12 @@ func (h *handlers) ListNotebooks(w http.ResponseWriter, r *http.Request) {
 	if a == nil {
 		return
 	}
-	list, err := h.acc.Notebooks(r.Context(), a.User.ID)
+	list, err := h.acc.NotebooksWithin(r.Context(), a)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
 	// A token for chosen notebooks knows of those.
-	list = slices.DeleteFunc(list, func(ws accounts.NotebookSummary) bool { return !a.Reaches(ws.ID) })
 	// Each says how much it may tell the caller, for the notebook switcher.
 	prefs := notify.PrefsOf(a.User)
 	out := make([]api.Notebook, len(list))

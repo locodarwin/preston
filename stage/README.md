@@ -37,6 +37,7 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 - **Two notes side by side.** Show another note beside, in a note's menu, or Ctrl+Alt+S.
 - **History.** Open a note's history and name a version, such as "Before the rewrite". Put one paragraph of an earlier version back, not the whole note. The newest versions of the notes opened last are there with no connection too.
 - **Export and import.** Export a notebook, a subnotebook or some notes as a .zip that reads without Preston, and import it into any notebook. Or export as web pages, Word or PDF. Import folders of Markdown (Obsidian vaults too), Word, HTML, Evernote, Google Keep, Notion, Joplin, DokuWiki, and pages from Mila.
+- **Bots, tokens and rules.** Settings: a bot has its own name, picture and tokens, and reaches only the places you tick. Take back all it did in one press. An MCP server is at /api/v1/mcp. Rules move, tag or pin a note by itself, such as one tagged #recipe.
 - **PIN lock.** Settings, Security: covers Preston after any number of minutes, or when asked. Off at first. It hides the app and doesn't encrypt.
 - **Link titles and sharing.** A pasted link can get its page's title (Settings, Preferences; off at first). On Android, with Preston installed from https, other apps can share to it.
 - **Drawings.** Open one: layers, groups, alignment, more shapes, curves. Save it as SVG or PNG, or open an SVG file from Insert a drawing.

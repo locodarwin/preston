@@ -247,7 +247,7 @@ func TestMovingASubnotebookOverHTTP(t *testing.T) {
 		_, made := b.author.do("POST", "/notebooks", map[string]string{"name": "Mine"})
 		to := made["id"].(string)
 		at := func(ws string) string { return "/notebooks/" + ws + "/subnotebooks/" + b.subnotebook["subnotebook"] }
-		_, token := b.author.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": true})
+		_, token := b.author.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": true, "allNotebooks": true})
 		if code, out := tokenCall(t, b.s, token["secret"].(string), "PUT", at(b.ws)+"/notebook", `{"notebookId":"`+to+`"}`, nil); code != 403 || out["error"] != "token_not_allowed" {
 			t.Fatalf("a script moves it = %d %v", code, out)
 		}

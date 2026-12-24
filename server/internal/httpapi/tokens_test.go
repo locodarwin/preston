@@ -66,7 +66,7 @@ func TestAPITokens(t *testing.T) {
 			}
 			return secret
 		}
-		reader := make(map[string]any{"name": "Reader", "canWrite": false})
+		reader := make(map[string]any{"name": "Reader", "canWrite": false, "allNotebooks": true})
 		changer := make(map[string]any{"name": "Zapier", "canWrite": true, "notebookId": wsID, "expiresInDays": 90})
 
 		// The list never holds the secret.
@@ -114,7 +114,7 @@ func TestAPITokens(t *testing.T) {
 		}
 
 		// What needs the person, even with the strongest token.
-		strong := make(map[string]any{"name": "Strong", "canWrite": true})
+		strong := make(map[string]any{"name": "Strong", "canWrite": true, "allNotebooks": true})
 		for _, c := range []struct{ method, path string }{
 			{"GET", "/me/tokens"}, {"POST", "/me/tokens"}, {"DELETE", "/me/tokens/" + uuid.NewString()},
 			{"GET", "/me/sessions"}, {"GET", "/me/passkeys"}, {"POST", "/me/delete"}, {"POST", "/me/email"},
@@ -150,7 +150,7 @@ func TestAPITokens(t *testing.T) {
 		}
 
 		// Expired.
-		expiring := make(map[string]any{"name": "Short", "canWrite": false, "expiresInDays": 1})
+		expiring := make(map[string]any{"name": "Short", "canWrite": false, "allNotebooks": true, "expiresInDays": 1})
 		past := time.Now().UTC().Add(-time.Hour)
 		update := "UPDATE api_tokens SET expires_at = ? WHERE name = 'Short'"
 		if d.Dialect == db.Postgres {
@@ -194,7 +194,7 @@ func TestATokenHasOnlyItsOwnersRights(t *testing.T) {
 		_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 		wsID := ws["id"].(string)
 		member := s.join(t, owner, wsID, "dana@example.com", "Dana", "member")
-		_, made := member.do("POST", "/me/tokens", map[string]any{"name": "Dana's", "canWrite": true})
+		_, made := member.do("POST", "/me/tokens", map[string]any{"name": "Dana's", "canWrite": true, "allNotebooks": true})
 		secret := made["secret"].(string)
 		_, scoped := member.do("POST", "/me/tokens", map[string]any{"name": "Dana's team", "canWrite": true, "notebookId": wsID})
 		subnotebooks := "/notebooks/" + wsID + "/subnotebooks"
@@ -260,7 +260,7 @@ func TestAHiddenGuestsTokenStaysHidden(t *testing.T) {
 		if resp, _ := owner.do("PUT", share+ann.userID(), nil); resp.StatusCode >= 300 {
 			t.Fatalf("share = %d", resp.StatusCode)
 		}
-		_, made := ann.do("POST", "/me/tokens", map[string]any{"name": "Ann's secret subnotebook", "canWrite": true})
+		_, made := ann.do("POST", "/me/tokens", map[string]any{"name": "Ann's secret subnotebook", "canWrite": true, "allNotebooks": true})
 		if code, body := asToken(t, s, made["secret"].(string), "PATCH", note, `{"title":"Changed","body":"By a script."}`); code != 200 {
 			t.Fatalf("write = %d %s", code, body)
 		}

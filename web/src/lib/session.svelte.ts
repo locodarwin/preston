@@ -79,10 +79,12 @@ export interface Shown {
 	avatar: string | null;
 }
 
-/** Someone who worked in a notebook and is no longer a member. */
+/** Someone who worked in a notebook and is no member: they left it, or are a member's bot. */
 interface Former {
 	userId: string;
 	name: string;
+	/** A bot's. */
+	avatar?: string | null;
 }
 
 interface People {
@@ -281,6 +283,12 @@ class Session {
 	 * first, so names never flash to "Someone". Needs a connection.
 	 */
 	loadMembers(ws: string) {
+		if (this.#isPersonal(ws)) {
+			if (this.#loaded.has(ws)) return;
+			this.#loaded.add(ws);
+			this.#loadFormer(ws);
+			return;
+		}
 		if (!this.#seesPeople(ws)) {
 			this.#forgetPeople(ws);
 			return;
@@ -316,13 +324,36 @@ class Session {
 				this.#keepPeople();
 			})
 			.catch(() => this.#loaded.delete(ws));
-		call(api.GET('/notebooks/{notebookId}/former-members', path))
+		this.#loadFormer(ws);
+	}
+
+	/** Who worked in a notebook and is no member. In a personal one, that is the user's bots. */
+	#loadFormer(ws: string) {
+		call(
+			api.GET('/notebooks/{notebookId}/former-members', { params: { path: { notebookId: ws } } })
+		)
 			.then((list) => {
-				if (!this.#seesPeople(ws)) return;
-				this.#former[ws] = list.map((m) => ({ userId: m.userId, name: m.name }));
+				if (!this.#seesPeople(ws) && !this.#isPersonal(ws)) return;
+				this.#former[ws] = list.map((m) => ({ userId: m.userId, name: m.name, avatar: m.avatar }));
 				this.#keepPeople();
 			})
 			.catch(() => this.#loaded.delete(ws));
+	}
+
+	/** Those with no name here, each asked about once. */
+	#asked = new Set<string>();
+
+	/** Asks who someone is who worked here since the names were loaded, such as a new bot. */
+	#ask(ws: string, userId: string) {
+		const who = `${ws} ${userId}`;
+		if (!this.#loaded.has(ws) || this.#asked.has(who)) return;
+		this.#asked.add(who);
+		// Not while something is being drawn.
+		setTimeout(() => this.#loadFormer(ws), 1000);
+	}
+
+	#isPersonal(ws: string): boolean {
+		return !!this.notebooks.find((x) => x.id === ws)?.isPersonal;
 	}
 
 	/**
@@ -357,6 +388,7 @@ class Session {
 	 */
 	#prunePeople() {
 		for (const ws of new Set([...Object.keys(this.#members), ...Object.keys(this.#former)])) {
+			if (this.#isPersonal(ws)) continue;
 			if (!this.#seesPeople(ws)) {
 				this.#forgetPeople(ws);
 			} else if (!this.#seesMembers(ws) && this.#members[ws]?.some((m) => m.email)) {
@@ -420,16 +452,18 @@ class Session {
 			return { name: this.user.name, avatar: this.user.avatar ?? null };
 		const m = this.#members[ws]?.find((x) => x.userId === userId);
 		if (m) return { name: m.name, avatar: m.avatar ?? null };
-		return { name: this.nameOf(ws, userId), avatar: null };
+		return {
+			name: this.nameOf(ws, userId),
+			avatar: this.#former[ws]?.find((x) => x.userId === userId)?.avatar ?? null
+		};
 	}
 
 	/** A name to show: a member's, someone who left ("Deleted user" for a deleted account), else "Someone". */
 	nameOf(ws: string, userId: string): string {
-		return (
-			this.memberName(ws, userId) ??
-			this.#former[ws]?.find((m) => m.userId === userId)?.name ??
-			'Someone'
-		);
+		const name =
+			this.memberName(ws, userId) ?? this.#former[ws]?.find((m) => m.userId === userId)?.name;
+		if (name === undefined) this.#ask(ws, userId);
+		return name ?? 'Someone';
 	}
 
 	/** A member's name now, or undefined for someone not (or no longer) known. */

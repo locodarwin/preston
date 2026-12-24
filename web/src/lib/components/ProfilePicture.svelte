@@ -20,9 +20,17 @@
 		picture?: string | null;
 		/** Whose initials show without one; by default, yours. */
 		name?: string;
+		/** What it is, for a screen reader. */
+		label?: string;
 	}
 
-	let { save = upload, remove = removeMine, picture, name }: Props = $props();
+	let {
+		save = upload,
+		remove = removeMine,
+		picture,
+		name,
+		label = 'Your picture'
+	}: Props = $props();
 	const shown = $derived(picture === undefined ? (session.user?.avatar ?? null) : picture);
 
 	let cropping = $state<Blob | null>(null);
@@ -139,7 +147,7 @@
 	class="picture"
 	class:dragging
 	role="group"
-	aria-label="Your picture"
+	aria-label={label}
 	ondragenter={over}
 	ondragover={over}
 	ondragleave={() => (dragging = false)}
@@ -149,7 +157,7 @@
 		name={name ?? session.user?.name ?? ''}
 		src={shown}
 		size={96}
-		label={shown ? 'Your picture' : 'No picture; your initials show instead'}
+		label={shown ? label : 'No picture; initials show instead'}
 	/>
 	<div class="side">
 		<div class="buttons">

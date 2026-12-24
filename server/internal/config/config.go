@@ -215,6 +215,15 @@ func Load(name string, args []string, getenv func(string) string) (Config, error
 	return cfg, cfg.Validate()
 }
 
+// Env are the environment's names for the settings, and for the file that holds them.
+func Env() []string {
+	out := []string{"PRESTON_CONFIG"}
+	for _, s := range settings {
+		out = append(out, s.env)
+	}
+	return out
+}
+
 // LoadFromOS is Load with the real environment.
 func LoadFromOS(name string, args []string) (Config, error) {
 	return Load(name, args, os.Getenv)

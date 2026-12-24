@@ -489,6 +489,28 @@ An SVG can carry scripts, and ask for other files. The app only ever shows one a
 
 **Its place in the text.** A picture goes in once it is read and kept, where it was asked for: where the caret was at the paste or when Insert an image opened, or where it was dropped. `docs/place.ts` keeps that place while everybody writes on. It goes by the letter before it in the Yjs document, since the editor is handed whole lines anew when somebody else writes in them. Several asked for at one place go in in that order, whichever is here first. The text is saved as it goes in. A picture that comes when the note is closed stays among the note's images, and the person is told. Closing the dialog doesn't stop one on its way: each opening keeps its own place until nothing more can come.
 
+## Agents, bots and rules
+
+An API token is its person's, and reaches what they do at that moment, narrowed to the places it was given (`agent_places`, `api_token_notebooks`). A bot is a row in `users` with `bot_of` set to its person, so that its name stays with what it did; it has no memberships, and its places are its own rows in `agent_places`. What kind a place is (the package `places`) stands in a column of its own, apart from the subnotebook's ID, and no row may have one of those words as its ID (`checkNewID`), so an ID that somebody chose can never be read as "all" or "unfiled". A token that reaches everything says so (`all_notebooks`); one with no places left reaches nothing. `accounts.tokenReach` puts the two in an `Agent`, which goes with the request's context, and `viewer.narrow` holds the viewer to it. As everything reads and writes through a viewer, there is no second place that has to know. A request with a token reaches only the endpoints that `tokenRefuses` lets through, and `tokenRoutes` in the tests has a line for every endpoint: a new one without a line fails.
+
+**A run** is what an agent did in one go: what one token does with less than ten minutes between, or under one `Preston-Run` header. `applyIn` ends in `remember`, which keeps, for each row, the fields as they were and as the run left them (`agent_changes`). If someone else writes in a text in the middle of a run, what it was before is worked out as it would be without the run.
+
+**Undoing one** goes through the same merge as every other write, as the person, from the last change to the first:
+
+- A field that is as the run left it gets what it was before.
+- A list (tags, other names) and words (a text, a title) lose what the run put in and get back what it took out, and keep what others did.
+- What the run made goes to the trash, unless someone has changed it or put something in it.
+- The place of a note is one thing: all of it goes back, or none.
+- What can't go back is listed with the run as kept, and why. So is what the person may no longer change.
+
+Of a row that the person doesn't see, whatever became of it, an undo says one and the same thing, and it is asked before anything else is looked at. `UndoSince` undoes one run and the later ones of the same list, the newest first, some at a time.
+
+Runs are kept as long as the trash, 30 days, and hold the words of notes for that time. An agent chooses its run names, so a token begins at most 20 an hour (`maxNewRuns`), the list is paged, and the bytes kept are taken from the person's write budget once they are known (`Agent.Kept`, `Limiter.Owe`).
+
+**Links and an agent's rename.** `renameLinks` follows a rename into every note that links to the one renamed. When an agent with chosen places renames, it stops at the notes outside them. The names from before are still in `agent_changes`, so the next rename by a person finds the links that show them (`namesBeforeAgents`). What an agent reads is not masked the other way around: the words of a link are part of the text, and an agent that wrote back a text with other words in it would overwrite them.
+
+**A rule** waits for an event that `eventOf` reads from a saved op on a note: a tag it didn't have, a place it wasn't in, a template it wasn't of. After the transaction, `runRules` does what the person's rules say, each in a write of its own as the person, with a run of its own to undo. What an agent sets off goes in the agent's run instead, so that undoing it takes back both. Each rule acts once on a note in a chain, so no two go round. Undoing sets off no rule.
+
 ## History
 
 A note's history has a version for each editing session (one person's edits with no gap of more than five minutes, for fifteen minutes at most) and one for each body written whole. It thins with age. One that someone named (`note_versions.name`) is never written over nor thinned out: it goes only with its note. Naming one ends the sessions there are, so what is typed next is a version of its own. `web/src/lib/components/history` compares two of them (`compare.ts`): paragraphs first, then words within a pair of paragraphs.
@@ -544,13 +566,13 @@ An export (`server/internal/syncer/exchange*.go`) is a folder, sent as a .zip: a
 - Web pages, print and Word are made in the browser from that same zip (`web/src/lib/export/`), so exports are written in one place. `source.ts` reads it, `html.ts` and `word.ts` write from the editor's JSON and never copy HTML, and a worker does it. The page draws diagrams and turns pictures into ones Word can show. PDF is the browser's own print of the page with all notes on it, in a frame that runs no scripts.
 - Files and exports of other apps are made into that same zip in the browser (`web/src/lib/import/`), so there is one look, one import and one undo for all of them. `index.ts` tells what was picked by what is in it. A reader for each app makes a folder of texts of it, with what the app says of each note beside its text (`folder.ts`); `markdown.ts` makes notes of any such folder, from Markdown, text, HTML and Word; `pack.ts` writes the zip. It all happens in a worker without a DOM. HTML is read by its tags and never copied, SVGs are cleaned, and nothing is fetched.
 - `exchanged` in `exchange.go` says for every field of every entity what becomes of it. A new field that is not in it fails `TestAnExportKnowsEveryField`, and `TestAnExportComesBackWhole` compares three rounds of export and import of a notebook with something in every field.
-- An export has what the person sees. Rows that are one person's alone (Unfiled, favorites, saved searches) are only in that person's. Nothing from the trash is in it.
+- An export has what the person sees. Rows that are one person's alone (Unfiled, favorites, saved searches) are only in that person's. Nothing from the trash is in it. A token or a bot exports what it reaches, by the same viewer as everything it reads, and a bot or a token for chosen places gets no words, favorites, saved searches or themes (`personalRows`). Tokens, bots' settings, runs and rules are in nobody's export; the name of a bot is, as the author of what it wrote.
 - On the way in every row gets a new ID, worked out from the import's own, and every ID inside texts, links and shapes is replaced by the new one. IDs that are worked out from others (see "IDs worked out") are worked out again.
 - Clocks come along, so dates and "last changed" stay what they were. People don't: the one who imports is the author of all of it, and a comment by someone else says whose it was.
 - A Markdown file that was changed after the export (its hash is in `preston.json`) counts over the live document. That is how notes edited in another program come back.
 - "Update what is there" finds a row by the ID it had, or by the one that an earlier import gave it. Field by field the newest clock wins. Texts that share a history are merged as two devices' are; of two that don't, the other is put beside, as "(imported)". An update moves nothing.
 - The file is hostile until read: limits on size, on growth, on the number of entries, rows and notes; no path that climbs; every field held to what sync would take; links that would run something are dropped.
-- An import is one transaction. What it did is kept in `imports/` in the data directory for 30 days (`server/internal/exchange`), which is what Undo goes by.
+- An import is one transaction. What it did is kept in `imports/` in the data directory for 30 days (`server/internal/exchange`), which is what Undo goes by. It is for a person alone, not for tokens or bots, and sets off no rules.
 
 ## Starting
 

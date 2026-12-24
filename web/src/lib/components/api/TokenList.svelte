@@ -5,7 +5,7 @@
 	import type { Schemas } from '../../api/client';
 	import { formatDate } from '../../dates';
 	import { relative } from '../../time';
-	import { reachOf } from '../../tokenReach';
+	import { placesOfToken, reachOf } from '../../agentPlaces';
 	import Button from '../Button.svelte';
 
 	type Token = Schemas['ApiToken'];
@@ -15,11 +15,19 @@
 		/** A notebook's name by its ID. */
 		notebookName: (id: string) => string;
 		onrevoke: (token: Token) => void;
-		/** Changes which notebooks a token reaches. */
+		/** Changes what a token reaches. */
 		onreach?: (token: Token) => void;
+		/** What to say when there are none. */
+		empty?: string;
 	}
 
-	let { tokens, notebookName, onrevoke, onreach }: Props = $props();
+	let {
+		tokens,
+		notebookName,
+		onrevoke,
+		onreach,
+		empty = 'You have no API tokens.'
+	}: Props = $props();
 	let confirming = $state<string | null>(null);
 
 	function revoke(t: Token) {
@@ -40,7 +48,7 @@
 {#if tokens.length}
 	<ul class="rows" aria-label="API tokens">
 		{#each tokens as t (t.id)}
-			{@const reach = reachOf(t.notebookIds, notebookName)}
+			{@const reach = reachOf(placesOfToken(t), notebookName)}
 			<li>
 				<KeyRound size={16} />
 				<span class="grow">
@@ -58,7 +66,7 @@
 				{#if onreach}
 					<Button
 						size="sm"
-						title="Choose the notebooks it reaches; the secret stays the same"
+						title="Choose what it reaches; the secret stays the same"
 						aria-label={`Change what ${t.name} reaches`}
 						onclick={() => onreach(t)}>Change</Button
 					>
@@ -76,7 +84,7 @@
 		{/each}
 	</ul>
 {:else}
-	<p class="hint">You have no API tokens.</p>
+	<p class="hint">{empty}</p>
 {/if}
 
 <style>
