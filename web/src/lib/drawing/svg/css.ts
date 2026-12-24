@@ -81,8 +81,10 @@ export class Sheet {
 
 	add(css: string) {
 		const text = css.replace(/\/\*[^]*?(?:\*\/|$)/g, ' ').replace(/<!--|-->/g, ' ');
-		for (const [m] of text.matchAll(/@import[^;]*|url\(\s*["']?\s*(?!["'#\s])/gi))
-			if (m) this.loads++;
+		// One thing after another, never two that can both take white space: a search that goes
+		// back and forth over a million spaces takes minutes.
+		for (const [, address] of text.matchAll(/@import[^;]*|url\(([^;})]*)/gi))
+			if (address === undefined || !/^["']?#/.test(address.trim())) this.loads++;
 		let at = 0;
 		while (at < text.length) {
 			const open = text.indexOf('{', at);

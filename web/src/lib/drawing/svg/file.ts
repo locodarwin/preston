@@ -191,7 +191,10 @@ export function share(v: string | undefined): number {
 
 /** A length in pixels. `whole` is what a percentage is of. */
 export function length(v: string | undefined, whole = 0, font = 16): number | null {
-	const m = /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*([a-z]*|%)\s*$/i.exec(v ?? '');
+	const said = v?.trim() ?? '';
+	// None is longer, and the search goes back and forth over what doesn't fit.
+	if (said.length > 60) return null;
+	const m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*([a-z]*|%)$/i.exec(said);
 	const n = number(m?.[1]);
 	if (!m || n === null) return null;
 	const unit = m[2].toLowerCase();

@@ -245,6 +245,12 @@ describe('a file made to be too much', () => {
 				`<style>${'url('.repeat(100_000)}</style>`,
 				`<rect width="5" height="5" style="${'fill:url('.repeat(50_000)}" fill="${' '.repeat(100_000)}url"/>`,
 				`<rect width="5" height="5" transform="${'rotate('.repeat(100_000)}"/>`,
+				`<style>url(${' '.repeat(500_000)}#a) url${' '.repeat(500_000)}</style>`,
+				`<rect width="5" height="5" style="fill:url(${' '.repeat(500_000)}#a" fill="url(${' '.repeat(500_000)}#"/>`,
+				`<rect width="5" height="5" fill="rgb(${' '.repeat(500_000)}#" transform="rotate${' '.repeat(500_000)}#"/>`,
+				`<rect width="5" height="5" transform="rotate(1${' '.repeat(500_000)}#" stroke-dasharray="${'1'.repeat(500_000)}x"/>`,
+				`<path d="M${' '.repeat(500_000)}#${'1'.repeat(500_000)}e"/><a href="${' '.repeat(500_000)}x"/>`,
+				`<text font-family="${' '.repeat(500_000)}x" y="${' '.repeat(500_000)}x">${' '.repeat(500_000)}x</text>`,
 				`<text>${'&'.repeat(500_000)}</text>`,
 				`<image width="5" height="5" href="data:image/png${';a'.repeat(100_000)}"/>`,
 				`<g id="${'a1'.repeat(100_000)}"><rect id="${'_x4'.repeat(100_000)}" width="5" height="5"/></g>`
