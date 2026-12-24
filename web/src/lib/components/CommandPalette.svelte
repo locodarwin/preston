@@ -16,6 +16,7 @@
 	import Palette from '@lucide/svelte/icons/palette';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Rows3 from '@lucide/svelte/icons/rows-3';
+	import Lock from '@lucide/svelte/icons/lock';
 	import Settings from '@lucide/svelte/icons/settings';
 	import Tag from '@lucide/svelte/icons/tag';
 	import Sun from '@lucide/svelte/icons/sun';
@@ -101,6 +102,7 @@
 		registry('go.settings', Settings),
 		registry('go.preferences', Settings),
 		registry('go.keyboard', Keyboard),
+		...(session.local ? [] : [registry('lock', Lock)]),
 		registry('scheme.dark', Moon),
 		registry('scheme.light', Sun),
 		registry('scheme.system', SunMoon),

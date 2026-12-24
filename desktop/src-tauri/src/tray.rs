@@ -9,8 +9,8 @@ use tauri::{AppHandle, Manager, State};
 
 const ID: &str = "preston";
 
-/// Whether this computer has what draws the icon. On Linux it is a library that the AppImage
-/// brings: without it, making one would end the app.
+/// Whether this computer has what draws the icon. On Linux it is libappindicator, which the
+/// AppImage brings: without it, making one would end the app.
 #[cfg(target_os = "linux")]
 fn can_draw() -> bool {
     use std::ffi::{c_char, c_int, c_void, CStr};
@@ -19,7 +19,7 @@ fn can_draw() -> bool {
     }
     const RTLD_LAZY: c_int = 1;
     let names: [&CStr; 4] = [c"libayatana-appindicator3.so.1", c"libappindicator3.so.1", c"libayatana-appindicator3.so", c"libappindicator3.so"];
-    // SAFETY: each name ends in a NUL, and the library stays loaded for the icon.
+    // SAFETY: each name ends in a NUL, and what it loads stays for the icon.
     names.iter().any(|name| !unsafe { dlopen(name.as_ptr(), RTLD_LAZY) }.is_null())
 }
 

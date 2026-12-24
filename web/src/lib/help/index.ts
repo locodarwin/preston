@@ -931,6 +931,31 @@ export const HELP: Topic[] = [
 		related: ['organization-sign-in', 'desktop-app', 'api']
 	},
 	{
+		slug: 'locking',
+		title: 'Locking Preston on a device',
+		summary: 'A PIN that covers Preston on a phone or a shared computer after a while unused.',
+		keywords: ['lock', 'pin', 'privacy', 'shared computer', 'phone', 'timeout', 'hide'],
+		sections: [
+			{
+				id: 'pin',
+				title: 'Locking Preston with a PIN',
+				keywords: ['set', 'minutes', 'never', 'lock now', 'unused', 'idle']
+			},
+			{ id: 'hides', title: 'What it does not do', keywords: ['encrypt', 'encryption', 'safe'] },
+			{
+				id: 'fingerprint',
+				title: 'Fingerprint or face',
+				keywords: ['touch id', 'face id', 'windows hello', 'https', 'biometric']
+			},
+			{
+				id: 'forgotten',
+				title: 'If you forget the PIN',
+				keywords: ['forgot', 'reset', 'locked out', 'sign in again']
+			}
+		],
+		related: ['signing-in', 'offline-and-sync']
+	},
+	{
 		slug: 'organization-sign-in',
 		title: 'Signing in with your organization',
 		summary: 'Okta, Microsoft Entra ID, Google Workspace or Authentik: one button to sign in.',
@@ -1003,7 +1028,11 @@ export const HELP_GROUPS: HelpGroup[] = [
 		topics: ['themes', 'touch-gestures', 'right-click-menus']
 	},
 	{ id: 'beyond', title: 'Beyond the browser', topics: ['desktop-app', 'api'] },
-	{ id: 'account', title: 'Your account', topics: ['signing-in', 'organization-sign-in'] }
+	{
+		id: 'account',
+		title: 'Your account',
+		topics: ['signing-in', 'locking', 'organization-sign-in']
+	}
 ];
 
 const bySlug = new Map(HELP.map((t) => [t.slug, t]));

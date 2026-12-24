@@ -9,6 +9,7 @@
 	import LifeBuoy from '@lucide/svelte/icons/life-buoy';
 	import Folder from '@lucide/svelte/icons/folder';
 	import Inbox from '@lucide/svelte/icons/inbox';
+	import Lock from '@lucide/svelte/icons/lock';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Palette from '@lucide/svelte/icons/palette';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
@@ -32,6 +33,7 @@
 	import { arrive } from '#lib/motion.js';
 	import { contextMenu } from '#lib/contextMenu.svelte.js';
 	import { immersive, phoneChrome, typing, ui } from '#lib/ui.svelte.js';
+	import { lock } from '#lib/lock.svelte.js';
 	import { ACTIONS } from '#lib/keys/actions.js';
 	import { keymap } from '#lib/keys/keymap.svelte.js';
 	import { UNFILED } from '#lib/notes.js';
@@ -282,15 +284,42 @@
 	const inHelp = $derived(page.url.pathname.startsWith(helpHref));
 
 	$effect(keepLinksInWindow);
+	// The lock on this device (lock.svelte.ts). What is behind it is hidden at once.
+	const locked = $derived(lock.on && !session.local);
+	$effect(lock.follow);
+	$effect(() => {
+		if (!locked) return;
+		const root = document.documentElement;
+		root.dataset.locked = '';
+		return () => delete root.dataset.locked;
+	});
 	// The app's window for one note has nothing around it: no sidebar, and no phone's bars.
 	const byItself = $derived(noteByItself());
 	$effect(() => {
 		if (byItself) return immersive();
 	});
-	$effect(() => followQuickNote(quickNote, () => ui.overlay === 'quick' && ui.close()));
+	// A quick note asked for while it is locked opens once it no longer is: over the lock it
+	// would be in the way of the PIN.
+	let quickWaits = $state(false);
+	$effect(() =>
+		followQuickNote(
+			() => (untrack(() => locked) ? (quickWaits = true) : quickNote()),
+			() => ui.overlay === 'quick' && ui.close()
+		)
+	);
+	$effect(() => {
+		if (locked || !quickWaits) return;
+		quickWaits = false;
+		untrack(quickNote);
+	});
 </script>
 
 <svelte:window onkeydown={keys} />
+{#if locked}
+	{#await insist(() => import('#lib/components/security/LockScreen.svelte')) then { default: LockScreen }}
+		<LockScreen />
+	{/await}
+{/if}
 <!-- Before the palette, which may open over it: it closes first. -->
 {#each quickNotes.list as session, i (session.id)}
 	<QuickNote
@@ -422,6 +451,16 @@
 					title={collapsed ? 'Help' : undefined}
 					><CircleQuestionMark size={16} /><span class="name">Help</span></a
 				>
+				{#if lock.kept && !session.local}
+					<button
+						class="footer-link"
+						type="button"
+						title={collapsed ? 'Lock Preston' : undefined}
+						onclick={() => lock.now()}
+					>
+						<Lock size={16} /><span class="name">Lock Preston</span>
+					</button>
+				{/if}
 				{#if !session.local}
 					<button
 						class="footer-link"

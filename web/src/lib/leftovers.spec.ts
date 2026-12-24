@@ -81,6 +81,11 @@ const ALLOWED: { why: string; in?: RegExp; words: RegExp }[] = [
 		words: /Writers?(?=Level|\b)|\btabwriter\b|\b(?:real|pipe's|socket's|backup's|A) writer\b/g
 	},
 	{
+		why: 'what makes a zip, in Rust',
+		in: /^desktop\/src-tauri\/src\/folder_copy\.rs$/,
+		words: /\bZipWriter\b/g
+	},
+	{
 		why: "SQLite's one writer at a time",
 		in: /^server\/internal\/db\/writes(?:_test)?\.go$/,
 		words: /writers?/gi
