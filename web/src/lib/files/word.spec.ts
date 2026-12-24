@@ -35,7 +35,7 @@ describe('a Word file made ready', () => {
 						['rStyle', 'styles', 'styles.xml'],
 						['rFont', 'fontTable', 'fontTable.xml'],
 						['rAlt', 'aFChunk', 'other.html'],
-						['rMacro', 'vbaProject', 'vbaProject.bin'],
+						['rMacro', 'macros', 'macros.bin'],
 						['rObject', 'oleObject', 'embeddings/a.bin'],
 						['rNotes', 'comments', 'comments.xml']
 					],
@@ -45,7 +45,7 @@ describe('a Word file made ready', () => {
 						'word/styles.xml': `${HEAD}<w:styles ${WORD}/>`,
 						'word/fontTable.xml': '<w:fonts/>',
 						'word/other.html': '<script>1</script>',
-						'word/vbaProject.bin': 'x',
+						'word/macros.bin': 'x',
 						'word/embeddings/a.bin': 'x',
 						'word/comments.xml': '<w:comments/>'
 					}

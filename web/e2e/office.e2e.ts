@@ -82,7 +82,7 @@ const report = () =>
 
 const SUMS =
 	'<sheetData><row><c t="s" s="1"><v>0</v></c><c t="s" s="1"><v>1</v></c></row><row><c t="s"><v>2</v></c><c s="3"><v>1234.5</v></c></row></sheetData><hyperlinks><hyperlink ref="A2" r:id="x" xmlns:r="x"/></hyperlinks>';
-const book = () =>
+const costs = () =>
 	excelFile(
 		[
 			{ name: 'Sums', xml: SUMS },
@@ -223,7 +223,7 @@ test('nothing in a Word file is fetched from anywhere, and nothing in it runs', 
 });
 
 test('an Excel file shows its sheets, each a tab', async ({ browser }) => {
-	const { page, open } = await withFiles(browser, { 'Costs.xlsx': book() });
+	const { page, open } = await withFiles(browser, { 'Costs.xlsx': costs() });
 	await open('Costs.xlsx');
 	await expect(page.getByRole('cell', { name: '1,234.50' })).toBeVisible();
 	await expect(page.getByText('Marigold')).toBeVisible();
@@ -269,7 +269,7 @@ test('Word and Excel files that were opened once open offline', async ({ browser
 	test.skip(isMobile, 'the same on a phone');
 	const { page, context, open, list } = await withFiles(browser, {
 		'Report.docx': report(),
-		'Costs.xlsx': book()
+		'Costs.xlsx': costs()
 	});
 	await controlled(page);
 	const shown = async () => {

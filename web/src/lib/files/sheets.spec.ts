@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { zip } from '../import/zipFixture';
-import { excelFile as book } from './officeFixture';
+import { excelFile } from './officeFixture';
 import {
 	columnName,
 	formatNumber,
@@ -29,7 +29,7 @@ describe('readWorkbook', () => {
 			'<row r="5"><c r="A5" t="inlineStr"><is><t>Merged</t></is></c></row>' +
 			'</sheetData><mergeCells count="1"><mergeCell ref="A5:B6"/></mergeCells>';
 		const sheets = await readWorkbook(
-			book(
+			excelFile(
 				[
 					{ name: 'Checklist', xml },
 					{ name: 'Secret', xml: '<sheetData/>', state: 'hidden' }
@@ -58,17 +58,19 @@ describe('readWorkbook', () => {
 	});
 
 	it('draws a large sheet only so far, and counts the rest', async () => {
-		const [long] = await readWorkbook(book([{ name: 'Long', xml: rowsOf(SHOWN_ROWS + 10) }]));
+		const [long] = await readWorkbook(excelFile([{ name: 'Long', xml: rowsOf(SHOWN_ROWS + 10) }]));
 		expect(long.rows.length).toBe(SHOWN_ROWS);
 		expect(long.totalRows).toBe(SHOWN_ROWS + 10);
-		const [wide] = await readWorkbook(book([{ name: 'Wide', xml: rowsOf(1, SHOWN_COLUMNS + 5) }]));
+		const [wide] = await readWorkbook(
+			excelFile([{ name: 'Wide', xml: rowsOf(1, SHOWN_COLUMNS + 5) }])
+		);
 		expect(wide.columns.length).toBe(SHOWN_COLUMNS);
 		expect(wide.totalColumns).toBe(SHOWN_COLUMNS + 5);
 	});
 
 	it('draws only so many cells of all sheets together, and something of each', async () => {
 		const xml = rowsOf(1_000, SHOWN_COLUMNS);
-		const sheets = await readWorkbook(book(['A', 'B', 'C'].map((name) => ({ name, xml }))));
+		const sheets = await readWorkbook(excelFile(['A', 'B', 'C'].map((name) => ({ name, xml }))));
 		const cells = sheets.map((s) => s.rows.length * s.columns.length);
 		expect(cells.reduce((a, b) => a + b)).toBeLessThanOrEqual(SHOWN_CELLS);
 		expect(Math.min(...cells)).toBeGreaterThan(SHOWN_CELLS / 4);
@@ -77,14 +79,14 @@ describe('readWorkbook', () => {
 	it('does not draw a merged cell larger than what is drawn', async () => {
 		const xml =
 			'<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><mergeCells><mergeCell ref="A1:XFD1048576"/></mergeCells>';
-		const [sheet] = await readWorkbook(book([{ name: 'All', xml }]));
+		const [sheet] = await readWorkbook(excelFile([{ name: 'All', xml }]));
 		expect(sheet.rows.length * sheet.columns.length).toBeLessThanOrEqual(SHOWN_CELLS);
 		expect(sheet.rows[0].cells[0]!.rowspan).toBe(sheet.rows.length);
 	});
 
 	it('cuts a cell with very much in it', async () => {
 		const xml = '<sheetData><row><c t="s"><v>0</v></c></row></sheetData>';
-		const [sheet] = await readWorkbook(book([{ name: 'A', xml }], ['x'.repeat(9_000)]));
+		const [sheet] = await readWorkbook(excelFile([{ name: 'A', xml }], ['x'.repeat(9_000)]));
 		expect(sheet.rows[0].cells[0]!.text.length).toBe(501);
 	});
 
@@ -92,7 +94,7 @@ describe('readWorkbook', () => {
 		await expect(readWorkbook(zip({ 'a.txt': 'hello' }))).rejects.toThrow('unreadable');
 		await expect(readWorkbook(new Uint8Array([1, 2, 3]))).rejects.toThrow('unreadable');
 		const xml = '<!DOCTYPE x [<!ENTITY a "aaaa">]><sheetData/>';
-		await expect(readWorkbook(book([{ name: 'A', xml }]))).rejects.toThrow('unreadable');
+		await expect(readWorkbook(excelFile([{ name: 'A', xml }]))).rejects.toThrow('unreadable');
 	});
 });
 
