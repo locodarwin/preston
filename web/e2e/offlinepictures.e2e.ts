@@ -138,6 +138,15 @@ test('dropped, chosen and chosen from Files, offline, and in the list of the not
 	await dialog.getByRole('button', { name: 'Files', exact: true }).click();
 	await dialog.getByRole('button', { name: 'Notebook Files' }).click();
 	await dialog.getByRole('button', { name: 'chart.png' }).click();
+	if (!(await ada.evaluate(() => 'caches' in window))) {
+		// Over plain HTTP the browser keeps no files for the app (Cache Storage), and it says so.
+		const why = 'That image is not on this device. Getting it needs a connection.';
+		await expect(dialog.getByText(why)).toBeVisible();
+		await expect(dialog.getByText('Adding an image needs a connection.')).toHaveCount(0);
+		await dialog.getByRole('button', { name: 'This note', exact: true }).click();
+		await expect(dialog.getByText(why)).toHaveCount(0);
+		return;
+	}
 	await expect(dialog).toBeHidden();
 	await shows(ada, 'chart', 50);
 
