@@ -198,7 +198,8 @@ func (s *Service) taggedTemplates(ctx context.Context, q querier, dialect db.Dia
 }
 
 // startWithTags gives a note that is made from a template, and says nothing of tags, the
-// template's, if whoever makes it sees it.
+// template's, if whoever makes it sees it. One in the trash is a template still: a note
+// may name it, and has the fields and text that whoever makes the note takes from it.
 func (s *Service) startWithTags(ctx context.Context, v *viewer, notebookID string, fields map[string]json.RawMessage) error {
 	var template string
 	if _, given := fields["tags"]; given || !v.sees(members) || json.Unmarshal(fields["template_id"], &template) != nil || template == "" {
@@ -206,15 +207,24 @@ func (s *Service) startWithTags(ctx context.Context, v *viewer, notebookID strin
 	}
 	d := s.st.DB()
 	var tags string
-	err := d.QueryRowContext(ctx, rebind(d.Dialect, "SELECT tags FROM note_templates WHERE id = ? AND notebook_id = ? AND deleted_at IS NULL"), template, notebookID).Scan(&tags)
+	err := d.QueryRowContext(ctx, rebind(d.Dialect, "SELECT tags FROM note_templates WHERE id = ? AND notebook_id = ?"), template, notebookID).Scan(&tags)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil // which is refused for the template
+		return nil // there is none, for which the note is refused
 	}
 	if err != nil {
 		return err
 	}
 	fields["tags"] = json.RawMessage(tags)
 	return nil
+}
+
+// tagsLeftOut tells whoever had a note go by a template that not all of its tags fit.
+func tagsLeftOut(n int) string {
+	were := "of the template's tags were"
+	if n == 1 {
+		were = "of the template's tags was"
+	}
+	return fmt.Sprintf("A note has %d tags at most, so %d %s left out.", maxTags, n, were)
 }
 
 // Tag is a tag and how many notes have it, of those that whoever asks sees.

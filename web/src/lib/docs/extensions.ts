@@ -16,7 +16,7 @@ import Blockquote from '@tiptap/extension-blockquote';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import Heading from '@tiptap/extension-heading';
 import Image from '@tiptap/extension-image';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { TaskItem } from '@tiptap/extension-list';
 import BaseParagraph, { type ParagraphOptions } from '@tiptap/extension-paragraph';
 import { Link } from '@tiptap/extension-link';
 import { Fragment, type Node as PMNode } from '@tiptap/pm/model';
@@ -27,6 +27,7 @@ import { common, createLowlight } from 'lowlight';
 import { safeLanguage } from './diagrams';
 import { asBlocks, ListItem } from './listItem';
 import { ListJoin } from './listJoin';
+import { TaskList } from './listTabs';
 import { OrderedList } from './orderedList';
 import { plainLines } from './plainLines';
 
@@ -223,7 +224,7 @@ const NoteTask = TaskItem.extend({
 		const [line, ...rest] = item.content ?? [];
 		return {
 			...item,
-			content: [withPictures(isBlank(line?.content) ? { type: 'paragraph' } : line), ...rest]
+			content: [withPictures(isEmptyLine(token.tokens) ? { type: 'paragraph' } : line), ...rest]
 		};
 	}
 });
@@ -262,7 +263,23 @@ export const SafeLink = Link.extend({
 	}
 });
 
+/** Whether these words are an empty line, which is written as a no-break space, and not words that spell it. */
+const isEmptyLine = (tokens: MarkdownToken[] = []) =>
+	!tokens.length ||
+	(tokens.length === 1 && tokens[0].type === 'text' && /^(?:\u00a0|&nbsp;)$/.test(tokens[0].raw!));
+
 type Cell = { tokens?: MarkdownToken[] };
+/** Stands for an empty line in a cell until its lines are told apart; no text has this character. */
+const EMPTY = '\uffff';
+/** A cell with its empty lines marked. */
+const withEmpty = (cell: Cell): Cell => ({
+	...cell,
+	tokens: cell.tokens?.map((t, i, all) =>
+		[all[i - 1], all[i + 1]].every((next) => !next || next.type === 'br') && isEmptyLine([t])
+			? { ...t, text: EMPTY }
+			: t
+	)
+});
 /** Cells with each <br> in them as the line break it is, which the reader leaves to the page's HTML. */
 const withBreaks = (cells: Cell[]): Cell[] =>
 	cells.map((c) => ({
@@ -285,14 +302,11 @@ function cellLines(content: JSONContent[]): JSONContent[] {
 			i++;
 		} else lines.at(-1)!.push(content[i]);
 	}
-	return lines.map((line) =>
-		isBlank(line) ? { type: 'paragraph' } : withPictures({ type: 'paragraph', content: line })
-	);
-}
-
-/** Whether a line is empty: one with nothing in it is written as a no-break space. */
-function isBlank([only, more]: JSONContent[] = []): boolean {
-	return !only || (!more && !only.marks?.length && /^(?:\u00a0|&nbsp;)$/.test(only.text ?? ''));
+	return lines.map((line) => {
+		if (!line.length || (line.length === 1 && line[0].text === EMPTY)) return { type: 'paragraph' };
+		const words = line.map((n) => (n.text === EMPTY ? { ...n, text: '\u00a0' } : n));
+		return withPictures({ type: 'paragraph', content: words });
+	});
 }
 
 /** A column width as a whole number of pixels, or none. */
@@ -305,8 +319,8 @@ function width(w: unknown): number {
 // style text instead of numbers (`1px;position:fixed`); they are numbers here.
 const SafeTable = Table.extend({
 	parseMarkdown(token, helpers) {
-		const header = withBreaks((token.header ?? []) as Cell[]);
-		const rows = ((token.rows ?? []) as Cell[][]).map(withBreaks);
+		const header = withBreaks((token.header ?? []) as Cell[]).map(withEmpty);
+		const rows = ((token.rows ?? []) as Cell[][]).map((r) => withBreaks(r).map(withEmpty));
 		const table = this.parent!({ ...token, header, rows } as MarkdownToken, helpers) as JSONContent;
 		for (const cell of (table.content ?? []).flatMap((row) => row.content ?? []))
 			cell.content = cellLines(cell.content?.[0]?.content ?? []);

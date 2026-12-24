@@ -169,8 +169,8 @@ class PreferencesState {
 		const stored = read();
 		this.current = stored.preferences;
 		this.#unsaved = new Set(stored.unsaved);
-		this.#wrote = new Set(stored.unsaved);
 		this.#owner = stored.user;
+		this.#noteWritten();
 		openText({ save: () => this.#leave(), leaving: true });
 	}
 
@@ -179,7 +179,9 @@ class PreferencesState {
 	 * request that outlives the page. If the page stays, it is saved in its time all the same.
 	 */
 	#leave() {
-		if (!this.#user || !this.#unsaved.size || this.#waiting) return;
+		if (!this.#user || this.#waiting) return;
+		this.#theirs();
+		if (!this.#unsaved.size) return;
 		const body = this.#those([...this.#unsaved]);
 		call(api.PATCH('/me/settings/preferences', { body, keepalive: true })).catch(() => {});
 	}
@@ -187,26 +189,42 @@ class PreferencesState {
 		return Object.fromEntries(keys.map((k) => [k, this.current[k]])) as Partial<Preferences>;
 	}
 
-	/** What this window wrote down as unsaved. */
-	#wrote = new Set<Key>();
-	#write() {
+	/** What this window last wrote down as unsaved. */
+	#wrote = new Map<Key, unknown>();
+	#noteWritten() {
+		this.#wrote = new Map([...this.#unsaved].map((k) => [k, this.current[k]]));
+	}
+
+	/**
+	 * Takes up what another window changed after this one wrote, and has not saved: that is
+	 * the later choice, which this window neither sends nor writes over, but for what is
+	 * `changed` in it now. Returns which those are.
+	 */
+	#theirs(changed: readonly Key[] = []): Key[] {
+		const had = read();
+		if (had.user !== this.#owner) return [];
+		const theirs = had.unsaved.filter(
+			(k) => !changed.includes(k) && !same(had.preferences[k], this.#wrote.get(k))
+		);
+		if (theirs.length)
+			this.current = {
+				...this.current,
+				...Object.fromEntries(theirs.map((k) => [k, had.preferences[k]]))
+			};
+		for (const k of theirs) this.#unsaved.delete(k);
+		return theirs;
+	}
+
+	#write(changed?: readonly Key[]) {
+		const unsaved = [...this.#theirs(changed), ...this.#unsaved];
 		try {
-			// What another window changed and has not saved yet stays as that one wrote it.
-			const had = read();
-			const theirs = had.unsaved.filter(
-				(k) => had.user === this.#owner && !this.#wrote.has(k) && !this.#unsaved.has(k)
-			);
-			const unsaved = [...this.#unsaved, ...theirs];
 			const stored: Stored = {
-				preferences: {
-					...this.current,
-					...Object.fromEntries(theirs.map((k) => [k, had.preferences[k]]))
-				},
+				preferences: this.current,
 				unsaved,
 				user: unsaved.length ? this.#owner : null
 			};
-			this.#wrote = new Set(this.#unsaved);
 			localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+			this.#noteWritten();
 		} catch {
 			// private mode or storage blocked: preferences last for this visit
 		}
@@ -215,11 +233,12 @@ class PreferencesState {
 	/** Changes preferences here at once, and saves them for the user's other devices. */
 	set(patch: Partial<Preferences>) {
 		const next = parsePreferences({ ...this.current, ...patch });
-		for (const key of Object.keys(patch) as Key[]) this.#unsaved.add(key);
+		const changed = Object.keys(patch) as Key[];
+		for (const key of changed) this.#unsaved.add(key);
 		if (this.#user) this.#owner = this.#user;
 		this.current = next;
 		this.#waiting = false;
-		this.#write();
+		this.#write(changed);
 		this.#schedule();
 	}
 
@@ -287,7 +306,9 @@ class PreferencesState {
 	async save(): Promise<void> {
 		if (this.#saving) return this.#saving;
 		this.#stopTimer();
-		if (!this.#user || !this.#unsaved.size) return;
+		if (!this.#user) return;
+		this.#theirs();
+		if (!this.#unsaved.size) return;
 		const keys = [...this.#unsaved];
 		const sent = this.#those(keys);
 		this.#saving = (async () => {

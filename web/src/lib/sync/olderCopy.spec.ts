@@ -119,6 +119,39 @@ it('takes a change that comes while the copy is made again, and tells of no rest
 	expect(said()).toEqual([]);
 });
 
+it('is brought up to date after signing in again while the first copy was on its way', async () => {
+	engine.stop();
+	await wipeLocal();
+	copies = 0;
+	const hold = () => {
+		let arrive = () => {};
+		held = new Promise((done) => (arrive = done));
+		return arrive;
+	};
+	const first = hold();
+	void engine.start([ws]);
+	await vi.waitFor(() => expect(copies).toBe(1));
+	void engine.pull(ws);
+	engine.stop();
+	const arrive = hold();
+	void engine.start([ws]);
+	await vi.waitFor(() => expect(copies).toBe(2));
+	// What the first start had still to ask for comes before the second one's copy.
+	server = { seq: 12, title: 'Harbor' };
+	first();
+	await vi.waitFor(() => expect(title()).toBe('Harbor'));
+	arrive();
+	await vi.waitFor(async () => {
+		expect(title()).toBe('Harbor');
+		expect((await local.meta.get(ws))?.seq).toBe(12);
+		expect((await local.rows.get([ws, 'note', 's']))?.values.title).toBe('Harbor');
+	});
+	// It would be told a while after.
+	await new Promise((done) => setTimeout(done, 400));
+	expect(said()).toEqual([]);
+	expect(title()).toBe('Harbor');
+});
+
 it('still tells of a database put back by hand, which has a lower number', async () => {
 	server = { seq: 12, title: 'Harbor' };
 	await engine.pull(ws);

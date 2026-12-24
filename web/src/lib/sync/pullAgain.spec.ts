@@ -5,17 +5,21 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 let asked: number[] = [];
 let answer: () => unknown;
-const there = { seq: 1, epoch: 'e', more: false, changes: [], rows: [] };
+/** Whoever asks for what came after less than this is to start again. */
+let from = 0;
+const row = { entity: 'note', id: 's', clocks: { title: '1' }, fields: { title: 'Hose' } };
+const there = { seq: 1, epoch: 'e', more: false, changes: [], rows: [row] };
 
 vi.mock('../api/client', async (actual) => ({
 	...(await actual<typeof import('../api/client')>()),
 	call: (p: Promise<unknown>) => p,
 	api: {
-		GET: async (path: string, init?: { params: { query: { epoch?: string } } }) => {
+		GET: async (path: string, init?: { params: { query: { epoch?: string; after?: number } } }) => {
 			if (!path.includes('/sync/')) return {};
 			asked.push(Date.now());
 			const got = answer();
-			if (path.endsWith('/changes') && !init?.params.query.epoch)
+			const { epoch, after = 0 } = init?.params.query ?? {};
+			if (path.endsWith('/changes') && (!epoch || after < from))
 				throw new ApiError('gone', 'Start again.', 410);
 			return got;
 		},
@@ -25,7 +29,7 @@ vi.mock('../api/client', async (actual) => ({
 
 const { ApiError } = await import('../api/client');
 const { engine } = await import('./engine.svelte');
-const { wipeLocal } = await import('./db');
+const { local, wipeLocal } = await import('./db');
 
 const ws = 'w1';
 const fails = (status: number, retryAfter?: number) => () => {
@@ -52,7 +56,7 @@ beforeEach(async () => {
 	);
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
 	await wipeLocal();
-	answer = () => there;
+	[answer, from] = [() => there, 0];
 	engine.user = 'ada';
 	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
 });
@@ -92,6 +96,33 @@ it('is asked for a first copy again', async () => {
 	answer = () => there;
 	await pass(3);
 	expect(engine.hasCopy(ws)).toBe(true);
+});
+
+it.each([
+	['the first one', true],
+	['a later one', false]
+])('gives the whole copy again when this device had no room for it: %s', async (_, first) => {
+	const put = vi.spyOn(local.rows, 'bulkPut');
+	const full = () =>
+		put.mockImplementationOnce((() =>
+			Promise.reject(new DOMException('No room.', 'QuotaExceededError'))) as never);
+	if (first) full();
+	await engine.start([ws]);
+	if (!first) {
+		// What this person may see has changed, so it is all to be read anew.
+		from = 2;
+		answer = () => ({ ...there, seq: 2 });
+		await local.rows.clear();
+		full();
+		await engine.pull(ws);
+	}
+	expect(await local.rows.count()).toBe(0);
+	expect(engine.isBehind(ws)).toBe(true);
+	await pass(5);
+	expect((await local.rows.toArray()).map((r) => r.values.title)).toEqual(['Hose']);
+	expect((await local.meta.get(ws))?.seq).toBe(first ? 1 : 2);
+	expect(engine.isBehind(ws)).toBe(false);
+	expect(engine.state).toBe('synced');
 });
 
 it('is left alone for as long as it says', async () => {

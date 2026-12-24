@@ -165,6 +165,23 @@ const HAND: [string, string][] = [
 		'- > Quote\n- ```\n  code\n  ```\n\n1. > Quote\n2. ***'
 	],
 	['box in a list', '- Harbor\n\n  > [!TIP]\n  > Mind the tide\n\n  Nets\n- Fish'],
+	[
+		'tabs in lists',
+		'- a\tb\n  c\td\n\n  e\tf\n  - g\th\n\n1. a\tb\n   c\td\n2.\te\tf\n\n> - a\tb\n\n- [ ] a\tb\n  - c\td'
+	],
+	['tabs in code in a list', '- a\n\n  ```\n  x:\n  \ty\tz\n  ```\n- `a\tb`'],
+	['tabs in code in a list in a list', '- a\n  1. b\n\n     ```\n     \ty\n     \t\tz\n     ```'],
+	['tabs in code in a checklist', '- [ ] a\n\n  ```\n  x:\n  \ty\tz\n  ```\n- [x] b'],
+	[
+		'tabs in code in a checklist in a list',
+		'- [ ] a\n  - [x] b\n\n    ```\n    \ty\n    \t\tz\n    ```\n- [ ] c'
+	],
+	['a numbered checkbox and a tab', '1. [ ]\tnot a task'],
+	['words that spell an empty line in a checklist', '- [ ] &amp;nbsp;\n- [x] &nbsp;'],
+	[
+		'words that spell an empty line in a table',
+		'| &amp;nbsp; | b |\n| --- | --- |\n| x<br><br>&amp;nbsp;<br><br>&nbsp;<br><br>y | &nbsp; |'
+	],
 	['checklist', '- [ ] buy milk\n- [x] call Dana'],
 	['nested checklist', '- [ ] a\n  - [x] b\n- [ ] c'],
 	['checklist mixed with bullets', '- [ ] a\n- b\n- [x] c'],
@@ -504,6 +521,35 @@ const EDITOR: [string, JSONContent[]][] = [
 		]
 	],
 	['tab', [p(t('a\tb'))]],
+	[
+		'tabs in lists and their code',
+		(['bulletList', 'orderedList', 'taskList'] as const).map((type) => {
+			const item = (...content: JSONContent[]) =>
+				type === 'taskList' ? task(false, ...content) : li(...content);
+			const code = {
+				type: 'codeBlock',
+				attrs: { language: null },
+				content: [t('x:\n\ty\n\t\tz\tq')]
+			};
+			const inner = { type, content: [item(p(t('c\td')), code)] };
+			return { type, content: [item(p(t('a\tb\nc\td')), code, inner), item(p(t('e\tf')))] };
+		})
+	],
+	[
+		'words that spell an empty line',
+		[
+			p(t('&nbsp;')),
+			{ type: 'bulletList', content: [li(p(t('&nbsp;')))] },
+			{ type: 'taskList', content: [task(false, p(t('&nbsp;'))), task(true, p())] },
+			{
+				type: 'table',
+				content: [
+					row('tableHeader', [[p(t('&nbsp;'))], [p()]]),
+					row('tableCell', [[p(t('x')), p(t('&nbsp;')), p(), p(t('y'))], [p(t('&nbsp;'))]])
+				]
+			}
+		]
+	],
 	['html-looking text', [p(t('<script>alert(1)</script>'))]],
 	['strike and code', [p(t('x', ['strike', 'code']))]],
 	['underline and bold', [p(t('u', ['underline', 'bold']))]],

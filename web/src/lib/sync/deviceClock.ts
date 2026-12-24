@@ -9,7 +9,8 @@
 // sure, until the page is opened again or the clock jumps. What is written while it is not
 // says so, and is set right as it is sent (asSent): moved by as much as the clock turned
 // out to be wrong. That keeps the order it was written in. What was written while it was
-// sure is not moved.
+// sure is not moved. When the clock turns out to have been ahead, the clocks it gave then
+// are forgotten: what is written next is dated now, and not after them.
 import { uuid } from '../uuid';
 import { Clock, HLC_PATTERN, type Made } from './hlc';
 import type { Op } from './replica.svelte';
@@ -66,6 +67,13 @@ interface Shared {
 	unsure: string;
 	/** How wrong it turned out to have been in each such time, for those it was wrong in. */
 	wrong: [unsure: string, by: number][];
+	/** Another name each time it was set back: no window goes on from the clocks it gave before. */
+	back?: string;
+}
+
+/** What is kept with an edit that is sent in place of the one before it. */
+export function instead(made: Made | undefined, of: Made | undefined): Made | undefined {
+	return of ? { ...made, instead: of.instead ?? of } : made;
 }
 
 export class DeviceClock extends Clock {
@@ -79,6 +87,10 @@ export class DeviceClock extends Clock {
 	/** And by the clock they were made with. */
 	#sentAs = new Map<string, string>();
 	#lastCut = 0;
+	/** The last time it was set back that this window knows of. */
+	#back = '';
+	/** When the last edit was made, if its clock is further ahead. */
+	#madeAt: number | undefined;
 	/** The device's time, less how long this page has been open by a clock nobody can set. */
 	#opened = NaN;
 
@@ -146,6 +158,9 @@ export class DeviceClock extends Clock {
 		const isWrong = Math.abs(wrong) > Math.max(SLACK, took);
 		if (!isWrong && !s.unsure) return;
 		if (isWrong) s.offset += wrong;
+		// What is written next comes after all that was written before, in the same moment too.
+		if (isWrong && wrong < 0)
+			[s.last, s.back] = [dated(s.at + s.offset + 1, `0000-${this.device}`), random(6)];
 		if (isWrong && s.unsure)
 			s.wrong = [...s.wrong, [s.unsure, wrong] as [string, number]].slice(-KNOWN);
 		s.unsure = '';
@@ -156,23 +171,75 @@ export class DeviceClock extends Clock {
 		return this.#shared.wrong.find(([unsure]) => unsure === made?.unsure)?.[1] ?? 0;
 	}
 
+	/** Moves the clock past one from elsewhere. Its own are in what the windows share. */
+	override observe(hlc: string) {
+		if (!isFrom(hlc, this.device)) super.observe(hlc);
+	}
+
 	override tick(now = this.now(), after = ''): string {
-		this.observe(this.#shared.last);
-		if (this.ms > now + SEEN_AHEAD) {
+		const { last, back = '' } = this.#shared;
+		super.observe(last);
+		if (this.ms > now + SEEN_AHEAD || back !== this.#back) {
+			this.#back = back;
 			// It was wrong when it said that. Times it has given already may come again now, so
 			// it gives them another name.
 			this.ms = this.counter = 0;
 			this.node = `${this.device}_${random(6)}`;
+			if (timeOf(last) <= now + SEEN_AHEAD) super.observe(last);
 		}
-		const hlc = super.tick(now, after);
+		// What it replaces was dated by a clock that was ahead: only this comes after that.
+		if (timeOf(after) > Math.max(now, this.ms) + SLACK) return this.#lifted(now, after);
+		super.observe(after);
+		const hlc = super.tick(now);
+		this.#madeAt = this.ms > now + SLACK ? now : undefined;
 		this.#shared.last = hlc;
 		this.#write();
 		return hlc;
 	}
 
+	#last = '';
+	#lifted(now: number, after: string): string {
+		const { ms, counter } = this;
+		super.observe(after > this.#last ? after : this.#last);
+		this.#last = super.tick(now);
+		this.#madeAt = now;
+		[this.ms, this.counter] = [ms, counter];
+		return this.#last;
+	}
+
 	override mark(after = ''): Made {
 		const { unsure } = this.#shared;
-		return { ...(unsure ? { unsure } : {}), ...(after ? { after } : {}) };
+		const at = this.#madeAt;
+		return {
+			...(unsure ? { unsure } : {}),
+			...(after ? { after } : {}),
+			...(at === undefined ? {} : { at })
+		};
+	}
+
+	/** The clock an edit would have had if the device's had been right. */
+	meant(hlc: string, made: Made | undefined): string {
+		const wrong = this.#wrongIn(made);
+		if (!wrong && made?.at === undefined) return hlc;
+		return dated((made?.at ?? timeOf(hlc)) + wrong, hlc.slice(14));
+	}
+
+	/** Another window sent an edit with another clock than the one it was made with. */
+	wasSent(hlc: string, as: string) {
+		this.#sentAs.set(hlc, as);
+	}
+
+	/**
+	 * What an edit has to come after on the server, if that is known to be another clock than
+	 * the one it was made after. An edit of its field may have gone with its clock set right,
+	 * or never have gone, as this one takes its place: then what that one came after counts.
+	 */
+	#sentAfter(made: Made | undefined): string | undefined {
+		const as = made?.after && this.#sentAs.get(made.after);
+		if (as) return as;
+		const of = made?.instead;
+		if (!of || !this.#wrongIn(of)) return undefined;
+		return (of.after && this.#sentAs.get(of.after)) || of.after || '';
 	}
 
 	/**
@@ -182,14 +249,17 @@ export class DeviceClock extends Clock {
 	asSent({ made, ...op }: Op): Op {
 		const now = this.now();
 		const wrong = this.#wrongIn(made);
-		const was = timeOf(op.hlc);
-		if (!wrong && was <= now + AHEAD) return op;
+		const known = this.#sentAfter(made);
+		// Its clock is ahead only to be after one that has been set right since.
+		const isLifted = made?.at !== undefined && known !== undefined;
+		const was = isLifted ? made.at! : timeOf(op.hlc);
+		if (!wrong && !isLifted && was <= now + AHEAD) return op;
 		const before = this.#sent.get(op.opId);
 		if (before?.wrong === wrong) return redated(op, before.hlc, wrong);
 		let ms = was + wrong;
 		if (ms > now + AHEAD) ms = this.#lastCut = Math.max(now, this.#lastCut + 1);
 		let hlc = dated(ms, op.hlc.slice(14));
-		const after = (made?.after && this.#sentAs.get(made.after)) || made?.after || '';
+		const after = known ?? made?.after ?? '';
 		// What is further ahead than that was written while the server's clock was wrong. The
 		// server knows, and puts this after it.
 		if (HLC_PATTERN.test(after) && hlc <= after && timeOf(after) < now + AHEAD)

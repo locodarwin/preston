@@ -100,6 +100,15 @@ export function canonical(v: unknown): string {
 
 const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
 
+/** The themes the server does not have as they are here, each with how it is: none if deleted. */
+const waiting = ({ themes, unsaved, deleted, notSaved }: Omit<Stored, 'user'>) =>
+	new Map<string, ThemeDoc | undefined>([
+		...themes
+			.filter((t) => unsaved.includes(t.id) || Object.hasOwn(notSaved, t.id))
+			.map((t): [string, ThemeDoc] => [t.id, t]),
+		...deleted.map((id): [string, undefined] => [id, undefined])
+	]);
+
 /** How long a change waits before it is saved, at most: longer while the editor is open. */
 export const SAVE_DELAY = { editing: 1000, idle: 500 };
 
@@ -132,9 +141,9 @@ class ThemesState {
 		this.list = stored.themes;
 		this.#unsaved = new Set(stored.unsaved);
 		this.#deleted = new Set(stored.deleted);
-		this.#wrote = new Set([...stored.unsaved, ...stored.deleted]);
 		this.notSaved = stored.notSaved;
 		this.#owner = stored.user;
+		this.#wrote = waiting(stored);
 		openText({ save: () => this.#leave(), leaving: true });
 	}
 
@@ -148,29 +157,51 @@ class ThemesState {
 		return this.#unsaved.has(id);
 	}
 
-	/** The themes this window wrote down as changed and not sent. */
-	#wrote = new Set<string>();
-	#write() {
+	/** What this window last wrote down of those the server does not have. */
+	#wrote = new Map<string, ThemeDoc | undefined>();
+	/** What the server does not have as this window has it. */
+	#mine = (): Omit<Stored, 'user'> => ({
+		themes: this.list,
+		unsaved: [...this.#unsaved],
+		deleted: [...this.#deleted],
+		notSaved: this.notSaved
+	});
+
+	/**
+	 * Takes up what another window did to themes after this one wrote, and the server has not
+	 * heard: that is the later, which this window neither sends nor writes over, but for the
+	 * theme that is `changed` in it now. Returns what is to be written.
+	 */
+	#withTheirs(changed?: string): Omit<Stored, 'user'> {
+		const had = read();
+		if (!this.#user || had.user !== this.#user) return this.#mine();
+		const theirs = [...waiting(had)].filter(
+			([id, is]) =>
+				id !== changed && !(this.#wrote.has(id) && same(is ?? null, this.#wrote.get(id) ?? null))
+		);
+		for (const [id, doc] of theirs) {
+			this.#unsaved.delete(id);
+			this.#deleted.delete(id);
+			if (doc) this.#replace(doc);
+			else this.#drop(id);
+			if (Object.hasOwn(had.notSaved, id))
+				this.notSaved = { ...this.notSaved, [id]: had.notSaved[id] };
+			else this.#saved(id);
+		}
+		const isTheirs = (id: string) => theirs.some(([t]) => t === id);
+		const { unsaved, deleted, ...all } = this.#mine();
+		return {
+			...all,
+			unsaved: [...unsaved, ...had.unsaved.filter(isTheirs)],
+			deleted: [...deleted, ...had.deleted.filter(isTheirs)]
+		};
+	}
+
+	#write(changed?: string) {
+		const all = this.#withTheirs(changed);
 		try {
-			// What another window changed and has not sent yet stays as that one wrote it.
-			const had = read();
-			const now = new Set([...this.#unsaved, ...this.#deleted]);
-			const isTheirs = (id: string) =>
-				!!this.#user && had.user === this.#user && !this.#wrote.has(id) && !now.has(id);
-			const changed = had.unsaved.filter(isTheirs);
-			const gone = had.deleted.filter(isTheirs);
-			const stored: Stored = {
-				themes: [
-					...this.list.filter((t) => ![...changed, ...gone].includes(t.id)),
-					...had.themes.filter((t) => changed.includes(t.id))
-				],
-				unsaved: [...this.#unsaved, ...changed],
-				deleted: [...this.#deleted, ...gone],
-				notSaved: this.notSaved,
-				user: this.#owner
-			};
-			this.#wrote = now;
-			localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+			localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...all, user: this.#owner }));
+			this.#wrote = waiting(this.#mine());
 		} catch {
 			// private mode or storage blocked: themes last for this visit
 		}
@@ -208,7 +239,7 @@ class ThemesState {
 		this.#deleted.delete(copy.id);
 		if (this.#user) this.#owner = this.#user;
 		this.#waiting = false;
-		this.#write();
+		this.#write(copy.id);
 		this.#schedule(copy.id, this.editing ? SAVE_DELAY.editing : SAVE_DELAY.idle);
 	}
 
@@ -224,7 +255,7 @@ class ThemesState {
 		this.#deleted.add(id);
 		if (this.#user) this.#owner = this.#user;
 		this.#waiting = false;
-		this.#write();
+		this.#write(id);
 		this.#schedule(id, 0);
 		return () => {
 			if (doc) this.put(doc);
@@ -298,6 +329,7 @@ class ThemesState {
 	 */
 	#leave() {
 		if (!this.#user || this.#waiting) return;
+		this.#withTheirs();
 		const going = (id: string) => ({ params: { path: { themeId: id } }, keepalive: true });
 		for (const id of this.#deleted)
 			call(api.DELETE('/me/themes/{themeId}', going(id))).catch(() => {});
@@ -408,6 +440,7 @@ class ThemesState {
 	/** Sends everything waiting, one theme after another. */
 	async flush() {
 		this.#waiting = false;
+		this.#withTheirs();
 		for (const id of [...this.#unsaved, ...this.#deleted]) {
 			clearTimeout(this.#timers.get(id));
 			this.#timers.delete(id);

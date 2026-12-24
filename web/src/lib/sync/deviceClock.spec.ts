@@ -1,7 +1,7 @@
 // The clock that the windows of one browser share.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { uuid } from '../uuid';
-import { DeviceClock, isFrom } from './deviceClock';
+import { DeviceClock, instead, isFrom } from './deviceClock';
 import { HLC_PATTERN } from './hlc';
 import type { Op } from './replica.svelte';
 
@@ -243,6 +243,87 @@ describe('a clock that is wrong', () => {
 		ops.push(write(clock));
 		hears(clock);
 		expect(ops.map((op) => ms(clock.asSent(op).hlc))).toEqual([1000, 2000, 3000]);
+	});
+
+	it.each([6, 50])(
+		'that jumps %i seconds ahead and is set right dates nothing ahead after',
+		(n) => {
+			const clock = new DeviceClock();
+			const other = new DeviceClock();
+			hears(clock);
+			write(other);
+			off = n * 1000;
+			const ahead = write(clock);
+			off = 0;
+			hears(clock);
+			// The same field, one that takes its place, and anything else, in each window.
+			const same = write(clock, ahead.hlc);
+			const [here, there] = [write(clock), write(other)];
+			const opened = new DeviceClock();
+			opened.observe(ahead.hlc);
+			const later = write(opened);
+			expect([here, there, later].map((op) => ms(op.hlc))).toEqual([4000, 5000, 6000]);
+			expect(same.hlc > ahead.hlc).toBe(true);
+			const sent = [ahead, same].map((op) => ms(clock.asSent(op).hlc));
+			expect(sent).toEqual([2000, 3000]);
+			expect(new Set([ahead, same, here, there, later].map((op) => op.hlc)).size).toBe(5);
+		}
+	);
+
+	it('that was ahead dates what is written next after all before it, in the same moment too', () => {
+		for (let i = 0; i < 20; i++) {
+			const [clock, other] = [new DeviceClock(), new DeviceClock()];
+			hears(clock);
+			off = 50_000;
+			const before = clock.tick();
+			const made = clock.mark();
+			off = 0;
+			hears(clock);
+			const [one, two] = [clock.tick(), other.tick()];
+			expect(one > clock.meant(before, made)).toBe(true);
+			expect(two > one).toBe(true);
+		}
+	});
+
+	describe('that was ahead, and typing that takes the place of what was typed then', () => {
+		const LATER = `${real + 40_000}-0000-elsewhere`;
+		/** The first save with a clock ahead, and the one that takes its place with a right one. */
+		function typing(after: string, sendsFirst: (clock: DeviceClock, op: Op) => string | void) {
+			const clock = new DeviceClock();
+			hears(clock);
+			off = 50_000;
+			const first = write(clock, after);
+			off = 0;
+			hears(clock);
+			const next = write(clock, first.hlc);
+			next.made = instead(next.made, first.made);
+			const sent = sendsFirst(clock, first);
+			return [clock.asSent(next).hlc, sent ?? ''];
+		}
+
+		it('is dated when it was made', () => {
+			expect(ms(typing('', () => {})[0])).toBe(2000);
+		});
+
+		it('still comes after what the first took the place of', () => {
+			const [next] = typing(LATER, () => {});
+			expect(next > LATER).toBe(true);
+			expect(ms(next)).toBeLessThan(41_000);
+		});
+
+		it.each([
+			['this window', false],
+			['another', true]
+		])('comes after the first, when %s was sending that already', (_, another) => {
+			const [next, first] = typing(LATER, (clock, op) => {
+				const as = (another ? new DeviceClock() : clock).asSent(op).hlc;
+				if (another) clock.wasSent(op.hlc, as);
+				return as;
+			});
+			expect(first > LATER).toBe(true);
+			expect(next > first).toBe(true);
+			expect(ms(next)).toBeLessThan(41_000);
+		});
 	});
 
 	it('sends what follows someone 50 seconds ahead as it is', () => {

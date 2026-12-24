@@ -209,3 +209,42 @@ it.each([480, -480])(
 		expect(await local.outbox.count()).toBe(0);
 	}
 );
+
+it.each([
+	['as another edit', false],
+	['as typing that goes on', true]
+])(
+	'that was 50 seconds ahead for a moment does not win over what is written later elsewhere, %s',
+	async (_, typing) => {
+		const type = (title: string) => engine.mutate(ws, 'note', 's', { title }, { typing });
+		await engine.flush();
+		isDown = true;
+		off = 50_000;
+		await type('Green');
+		await engine.unsent();
+		off = 0;
+		deviceClock.learn(real(), Date.now());
+		await type('Green shed');
+		// On the phone, ten seconds after.
+		write({ hlc: at(real() + 10_000), fields: { title: 'Harbor' } });
+		isDown = false;
+		await engine.flush();
+		await engine.pull(ws);
+		expect([note.values.title, here().values.title]).toEqual(['Harbor', 'Harbor']);
+		expect(await local.outbox.count()).toBe(0);
+	}
+);
+
+it('that was ahead when a note was made does not let undo take what is written in it after', async () => {
+	await engine.flush();
+	isDown = true;
+	off = 50_000;
+	await engine.mutate(ws, 'note', 'n', { subnotebook_id: 'p', sort_key: 'a1' });
+	await engine.unsent();
+	off = 0;
+	deviceClock.learn(real(), Date.now());
+	const words = { note_id: 'n', data: '', deleted_at: null };
+	await engine.mutate(ws, 'note_update', 'u', words, { undoable: false });
+	expect(await engine.undo()).toBe(false);
+	expect(engine.replica(ws)!.note('n')?.deletedAt).toBeNull();
+});

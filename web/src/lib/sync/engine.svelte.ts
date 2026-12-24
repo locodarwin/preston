@@ -18,7 +18,8 @@ import * as journal from './journal';
 import { draftsOf, type CommentDraft } from './commentDrafts';
 import { saveTyping } from './openTexts';
 import { DEFAULTS, SYNC_SCHEMA, type Entity, type Values } from './entities';
-import { deviceClock, rightNow } from './deviceClock';
+import { deviceClock, instead, rightNow } from './deviceClock';
+import type { Made } from './hlc';
 import { sayNoRoom } from './noRoom';
 import { onePush, PUSH_BATCH, upgrade } from './outbox';
 import { follow } from './follow';
@@ -534,22 +535,26 @@ class SyncEngine {
 	 * Writes what is owed, and how far the copy goes with it. Another window may have
 	 * written more than this one has heard of. So only what is newer goes into a row, and
 	 * where the copy here goes further already, it stays at that, and no row comes
-	 * back that has been taken out of it.
+	 * back that has been taken out of it. Returns how far the copy had come, or nothing
+	 * when another window deleted it: some rows are no copy, so none are written then.
 	 */
-	async #store(ws: string, to?: Meta) {
+	async #store(ws: string, to?: Meta): Promise<Meta | undefined> {
 		const replica = this.replicas.get(ws);
 		const { rows, meta, outbox, takenBack } = local;
 		const epoch = this.#epoch.get(ws);
 		const at = to?.seq ?? this.#seq.get(ws) ?? 0;
+		let had: Meta | undefined;
 		await this.#paid(ws, async (owed) => {
 			await local.transaction('rw', rows, meta, outbox, takenBack, async () => {
 				if (owed.notes.size) await this.#clearNotes(ws, owed.notes, replica);
 				// Whichever window made them, the rows are put right as they are stored.
 				if (owed.back.length) await this.#takeBackStored(owed.back);
 				await this.#tellRefused(owed);
-				const had = await meta.get(ws);
+				had = await meta.get(ws);
 				const isAhead = !!had?.epoch && !!epoch && (had.epoch !== epoch || had.seq > at);
-				const keys = (replica ? owed.rows : []).map(([, [entity, id]]) => [ws, entity, id] as Key);
+				const keys = (replica && had ? owed.rows : []).map(
+					([, [entity, id]]) => [ws, entity, id] as Key
+				);
 				const stored = await rows.bulkGet(keys);
 				const put: StoredRow[] = [];
 				const out: Key[] = [];
@@ -566,9 +571,10 @@ class SyncEngine {
 				// What came between how far the stored copy goes and what this window has just heard
 				// is not in it, when another window put an older one there. Then it stays at that.
 				const isWhole = !to?.epoch || (this.#seq.get(ws) ?? 0) <= (had?.seq ?? 0);
-				if (to && !isAhead && isWhole) await meta.put(to);
+				if (had && to && !isAhead && isWhole) await meta.put(to);
 			});
 		});
+		return had;
 	}
 
 	/**
@@ -697,8 +703,10 @@ class SyncEngine {
 			const next = settled(row, t);
 			const isIn = next !== undefined;
 			if (t.redated) {
+				this.#clock.wasSent(t.edit.hlc, t.redated);
 				if (next) replica.apply(next);
-				for (const s of this.#undo) if (s.hlc === t.edit.hlc) s.hlc = t.redated;
+				for (const s of this.#undo)
+					if (s.hlc === t.edit.hlc) [s.hlc, s.made] = [t.redated, undefined];
 				return isIn;
 			}
 			if (!isIn && !(sure && t.lacking)) return false;
@@ -980,7 +988,10 @@ class SyncEngine {
 	async undo(): Promise<boolean> {
 		const last = this.#undo.at(-1);
 		if (!last) return false;
-		const steps = this.#undo.filter((s) => s.group === last.group);
+		// What was written since a clock that was ahead was set right is dated before them.
+		const steps = this.#undo
+			.filter((s) => s.group === last.group)
+			.map((s) => ({ ...s, hlc: this.#clock.meant(s.hlc, s.made) }));
 		if (writtenSince(steps, (ws) => this.replicas.get(ws))) return false;
 		return this.#undoGroup(last.group);
 	}
@@ -1116,7 +1127,8 @@ class SyncEngine {
 				const { row, op } = staged;
 				const now = Date.now();
 				const last = this.#undo.at(-1);
-				const made = { after: row.values, hlc: op.hlc, ...(opts.typing ? { typed: now } : {}) };
+				const typed = opts.typing ? { typed: now } : {};
+				const made = { after: row.values, hlc: op.hlc, made: op.made, ...typed };
 				if (opts.typing && goesOn(last, { ws, entity, id }, values, now)) Object.assign(last, made);
 				else this.#undo.push({ ws, entity, id, before, group, ...made });
 				this.#trimUndo();
@@ -1124,7 +1136,7 @@ class SyncEngine {
 			} else {
 				// Not undone itself, but part of the step, as the text of an import is.
 				const last = this.#undo.at(-1);
-				if (last?.group === group) last.hlc = staged.op.hlc;
+				if (last?.group === group) [last.hlc, last.made] = [staged.op.hlc, staged.op.made];
 			}
 			if (this.#samples.has(ws)) {
 				replica.apply(staged.row);
@@ -1148,7 +1160,7 @@ class SyncEngine {
 	}
 
 	/** The last save of a field being typed in. */
-	#typing: { field: string; opId: string; hlc: string } | null = null;
+	#typing: { field: string; opId: string; hlc: string; made?: Made } | null = null;
 
 	/**
 	 * The save that this one takes the place of, while someone types: a field is saved whole
@@ -1160,8 +1172,9 @@ class SyncEngine {
 		if (op.was || names.some((k) => typeof op.fields[k] !== 'string')) return undefined;
 		const field = [ws, op.entity, op.id, ...names].join('/');
 		const last = this.#typing;
-		this.#typing = { field, opId: op.opId, hlc: op.hlc };
 		const isLast = last?.field === field && names.every((k) => old?.clocks[k] === last.hlc);
+		if (isLast) op.made = instead(op.made, last.made);
+		this.#typing = { field, opId: op.opId, hlc: op.hlc, made: op.made };
 		return isLast ? last.opId : undefined;
 	}
 
@@ -1597,6 +1610,8 @@ class SyncEngine {
 			const result = results[i] as OpResult;
 			const isTaken = result.status !== 'rejected';
 			const as = redated.get(op.opId);
+			// What of it did not fit. The next pull brings the rest as it is.
+			if (isTaken && result.message) toasts.show(result.message);
 			if (isTaken && !as) continue;
 			const isLacking = !isTaken && result.code === 'not_allowed' && !result.row;
 			if (isLacking) lacking.add(op);
@@ -1725,10 +1740,16 @@ class SyncEngine {
 				);
 				if (this.replicas.get(ws) !== replica) return;
 				const away = note.changes.filter((c) => c.gone && c.entity === 'note').map((c) => c.id);
-				const take = () => this.#take(ws, replica, note, epoch, away);
+				let had: Meta | undefined;
+				const take = async () => void (had = await this.#take(ws, replica, note, epoch, away));
 				await (away.length ? this.#alone(take) : take());
-				this.#seq.set(ws, note.seq);
-				if (!note.more) break;
+				if (this.replicas.get(ws) !== replica) return;
+				// Another window deleted the copy: it is made again, whole.
+				if (!had) return await this.#bootstrap(ws);
+				// Or put an older one in its place: what came after that is asked for once more.
+				const isOlder = !!epoch && had.epoch === epoch && had.seq < after;
+				this.#seq.set(ws, isOlder ? had.seq : note.seq);
+				if (!isOlder && !note.more) break;
 			}
 			this.#online = true;
 			this.#pulled(ws);
@@ -1744,14 +1765,17 @@ class SyncEngine {
 		}
 	}
 
-	/** Takes in one answer to a pull, in the order it has, and how far it goes with it. */
+	/**
+	 * Takes in one answer to a pull, in the order it has, and how far it goes with it.
+	 * Returns how far the stored copy had come, as #store does.
+	 */
 	async #take(
 		ws: string,
 		replica: Replica,
 		note: { seq: number; changes: SyncChange[] },
 		epoch: string | undefined,
 		away: string[]
-	) {
+	): Promise<Meta | undefined> {
 		const kept = await this.#keepFrom(ws, new Set(away), replica);
 		// All of this in one turn: nothing is typed between what was kept and what goes.
 		const left: Row[] = [];
@@ -1774,8 +1798,9 @@ class SyncEngine {
 		this.#closed(ws, left, kept.words);
 		void this.keepComments();
 		const subnotebooks = $state.snapshot(this.#subnotebooks.get(ws));
-		await this.#store(ws, { ws, seq: note.seq, epoch, subnotebooks });
+		const had = await this.#store(ws, { ws, seq: note.seq, epoch, subnotebooks });
 		if (away.length) await this.#recount();
+		return had;
 	}
 
 	/**
@@ -1950,6 +1975,7 @@ class SyncEngine {
 					.map(({ op }) => op.id)
 			);
 			const held = here.filter((id) => !made.has(id));
+			const hadThen = this.#seq.get(ws) ?? 0;
 			const snap = await call(
 				api.GET('/notebooks/{notebookId}/sync/bootstrap', {
 					params: { path: { notebookId: ws }, query: { schema: SYNC_SCHEMA } }
@@ -1966,7 +1992,11 @@ class SyncEngine {
 			const was = replica.epoch;
 			const seq = this.#seq.get(ws) ?? 0;
 			// A lower number, when the database was put back by hand: the epoch is as it was.
-			const restored = !!was && (was !== snap.epoch || snap.seq < seq);
+			// Lower than when it was asked for: signed in again, a newer copy may have come while
+			// this one was on its way. What came with that is asked for once more.
+			const isLower = snap.seq < Math.min(seq, hadThen);
+			const restored = !!was && (was !== snap.epoch || isLower);
+			const isBehind = !restored && snap.seq < seq;
 			const m = restored ? await import('../recovered/restored') : null;
 			if (m) worked = m.sayWorking();
 			await this.#alone(async () => {
@@ -2062,6 +2092,7 @@ class SyncEngine {
 				this.onNotebooksChanged();
 				this.#scheduleFlush();
 			}
+			if (isBehind) void this.pull(ws);
 		} finally {
 			worked();
 			this.#busy--;

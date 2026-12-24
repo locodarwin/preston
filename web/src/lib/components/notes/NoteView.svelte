@@ -42,7 +42,8 @@
 		setNoteLock,
 		setNoteTemplate,
 		setNoteTitle,
-		setPicture
+		setPicture,
+		tagsLeftOut
 	} from '../../sync/notes';
 	import { toasts } from '../../toasts.svelte';
 	import { immersive } from '../../ui.svelte';
@@ -537,10 +538,11 @@
 		announce(`Added ${field.name}`);
 	}
 	function follow(t: NoteTemplate | null) {
+		const left = t ? tagsLeftOut(ws, currentId, t) : 0;
+		const said = t ? `This note uses the ${t.name} template` : 'This note uses no template';
+		const more = left ? `. ${left} of its tags ${left === 1 ? 'was' : 'were'} left out` : '';
 		return import('../../menus').then((m) =>
-			m.tracked(t ? `This note uses the ${t.name} template` : 'This note uses no template', () =>
-				setNoteTemplate(ws, currentId, t)
-			)
+			m.tracked(said + more, () => setNoteTemplate(ws, currentId, t))
 		);
 	}
 	function templateItems(): MenuItem[] {

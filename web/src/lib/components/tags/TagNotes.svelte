@@ -95,11 +95,28 @@
 			: plan.merges
 				? `Merged #${plan.from} into #${plan.to} on`
 				: `Renamed #${plan.from} to #${plan.to} on`;
-		const left = plan.kept
-			? `. ${howMany(plan.kept)} ${plan.kept === 1 ? 'was' : 'were'} left as before`
-			: '';
-		toasts.show(`${what} ${howMany(step.changed, plan.templates.size)}${left}`, {
+		const said = (refused = 0) => {
+			const kept = plan.kept + refused;
+			const left = kept ? `. ${howMany(kept)} ${kept === 1 ? 'was' : 'were'} left as before` : '';
+			return `${what} ${howMany(step.changed - refused, plan.templates.size)}${left}`;
+		};
+		const id = toasts.show(said(), {
 			onundo: () => void step.undo().then((ok) => (ok && plan.to ? back(plan) : refocus()))
+		});
+		// One that was locked on another device meanwhile is refused as it is sent, when this
+		// page may be gone: it is heard for as long as the message is there.
+		void step.done.then(() => {
+			let told = 0;
+			const stop = $effect.root(() => {
+				$effect(() => {
+					if (!toasts.items.some((t) => t.id === id)) return stop();
+					const refused = step.refused();
+					if (refused === told) return;
+					told = refused;
+					if (refused === step.changed && !plan.templates.size) toasts.dismiss(id);
+					else toasts.change(id, said(refused));
+				});
+			});
 		});
 		if (plan.to) void goOn(plan.to);
 		// Its button may have gone with the last note it was for.
