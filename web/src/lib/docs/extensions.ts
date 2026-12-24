@@ -200,8 +200,16 @@ export const lowlight = createLowlight(common);
  */
 export const SafeCodeBlock = CodeBlockLowlight.extend({
 	parseMarkdown(token, helpers) {
-		const node = this.parent!(token, helpers) as JSONContent;
-		return { ...node, attrs: { ...node.attrs, language: safeLanguage(token.lang) } };
+		// The package reads nothing from one whose first line is set in by a space or
+		// three, and its words would go with it.
+		// The reader takes the same spaces from the lines below only for a fence of backticks.
+		const set = /^( {1,3})~~~/.exec(token.raw ?? '')?.[1].length ?? 0;
+		const text = (token.text ?? '').replace(new RegExp(`^ {0,${set}}`, 'gm'), '');
+		return helpers.createNode(
+			'codeBlock',
+			{ language: safeLanguage(token.lang) },
+			text ? [helpers.createTextNode(text)] : []
+		);
 	},
 	renderHTML(props) {
 		const { node } = props;

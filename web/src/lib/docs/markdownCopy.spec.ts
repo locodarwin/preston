@@ -55,6 +55,18 @@ describe("a note's Markdown view", () => {
 		expect(words('1. Harbor\n2. Nets\n   ---\n\nEnd')).toEqual(['Harbor', 'Nets', 'End']);
 	});
 
+	it('keeps what was typed over a code block that is only begun, set in by a space or more', () => {
+		for (const [md, is] of [
+			['Tide\n\nNEW here\n\n  ```', 'Tide\n\nNEW here\n\n```\n\n```'],
+			['Tide\n\n ```\nNEW here', 'Tide\n\n```\nNEW here\n```'],
+			['Tide\n\n   ~~~\nNEW here\n   ~~~\n\nOut', 'Tide\n\n```\nNEW here\n```\n\nOut']
+		]) {
+			const y = noteOf('Tide');
+			new MarkdownCopy(y, schema).write(parse(md));
+			expect(read(y)).toBe(is);
+		}
+	});
+
 	it("leaves everyone's words in their lines on a long note, wherever it is changed", () => {
 		const line = (i: number) => `Line ${i} of the long note`;
 		// The note ends in an empty line, which its Markdown doesn't have.

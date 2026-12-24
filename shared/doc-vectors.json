@@ -1043,6 +1043,82 @@
 			}
 		},
 		{
+			"name": "code whose fence is set in by spaces",
+			"md": "Tide\n\n  ```js\n  const boats = 2;\n  ```\n\nOut",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "Tide"
+							}
+						]
+					},
+					{
+						"type": "codeBlock",
+						"attrs": {
+							"language": "js"
+						},
+						"content": [
+							{
+								"type": "text",
+								"text": "const boats = 2;"
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "Out"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "code of no words, set in",
+			"md": "Tide\n\n ```\n ```\n\n   ~~~ts\n    deep\n   ~~~",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "Tide"
+							}
+						]
+					},
+					{
+						"type": "codeBlock",
+						"attrs": {
+							"language": null
+						},
+						"content": []
+					},
+					{
+						"type": "codeBlock",
+						"attrs": {
+							"language": "ts"
+						},
+						"content": [
+							{
+								"type": "text",
+								"text": " deep"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
 			"name": "No. after a list",
 			"md": "1. one\n2. two\n\nNo. She would not.",
 			"json": {
@@ -13367,6 +13443,82 @@
 				]
 			},
 			"md": "e.g. the tide\n\nvs. the wind\n\nA. A. Milne wrote it.\n\nM. Dupont came.\n\nC. difficile"
+		},
+		{
+			"name": "read from code whose fence is set in by spaces",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "Tide"
+							}
+						]
+					},
+					{
+						"type": "codeBlock",
+						"attrs": {
+							"language": "js"
+						},
+						"content": [
+							{
+								"type": "text",
+								"text": "const boats = 2;"
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "Out"
+							}
+						]
+					}
+				]
+			},
+			"md": "Tide\n\n```js\nconst boats = 2;\n```\n\nOut"
+		},
+		{
+			"name": "read from code of no words, set in",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "Tide"
+							}
+						]
+					},
+					{
+						"type": "codeBlock",
+						"attrs": {
+							"language": null
+						},
+						"content": []
+					},
+					{
+						"type": "codeBlock",
+						"attrs": {
+							"language": "ts"
+						},
+						"content": [
+							{
+								"type": "text",
+								"text": " deep"
+							}
+						]
+					}
+				]
+			},
+			"md": "Tide\n\n```\n\n```\n\n```ts\n deep\n```"
 		},
 		{
 			"name": "read from No. after a list",

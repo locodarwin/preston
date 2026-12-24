@@ -80,6 +80,8 @@ const HAND: [string, string][] = [
 		'paragraphs beginning with short words and a dot',
 		'e.g. the tide\n\nvs. the wind\n\nA. A. Milne wrote it.\n\nM. Dupont came.\n\nC. difficile'
 	],
+	['code whose fence is set in by spaces', 'Tide\n\n  ```js\n  const boats = 2;\n  ```\n\nOut'],
+	['code of no words, set in', 'Tide\n\n ```\n ```\n\n   ~~~ts\n    deep\n   ~~~'],
 	['No. after a list', '1. one\n2. two\n\nNo. She would not.'],
 	['Mr. on the next line of an item', '1. one\nMr. Vale\n2. two'],
 	['No. inside an item', '1. one\n\n   No. She would not.\n2. two'],
