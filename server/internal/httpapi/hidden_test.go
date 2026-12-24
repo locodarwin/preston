@@ -220,7 +220,7 @@ func TestNoEndpointTellsOfWhatIsHidden(t *testing.T) {
 			}
 			entity := byParam[names[1][1]]
 			if entity == "" || b.subnotebook[entity] == "" {
-				if !slices.Contains([]string{"userId", "inviteId", "noteTemplateId", "notebookThemeId"}, names[1][1]) {
+				if !slices.Contains([]string{"userId", "inviteId", "noteTemplateId", "notebookThemeId", "importId"}, names[1][1]) {
 					t.Errorf("%s is not tried: nothing hidden for {%s}", path, names[1][1])
 				}
 				continue

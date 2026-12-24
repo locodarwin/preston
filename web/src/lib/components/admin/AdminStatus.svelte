@@ -1,5 +1,6 @@
 <script lang="ts">
 	import DatabaseBackup from '@lucide/svelte/icons/database-backup';
+	import FolderDown from '@lucide/svelte/icons/folder-down';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import type { Schemas } from '../../api/client';
 	import { formatClock, formatDate, formatTime } from '../../dates';
@@ -12,9 +13,12 @@
 		/** A backup was just asked for. */
 		busy?: boolean;
 		onbackup?: () => void;
+		/** An export was just asked for. */
+		exporting?: boolean;
+		onexport?: () => void;
 	}
 
-	let { status, busy = false, onbackup }: Props = $props();
+	let { status, busy = false, onbackup, exporting = false, onexport }: Props = $props();
 
 	const EMAIL: Record<Schemas['AdminStatus']['emailMode'], string> = {
 		smtp: 'Sent by SMTP',
@@ -38,6 +42,10 @@
 	// older than the newest error.
 	const failing = $derived(
 		!!backup?.lastErrorAt && (!backup.lastOkAt || backup.lastOkAt < backup.lastErrorAt)
+	);
+	const out = $derived(status.export);
+	const isExportFailing = $derived(
+		!!out?.lastErrorAt && (!out.lastOkAt || out.lastOkAt < out.lastErrorAt)
 	);
 	const behind = $derived(status.schema !== status.latestSchema);
 
@@ -180,6 +188,47 @@
 	{/if}
 </section>
 
+<section class="backups" aria-labelledby="exports-heading">
+	<h3 id="exports-heading">Export to a folder</h3>
+	{#if !out}
+		<p class="sub">
+			Off. Set PRESTON_EXPORT_DIR to a folder on the server, and Preston writes all the notes there
+			every day as Markdown files.
+		</p>
+	{:else}
+		{#if isExportFailing}
+			<p class="failed" role="status">
+				<TriangleAlert size={16} aria-hidden="true" />
+				<span>The last export failed {relative(out.lastErrorAt ?? '')}: {out.lastError}</span>
+			</p>
+		{/if}
+		<p>
+			{#if out.lastOkAt}
+				Last exported {relative(out.lastOkAt)} <span class="sub">{when(out.lastOkAt)}</span>
+			{:else}
+				Nothing has been exported yet.
+			{/if}
+		</p>
+		{#if out.lastOkAt && out.missing}
+			<p>
+				{out.missing.toLocaleString('en-US')}
+				{out.missing === 1 ? 'file is' : 'files are'} missing on the server and could not be exported.
+			</p>
+		{/if}
+		<p class="sub">
+			Every day from {formatTime(`${out.hour}:00`)} UTC, to <span class="url">{out.dir}</span> on
+			the server. The last {out.keep} are kept{out.kept.length
+				? `; ${out.kept.length} there now`
+				: ''}. They have what this Preston's admins see, and no one else's private notes.
+		</p>
+		<div>
+			<Button onclick={() => onexport?.()} disabled={exporting}>
+				<FolderDown size={16} />{exporting ? 'Exporting…' : 'Export now'}
+			</Button>
+		</div>
+	{/if}
+</section>
+
 <style>
 	.update {
 		display: block;
@@ -236,6 +285,9 @@
 	}
 	dd .sub {
 		display: block;
+	}
+	.backups + .backups {
+		margin-top: var(--space-5);
 	}
 	.backups {
 		display: grid;

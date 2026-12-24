@@ -27,6 +27,7 @@ const LEFTOVER = new RegExp(
 		'novels?',
 		'novelists?',
 		'writers?',
+		'in the story',
 		'co ?authors?',
 		'writing (?:sub ?)?notebooks?',
 		'sub ?pages?',
@@ -53,6 +54,12 @@ const ALLOWED: { why: string; in?: RegExp; words: RegExp }[] = [
 		why: "that app's wiki, and [[wiki links]], as an import reads them",
 		in: /^web\/src\/lib\/(?:import|components\/exchange)\//,
 		words: /wikis?/gi
+	},
+	{
+		why: 'the apps that notes are imported from, and what those call things',
+		in: /^web\/src\/lib\/import\/(?:daphne|mila|kinds|index|sources\.spec)\.ts$|^web\/src\/lib\/components\/exchange\/ImportDialog\.svelte$|^web\/src\/lib\/help\/(?:topics\/import-and-export\.svelte|index\.ts)$/,
+		words:
+			/daphne|\bwikis?\b|\bproject_id\b|\bprojects?\b|\blibrary\b|\bbooks?\b|\bcompendium\b|\bmanuscript\b|kind: "scene"|\bpage[_-](?:attachments?|drawings?|comments?|id)\b/gi
 	},
 	{
 		why: "Playwright's projects",
@@ -124,7 +131,8 @@ it('finds a word in every way a name is written', () => {
 		'/projects/x',
 		'ProjectRole',
 		'page_id',
-		'My Writing Notebook'
+		'My Writing Notebook',
+		'Date in the story'
 	])
 		expect(leftover('a.ts', text), text).toBeTruthy();
 	for (const text of ['notebook_id', 'projected', 'the page', 'bookmark', 'rewrite', 'miniseries'])

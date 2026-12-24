@@ -84,6 +84,11 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 			return readOnly
 		}
 		return ""
+	case collection == "export":
+		if !read || len(parts) != 3 {
+			return closed
+		}
+		return ""
 	case collection == "tags":
 		if !read || len(parts) != 3 {
 			return closed

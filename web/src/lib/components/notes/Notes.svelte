@@ -40,7 +40,7 @@
 	import { makeNote } from '../../sync/unmade';
 	import { toasts } from '../../toasts.svelte';
 	import { under } from '../../tree';
-	import { typing } from '../../ui.svelte';
+	import { typing, ui } from '../../ui.svelte';
 	import Button from '../Button.svelte';
 	import EmptyState from '../EmptyState.svelte';
 	import FileText from '@lucide/svelte/icons/file-text';
@@ -634,10 +634,13 @@
 	}
 	/** What else is done to a note, the same in its row's menu and in its own. */
 	function more(p: Note): MenuItem[] {
-		const fave = replica?.isLive(p.id) ? [favorite(p)] : [];
-		if (days || !mayEdit(ws, p.subnotebookId)) return fave;
+		const always: MenuItem[] = [
+			...(replica?.isLive(p.id) ? [favorite(p)] : []),
+			{ id: 'export', label: 'Export…', run: () => exportNotes([p]) }
+		];
+		if (days || !mayEdit(ws, p.subnotebookId)) return always;
 		return [
-			...fave,
+			...always,
 			{
 				id: 'pin',
 				label: p.pinnedAt ? 'Unpin' : 'Pin to the top',
@@ -666,6 +669,12 @@
 				: { id: 'archive', label: 'Archive', run: () => archive([p]) }
 		];
 	}
+	const exportNotes = (what: Note[]) =>
+		ui.exportFrom({
+			ws,
+			name: what.length === 1 ? noteTitle(what[0]) : plural(what.length),
+			noteIds: what.map((n) => n.id)
+		});
 	/** Keeps a note at hand in the left pane, or no longer (menus.ts has it for the rest). */
 	const favorite = (p: Note): MenuItem => ({
 		id: 'favorite',
@@ -716,6 +725,7 @@
 									merge: () => (merging = notes.filter((n) => picking.has(n.id))),
 									archive: () => archive(picking.picked)
 								},
+						export: () => exportNotes(picking.picked),
 						remove: () => remove(picking.picked),
 						clear: picking.clear
 					})

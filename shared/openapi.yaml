@@ -28,7 +28,7 @@ info:
     in Settings, API tokens, and sent as Authorization: Bearer <token>. It
     acts as its owner, read only or read and write, in one notebook or
     all of theirs. It reaches the rows below with a note's versions and
-    attachments, note-moves, tags, tag-changes, and files' bytes; and, to read only, GET /me, GET /notebooks, a notebook and its people,
+    attachments, note-moves, tags, tag-changes, export, and files' bytes; and, to read only, GET /me, GET /notebooks, a notebook and its people,
     members and trash. Anything else (the rest of /me among it) answers
     403 token_not_allowed, and a token that is not valid answers 401
     invalid_token.
@@ -2310,6 +2310,134 @@ paths:
         "304": { description: Unchanged since the ETag sent in If-None-Match. }
         default: { $ref: "#/components/responses/Error" }
 
+  /notebooks/{notebookId}/export:
+    get:
+      tags: [sync]
+      operationId: exportNotebook
+      description: >-
+        All of a notebook that you see, or a subnotebook, or some notes with those under them, as one
+        .zip: every note as a Markdown file, in folders as the notes are, with its pictures and files
+        beside it, and preston.json with all that Markdown can't hold. POST .../imports takes it, here
+        or in another Preston. Of what is one person's alone (their Unfiled, their saved searches)
+        only yours is in it. What is in the trash is not.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - name: subnotebook
+          in: query
+          description: Only this subnotebook.
+          schema: { type: string }
+        - name: note
+          in: query
+          description: Only these notes, and those under them.
+          schema: { type: array, maxItems: 200, items: { type: string } }
+        - name: history
+          in: query
+          description: Whether the earlier versions of the notes and files go along.
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: The .zip. If it can't be finished the connection breaks off.
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/imports:
+    post:
+      tags: [sync]
+      operationId: startImport
+      description: >-
+        Takes an export from Preston (GET .../export) and says what an import of it into the notebook
+        would make. Nothing is made yet: POST .../imports/{importId} makes it. The file is kept for a
+        day.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                subnotebook: { type: string, description: The subnotebook it is to go into, sent before the file. }
+                file: { type: string, format: binary }
+      responses:
+        "201":
+          description: Taken, and not imported yet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StartedImport" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/imports/{importId}:
+    post:
+      tags: [sync]
+      operationId: makeImport
+      description: >-
+        Makes an import, all of it or nothing. Everything in it gets a new ID, and what in it leads to
+        something else in it leads to the new one. The rows arrive by sync.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/ImportId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportInto" }
+      responses:
+        "200":
+          description: Made.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MadeImport" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [sync]
+      operationId: dropImport
+      description: Lets go of a file that is not to be imported after all.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/ImportId" }
+      responses:
+        "204": { description: Gone. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/imports/{importId}/look:
+    post:
+      tags: [sync]
+      operationId: lookAtImport
+      description: Says what an import would make in another place or in another way, and makes nothing.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/ImportId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportInto" }
+      responses:
+        "200":
+          description: What it would make.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportLook" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/imports/{importId}/undo:
+    post:
+      tags: [sync]
+      operationId: undoImport
+      description: >-
+        Takes an import back: what it made goes to the trash, and what it changed is as it was, but for
+        what has been changed again since. For whoever imported it, for 30 days.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/ImportId" }
+      responses:
+        "204": { description: Taken back. }
+        default: { $ref: "#/components/responses/Error" }
+
   /notebooks/{notebookId}/file-uploads:
     post:
       tags: [sync]
@@ -2808,6 +2936,17 @@ paths:
       description: >-
         Queues a backup now, beside the nightly ones. It is made in the
         background; the status shows it once it is done.
+      responses:
+        "202": { description: Queued. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/exports:
+    post:
+      tags: [admin]
+      operationId: requestExport
+      description: >-
+        Queues an export of the notes to the folder on the server now, beside the daily ones
+        (PRESTON_EXPORT_DIR). The status shows it once it is done.
       responses:
         "202": { description: Queued. }
         default: { $ref: "#/components/responses/Error" }
@@ -4946,6 +5085,7 @@ components:
     InviteId: { name: inviteId, in: path, required: true, schema: { type: string } }
     SessionId: { name: sessionId, in: path, required: true, schema: { type: string } }
     PasskeyId: { name: passkeyId, in: path, required: true, schema: { type: string } }
+    ImportId: { name: importId, in: path, required: true, schema: { type: string } }
     AttachmentId: { name: attachmentId, in: path, required: true, schema: { type: string } }
     NotificationId: { name: notificationId, in: path, required: true, schema: { type: string } }
     SubnotebookId: { name: subnotebookId, in: path, required: true, schema: { type: string } }
@@ -5551,6 +5691,55 @@ components:
             name: { type: string, description: "The provider's name for the person." }
             person: { type: string, description: "Who that is on this Preston; empty for nobody." }
             mustUse: { type: boolean, description: "The address is at one of the domains tried." }
+    ImportInto:
+      type: object
+      properties:
+        subnotebook: { type: string, description: "The subnotebook that takes all of it. Without one its subnotebooks come beside those of the notebook, and what is in none comes to your Unfiled." }
+        update: { type: boolean, description: "Whether to change what an earlier import made, or what the export was made of, rather than to make all of it again. Nothing written here later is overwritten, and a note that says something else altogether stays, with the other beside it." }
+    StartedImport:
+      type: object
+      required: [id, look]
+      properties:
+        id: { type: string }
+        look: { $ref: "#/components/schemas/ImportLook" }
+    MadeImport:
+      type: object
+      required: [notes]
+      properties:
+        notes: { type: integer, description: How many notes it made or changed. }
+        first: { type: string, description: The ID of one of them. }
+    ImportLook:
+      type: object
+      required: [what, name, by, made, new, changed, same, beside, known, tree, more, notices, bytes]
+      properties:
+        what: { type: string, enum: [notebook, subnotebook, notes], description: What the export is of. }
+        name: { type: string }
+        by: { type: string, description: The name of whoever made it. }
+        made: { type: string, format: date-time }
+        new:
+          type: object
+          description: "How many it would make of each kind of thing, by the names sync has for them."
+          additionalProperties: { type: integer }
+        changed: { type: integer, description: How many notes that are here would change. }
+        same: { type: integer, description: How many things are here as they are in the export. }
+        beside: { type: integer, description: How many notes would come beside one that says something else. }
+        known: { type: boolean, description: Whether notes of it are here already. }
+        tree:
+          type: array
+          description: The subnotebooks and notes as they would be, 500 at most.
+          items:
+            type: object
+            required: [kind, name, icon, color, depth, state]
+            properties:
+              kind: { type: string, enum: [subnotebook, unfiled, note] }
+              name: { type: string }
+              icon: { type: string }
+              color: { type: string }
+              depth: { type: integer }
+              state: { type: string, enum: [new, changed, same] }
+        more: { type: integer, description: How many more there are than the tree shows. }
+        notices: { type: array, items: { type: string }, description: "What can't come along, in words." }
+        bytes: { type: integer, format: int64, description: How large the files are that it would add. }
     MadeNote:
       type: object
       required: [id]
@@ -6176,6 +6365,19 @@ components:
           description: Every backup kept, newest first.
           items: { $ref: "#/components/schemas/Backup" }
 
+    ExportStatus:
+      type: object
+      required: [dir, hour, keep, missing, kept]
+      properties:
+        dir: { type: string, description: The folder on the server that takes the exports (PRESTON_EXPORT_DIR). }
+        hour: { type: integer, description: "The hour of the daily export, UTC." }
+        keep: { type: integer, description: How many are kept. }
+        lastOkAt: { type: string, format: date-time }
+        lastError: { type: string }
+        lastErrorAt: { type: string, format: date-time }
+        missing: { type: integer, description: "How many files the last one left out, for they are not on the disk." }
+        kept: { type: array, items: { type: string }, description: "The folders of those that are kept, newest first." }
+
     DesktopCode:
       type: object
       required: [code]
@@ -6200,6 +6402,7 @@ components:
         baseUrl: { type: string }
         users: { type: integer, description: "Accounts on the instance, deleted ones left out." }
         backup: { $ref: "#/components/schemas/BackupStatus" }
+        export: { $ref: "#/components/schemas/ExportStatus" }
         update: { $ref: "#/components/schemas/UpdateNotice" }
 
     UpdateNotice:
