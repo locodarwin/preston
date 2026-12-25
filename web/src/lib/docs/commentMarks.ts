@@ -16,6 +16,7 @@ import {
 } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
 import { DRAFT, REDRAW_PINS, type CommentPins, type Pin } from './commentPins.svelte';
+import { pinnedBy } from '../livetext/kept';
 import { revealInFolds } from './folds';
 
 const commentMarks = new PluginKey<Drawn>('commentMarks');
@@ -219,6 +220,8 @@ export const CommentMarks = Extension.create<{ pins: CommentPins | null }>({
 					}
 				},
 				view: (view) => {
+					const doc = ySyncPluginKey.getState(view.state)?.binding?.doc;
+					if (doc) pinnedBy(doc, () => pins.all());
 					const first = commentMarks.getState(view.state);
 					if (first) publish(first, pins);
 					return {

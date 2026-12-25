@@ -38,6 +38,9 @@ export class CommentPins {
 	/** Whether the text has been drawn, so order and gone can be believed. */
 	ready = $state(false);
 
+	/** All that is pinned to the note's words, resolved threads too; null while it is not known. */
+	all: () => string[] | null = () => null;
+
 	/** Starts a thread on the selection; set while the editor is open. */
 	begin: (() => boolean) | null = null;
 	/** Brings a thread's words into view; set while the editor is open. */

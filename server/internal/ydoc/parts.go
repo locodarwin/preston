@@ -172,6 +172,11 @@ func (r *partReader) item(info byte) {
 			r.str() // parentSub
 		}
 	}
+	r.content(info)
+}
+
+// content skips what an item holds.
+func (r *partReader) content(info byte) {
 	switch info & 0x1f {
 	case 1: // deleted
 		r.uint()

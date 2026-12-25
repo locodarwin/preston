@@ -7,6 +7,7 @@
 // be gone, nowhere else in the note may change, and both must see the same. An Enter
 // anywhere while the two texts are still there writes that line again, and can double it too.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { undo as tiptapUndo } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
 import { writeText } from '../livetext/write';
 import { receive, type Ours } from '../sync/lost';
@@ -381,65 +382,71 @@ describe('the editor and the live document', () => {
 		}
 	});
 
-	it('lose no line to an Undo while someone else writes, in a note with a history', () => {
-		const lines = ['aa ab ac', 'ba bb bc', 'ca cb', 'ea eb', 'fa fb fc'];
-		const start = (h: Headless, n: number) => {
-			const at: number[] = [];
-			h.editor.state.doc.descendants((node, pos) => {
-				if (node.isTextblock && node.childCount) at.push(pos + 1);
-			});
-			return at[n % at.length];
-		};
-		for (let seed = 1; seed <= 12; seed++) {
-			const d = dice(seed);
-			let state: Uint8Array | null = null;
-			const open = (id: number) => {
-				const doc = new Y.Doc();
-				doc.clientID = id;
-				if (state) Y.applyUpdate(doc, state);
-				return headless(doc);
+	it.each([
+		['this version', (h: Headless) => h.press('Mod-z')],
+		['one from before it', (h: Headless) => tiptapUndo(h.editor.state)]
+	])(
+		'lose no line to an Undo in %s while someone else writes, in a note with a history',
+		(_, undo) => {
+			const lines = ['aa ab ac', 'ba bb bc', 'ca cb', 'ea eb', 'fa fb fc'];
+			const start = (h: Headless, n: number) => {
+				const at: number[] = [];
+				h.editor.state.doc.descendants((node, pos) => {
+					if (node.isTextblock && node.childCount) at.push(pos + 1);
+				});
+				return at[n % at.length];
 			};
-			for (let session = 0; session < 8; session++) {
-				const h = open(100 + session);
-				if (state) {
-					h.editor.commands.toggleHeading({ level: 2 });
-					h.editor.commands.setTextSelection(start(h, d.upTo(5)));
-					h.editor.commands.toggleHeading({ level: 2 });
-					h.editor.commands.toggleBulletList();
-				} else h.editor.commands.setContent({ type: 'doc', content: lines.map(p) });
-				state = Y.encodeStateAsUpdate(h.doc);
-				h.close();
-			}
-			const [a, b] = [open(1), open(2)];
-			a.editor.commands.setTextSelection(start(a, d.upTo(5)) + 2);
-			a.press('Enter');
-			a.type('w ');
-			a.editor.commands.setTextSelection(start(a, 1 + d.upTo(4)));
-			a.type(' ');
-			a.editor.commands.setTextSelection(a.editor.state.selection.from - 1);
-			if (!a.press('Backspace')) a.editor.commands.joinBackward();
-			b.editor.commands.setTextSelection(start(b, d.upTo(5)));
-			b.editor.commands.toggleHeading({ level: 3 });
-			b.undo.stopCapturing();
-			b.press('Mod-z');
-			let told = '';
-			// Each hears all of the other, and then what came of that.
-			for (let i = 0; i < 4; i++) {
-				const sent = [b, a].map((h) => Y.encodeStateAsUpdate(h.doc));
-				for (const [n, h] of [a, b].entries()) {
-					const is = (client: number) => client === h.doc.clientID;
-					for (const { text } of receive(h.doc, sent[n], 'heard', { is, send: () => {} }))
-						told += text;
+			for (let seed = 1; seed <= 12; seed++) {
+				const d = dice(seed);
+				let state: Uint8Array | null = null;
+				const open = (id: number) => {
+					const doc = new Y.Doc();
+					doc.clientID = id;
+					if (state) Y.applyUpdate(doc, state);
+					return headless(doc);
+				};
+				for (let session = 0; session < 8; session++) {
+					const h = open(100 + session);
+					if (state) {
+						h.editor.commands.toggleHeading({ level: 2 });
+						h.editor.commands.setTextSelection(start(h, d.upTo(5)));
+						h.editor.commands.toggleHeading({ level: 2 });
+						h.editor.commands.toggleBulletList();
+					} else h.editor.commands.setContent({ type: 'doc', content: lines.map(p) });
+					state = Y.encodeStateAsUpdate(h.doc);
+					h.close();
 				}
+				const [a, b] = [open(1), open(2)];
+				a.editor.commands.setTextSelection(start(a, d.upTo(5)) + 2);
+				a.press('Enter');
+				a.type('w ');
+				a.editor.commands.setTextSelection(start(a, 1 + d.upTo(4)));
+				a.type(' ');
+				a.editor.commands.setTextSelection(a.editor.state.selection.from - 1);
+				if (!a.press('Backspace')) a.editor.commands.joinBackward();
+				b.editor.commands.setTextSelection(start(b, d.upTo(5)));
+				b.editor.commands.toggleHeading({ level: 3 });
+				b.undo.stopCapturing();
+				undo(b);
+				let told = '';
+				// Each hears all of the other, and then what came of that.
+				for (let i = 0; i < 4; i++) {
+					const sent = [b, a].map((h) => Y.encodeStateAsUpdate(h.doc));
+					for (const [n, h] of [a, b].entries()) {
+						const is = (client: number) => client === h.doc.clientID;
+						for (const { text } of receive(h.doc, sent[n], 'heard', { is, send: () => {} }))
+							told += text;
+					}
+				}
+				for (const h of [a, b])
+					for (const line of lines)
+						for (const word of line.split(' '))
+							expect((h.text() + told).replace(/\s/g, ''), `seed ${seed}: ${word}`).toContain(word);
+				a.close();
+				b.close();
 			}
-			for (const h of [a, b])
-				for (const line of lines)
-					for (const word of line.split(' '))
-						expect((h.text() + told).replace(/\s/g, ''), `seed ${seed}: ${word}`).toContain(word);
-			a.close();
-			b.close();
 		}
-	});
+	);
 
 	it('grow by little with an Undo, however much was ever deleted in the note', () => {
 		const { a, b, pass } = two(0);

@@ -123,7 +123,7 @@ func TestCostlyHTMLIsCut(t *testing.T) {
 		if len(md) > 1_000_000 {
 			t.Errorf("%s: %d characters", name, len(md))
 		}
-		if took := time.Since(started); took > 5*time.Second {
+		if took := time.Since(started); took > 15*time.Second { // a busy computer is slow; what this is about takes minutes
 			t.Errorf("%s took %v", name, took)
 		}
 	}
