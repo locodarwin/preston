@@ -228,6 +228,16 @@ export async function wipeLocal(stays: (p: Waits) => boolean = () => false): Pro
 	}
 }
 
+/** Whether any of a copy is here, of whoever. */
+export const hasRows = async (): Promise<boolean> => {
+	try {
+		return (await local.meta.count()) + (await local.rows.count()) > 0;
+	} catch {
+		// Storage blocked: there is none.
+		return false;
+	}
+};
+
 /** Each edit once: one on its way from the journal can be in both. */
 export function once(edits: Pending[]): Pending[] {
 	return [...new Map(edits.map((p) => [p.op.opId, p])).values()];

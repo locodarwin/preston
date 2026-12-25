@@ -49,6 +49,7 @@ import { shownName } from '../noteName';
 import { makeFirst } from './unmade';
 import type { SubnotebookRole } from '../roles';
 import { insist } from '../part';
+import { isAnothers } from '../owner';
 
 /** Why what was written on a note that has gone is in Recovered text. */
 const MOVED_AWAY = 'This note was moved to a place you can’t see, or deleted for good.';
@@ -460,9 +461,11 @@ class SyncEngine {
 		// While the copy can still say what they are on.
 		await this.keepComments();
 		const { meta, rows, outbox, takenBack, written, histories } = local;
-		const tables = [rows, outbox, takenBack, written, histories];
-		await local.transaction('rw', [meta, ...tables], async () => {
+		const tables = [rows, takenBack, written, histories];
+		await local.transaction('rw', [meta, outbox, ...tables], async () => {
 			await meta.delete(ws);
+			const mine = outbox.where('ws').equals(ws);
+			await mine.filter((p) => this.#isMine(p.user)).delete();
 			for (const table of tables) await table.where('ws').equals(ws).delete();
 		});
 		this.#unqueue(
@@ -491,10 +494,8 @@ class SyncEngine {
 
 	/** Edits that wait to be sent. */
 	async #countPending(): Promise<number> {
-		const counts = (p: Pending) => !this.#apart.has(p.ws) && !this.#isDone(p);
-		const queued = this.#queued().filter(counts).length;
-		if (!this.#apart.size && !this.#owed.size) return queued + (await local.outbox.count());
-		return queued + (await local.outbox.filter(counts).count());
+		const queued = this.#queued().filter(this.#goes).length;
+		return queued + (await local.outbox.filter(this.#goes).count());
 	}
 
 	async #recount() {
@@ -568,6 +569,7 @@ class SyncEngine {
 		let had: Meta | undefined;
 		await this.#paid(ws, async (owed) => {
 			await local.transaction('rw', rows, meta, outbox, takenBack, async () => {
+				if (isAnothers(this.user)) return;
 				if (owed.notes.size) await this.#clearNotes(ws, owed.notes, replica);
 				// Whichever window made them, the rows are put right as they are stored.
 				if (owed.back.length) await this.#takeBackStored(owed.back);
@@ -1395,7 +1397,8 @@ class SyncEngine {
 		try {
 			await local.transaction('rw', local.rows, local.outbox, async () => {
 				gone = 0;
-				await this.#putParts(parts);
+				// The edits say whose they are, and the rows would show them to whoever is here now.
+				if (!isAnothers(this.user)) await this.#putParts(parts);
 				for (const w of writing) gone += await this.#goesFor(w, edits);
 				await local.outbox.bulkAdd(edits);
 			});
@@ -1476,7 +1479,10 @@ class SyncEngine {
 	 */
 	async #recover() {
 		// What only this page has: the engine was stopped, and starts again.
-		const entries = [...journal.unfinished(), ...journal.onPage()];
+		// None of anyone else's, which wait there for them if Recovered text had no room.
+		const entries = [...journal.unfinished(), ...journal.onPage()].filter((e) =>
+			this.#isMine(e.user)
+		);
 		if (!entries.length) return;
 		// Tried once here, as any other edits: if it fails they show all the same (#load), and
 		// go on waiting.
@@ -2018,6 +2024,13 @@ class SyncEngine {
 		return turn.done;
 	}
 
+	/**
+	 * Whether what the server answers comes too late to be kept here: the notebook was let go
+	 * of, or loaded anew, or the browser is someone else's by now.
+	 */
+	#isOver = (ws: string, replica: Replica) =>
+		this.replicas.get(ws) !== replica || isAnothers(this.user);
+
 	async #pullOnce(ws: string) {
 		const replica = this.replicas.get(ws);
 		if (!replica || !this.#running || this.updateRequired || this.#samples.has(ws)) return;
@@ -2034,12 +2047,12 @@ class SyncEngine {
 						params: { path: { notebookId: ws }, query: { after, epoch, schema: SYNC_SCHEMA } }
 					})
 				);
-				if (this.replicas.get(ws) !== replica) return;
+				if (this.#isOver(ws, replica)) return;
 				const away = note.changes.filter((c) => c.gone && c.entity === 'note').map((c) => c.id);
 				let had: Meta | undefined;
 				const take = async () => void (had = await this.#take(ws, replica, note, epoch, away));
 				await (away.length ? this.#alone(take) : take());
-				if (this.replicas.get(ws) !== replica) return;
+				if (this.#isOver(ws, replica)) return;
 				// Another window deleted the copy: it is made again, whole.
 				if (!had) return await this.#bootstrap(ws);
 				// Or put an older one in its place: what came after that is asked for once more.
@@ -2298,7 +2311,7 @@ class SyncEngine {
 				})
 			);
 			// It was let go of, and may be loaded anew by now.
-			if (this.replicas.get(ws) !== replica) return;
+			if (this.#isOver(ws, replica)) return;
 			const rows = snap.rows.map((r) => ({
 				entity: r.entity,
 				id: r.id,
@@ -2368,6 +2381,9 @@ class SyncEngine {
 				try {
 					await this.#paid(ws, (owed) =>
 						local.transaction('rw', tables, async () => {
+							// Asked where nothing comes in between: whoever has the browser next takes
+							// it first, and then deletes what is here.
+							if (this.#isOver(ws, replica)) return;
 							await stored.where('ws').equals(ws).delete();
 							await stored.bulkPut(
 								// Every row here was just made from the server's JSON or the outbox's
@@ -2397,6 +2413,7 @@ class SyncEngine {
 					throw found ? new NotKept('Not saved', { cause: err }) : err;
 				}
 			});
+			if (this.#isOver(ws, replica)) return;
 			this.#seq.set(ws, snap.seq);
 			this.#copies.add(ws);
 			this.#epoch.set(ws, snap.epoch);
