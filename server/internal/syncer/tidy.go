@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/locodarwin/preston/server/internal/authz"
+	"github.com/locodarwin/preston/server/internal/ids"
 	"github.com/locodarwin/preston/server/internal/notetemplates"
 )
 
@@ -153,7 +154,8 @@ func (s *Service) lost(ctx context.Context, v *viewer, notebookID string, out *U
 
 // isLost is whether a row is gone for good, or in the trash where the viewer sees that.
 // One that is there and out of their sight is neither: that it is there is all they hear,
-// and only as nothing being said of it.
+// and only as nothing being said of it. Not even that of somebody's note for a day, whose
+// ID can be worked out: nothing is said of one they don't see, there or not.
 func (s *Service) isLost(ctx context.Context, v *viewer, entity, id string) (gone, inTrash bool, err error) {
 	d := s.st.DB()
 	e := entities[entity]
@@ -162,7 +164,7 @@ func (s *Service) isLost(ctx context.Context, v *viewer, entity, id string) (gon
 		return false, false, err
 	}
 	if !r.exists {
-		return true, false, nil
+		return !ids.IsHashed(id), false, nil
 	}
 	if entity == "note_attachment" {
 		// A picture has no place in the trash of its own.

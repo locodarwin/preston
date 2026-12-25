@@ -208,7 +208,8 @@ func searchFields(ctx context.Context, q querier, dialect db.Dialect, where stri
 }
 
 // searchAround is what in: and by: can be about for a viewer: the subnotebooks they see
-// and those who made or last changed a note among the ones that where picks.
+// and those who made or last changed a note among the ones that where picks. A guest finds
+// nothing by the name of someone they are not told of.
 func (s *Service) searchAround(ctx context.Context, q querier, dialect db.Dialect, v *viewer, notebookID, where string, args []any) (find.Around, error) {
 	around := find.Around{Me: v.userID}
 	e := entities["subnotebook"]
@@ -242,5 +243,10 @@ func (s *Service) searchAround(ctx context.Context, q querier, dialect db.Dialec
 			return around, err
 		}
 	}
+	hidden, err := s.hiddenFrom(ctx, v, notebookID)
+	if err != nil {
+		return around, err
+	}
+	around.People = slices.DeleteFunc(around.People, func(n find.Named) bool { return hidden[n.ID] })
 	return around, nil
 }
