@@ -3,6 +3,7 @@
 	import { api, call, messageOf, type Role, type Schemas } from '#lib/api/client.js';
 	import Button from '#lib/components/Button.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import CopyLine from '#lib/components/api/CopyLine.svelte';
 	import RoleSelect from '#lib/components/RoleSelect.svelte';
 	import TextInput from '#lib/components/TextInput.svelte';
 	import {
@@ -26,6 +27,20 @@
 
 	let inviteEmail = $state('');
 	let inviteRole = $state<Role>('member');
+	/** The invitation just made whose link is to be handed over: a server that sends no email. */
+	let made = $state<{ ws: string; id: string; email: string; link: string } | null>(null);
+
+	/** What someone invited will see and may do there, for whoever invites them. */
+	const theySee = $derived.by(() => {
+		if (inviteRole === 'guest')
+			return 'A guest sees nothing here until you share a subnotebook with them: choose Share with guests in its menu. There they can read and change its notes, and see what those said before.';
+		const more = {
+			member: '',
+			admin: ' They can also invite and remove people.',
+			owner: ' They can do everything you can, and can delete the notebook.'
+		}[inviteRole];
+		return `They see every subnotebook in ${ws?.name} that isn’t private, can change its notes, and can see what those said before.${more} Nobody else sees your Unfiled.`;
+	});
 
 	async function load() {
 		if (!ws || ws.isPersonal) {
@@ -71,27 +86,31 @@
 
 	function invite(e: SubmitEvent) {
 		e.preventDefault();
-		act(async () => {
-			await call(
-				api.POST('/notebooks/{notebookId}/invites', {
-					...wsPath(),
-					body: { email: inviteEmail, role: inviteRole }
-				})
-			);
-			inviteEmail = '';
-		}, 'Invitation sent');
+		const to = ws!.id;
+		act(
+			async () => {
+				const sent = await call(
+					api.POST('/notebooks/{notebookId}/invites', {
+						...wsPath(),
+						body: { email: inviteEmail, role: inviteRole }
+					})
+				);
+				made = sent.link ? { ws: to, id: sent.id, email: sent.email, link: sent.link } : null;
+				inviteEmail = '';
+			},
+			session.noEmail ? 'Invitation made. Its link is below' : 'Invitation sent'
+		);
 	}
 
 	function cancelInvite(id: string) {
-		act(
-			() =>
-				call(
-					api.DELETE('/notebooks/{notebookId}/invites/{inviteId}', {
-						params: { path: { notebookId: ws!.id, inviteId: id } }
-					})
-				),
-			'Invitation canceled'
-		);
+		act(async () => {
+			await call(
+				api.DELETE('/notebooks/{notebookId}/invites/{inviteId}', {
+					params: { path: { notebookId: ws!.id, inviteId: id } }
+				})
+			);
+			if (made?.id === id) made = null;
+		}, 'Invitation canceled');
 	}
 
 	async function changeRole(userId: string, to: Role, select: HTMLSelectElement) {
@@ -184,8 +203,23 @@
 						bind:value={inviteRole}
 						roles={invitableRoles(role)}
 					/>
-					<Button type="submit" variant="primary">Send invitation</Button>
+					<Button type="submit" variant="primary"
+						>{session.noEmail ? 'Make an invitation' : 'Send invitation'}</Button
+					>
 				</form>
+				<p class="hint">{theySee}</p>
+				{#if made?.ws === ws.id}
+					<CopyLine label="Link for {made.email}" value={made.link} />
+					<p class="hint">
+						Send this link to {made.email} yourself. They make their account with it and are in
+						{ws.name} at once. It works once, for 7 days, for anyone who has it, and isn’t shown again:
+						if it gets lost, cancel the invitation and make another.
+					</p>
+				{:else if session.noEmail}
+					<p class="hint">
+						This Preston sends no email. You get a link here to hand to them yourself.
+					</p>
+				{/if}
 				{#if invites.length}
 					<ul class="rows" aria-label="Open invitations">
 						{#each invites as inv (inv.id)}

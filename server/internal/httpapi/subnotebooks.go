@@ -147,7 +147,7 @@ func (h *handlers) CreateSubnotebookInvite(w http.ResponseWriter, r *http.Reques
 		noContent(w)
 		return
 	}
-	writeJSON(w, http.StatusCreated, inviteJSON(*inv))
+	writeJSON(w, http.StatusCreated, invitedJSON(*inv))
 }
 
 func (h *handlers) GetPrivateSubnotebooksUse(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {

@@ -153,9 +153,14 @@
 	<section class="half">
 		<h2>Passkeys</h2>
 		<p class="hint">
-			Passkeys sign you in with your fingerprint, face or screen lock. Email links work too, so
-			removing a passkey doesn't lock you out. A passkey also works as the second step after an
-			email link.
+			Passkeys sign you in with your fingerprint, face or screen lock.
+			{#if session.noEmail}
+				This Preston sends no email, so keep one, or an authenticator app: without either, whoever
+				runs it has to give you a sign-in link.
+			{:else}
+				Email links work too, so removing a passkey doesn't lock you out. A passkey also works as
+				the second step after an email link.
+			{/if}
 		</p>
 		{#if passkeys.length}
 			<ul class="rows" aria-label="Passkeys">

@@ -3,9 +3,12 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { announce } from '#lib/announce.svelte.js';
-	import { api, call, messageOf, type Schemas } from '#lib/api/client.js';
+	import KeyRound from '@lucide/svelte/icons/key-round';
+	import { api, ApiError, call, messageOf, type Schemas } from '#lib/api/client.js';
+	import { browserSupportsWebAuthn, registerPasskey } from '#lib/api/passkeys.js';
 	import Button from '#lib/components/Button.svelte';
 	import TextInput from '#lib/components/TextInput.svelte';
+	import { deviceName } from '#lib/device.js';
 	import { session } from '#lib/session.svelte.js';
 
 	const token = page.url.searchParams.get('token') ?? '';
@@ -16,6 +19,13 @@
 	let joinedNeedsSignIn = $state(false);
 	/** The organization's button, when the new account signs in with it only. */
 	let orgButton = $state('');
+	/** They are in, with a new account, and have yet to choose how they sign in next time. */
+	let isNew = $state(false);
+	/** The address has an account, which has to be signed in to first. */
+	let hasAccount = $state(false);
+	const canPasskey = $derived(session.passkeys && browserSupportsWebAuthn());
+	/** What it is to: all that someone invited to a subnotebook is told. */
+	const place = $derived(preview?.subnotebookName ?? preview?.notebookName ?? '');
 	// Joining replaces the form; focus moves to what replaced it.
 	const focusNow = (el: HTMLElement) => el.focus();
 
@@ -27,7 +37,10 @@
 		!!me && !!preview && me.email.toLowerCase() === preview.email.toLowerCase()
 	);
 	const alreadyIn = $derived(
-		!!me && !!preview && session.notebooks.some((w) => w.id === preview?.notebookId)
+		!!me &&
+			!!preview &&
+			!preview.subnotebookName &&
+			session.notebooks.some((w) => w.id === preview?.notebookId)
 	);
 	const onlyThem = $derived(!!preview && preview.role !== 'member' && preview.role !== 'guest');
 
@@ -50,12 +63,15 @@
 				api.POST('/invites/accept', { body: { token, name: name || undefined } })
 			);
 			session.select(result.notebookId);
-			if (result.signedIn) await goto(resolve('/(app)'), { replaceState: true });
+			// No email link will bring them back in, so this is the time for a passkey.
+			if (result.signedIn && !me && session.noEmail) isNew = true;
+			else if (result.signedIn) await goto(resolve('/(app)'), { replaceState: true });
 			else {
 				orgButton = result.organizationButton ?? '';
 				joinedNeedsSignIn = true;
 			}
 		} catch (err) {
+			hasAccount = err instanceof ApiError && err.code === 'sign_in_first';
 			error = messageOf(err);
 		} finally {
 			busy = false;
@@ -66,6 +82,19 @@
 		if (!preview) return;
 		session.select(preview.notebookId);
 		await goto(resolve('/(app)'), { replaceState: true });
+	}
+
+	async function addPasskey() {
+		error = '';
+		busy = true;
+		try {
+			await registerPasskey(deviceName(navigator.userAgent));
+			await open();
+		} catch (err) {
+			error = messageOf(err);
+		} finally {
+			busy = false;
+		}
 	}
 
 	// Signing out here deletes what this device holds, as signing out does
@@ -95,28 +124,59 @@
 
 <svelte:head><title>Invitation · Preston</title></svelte:head>
 
-{#if joinedNeedsSignIn}
+{#if isNew}
+	<div class="stack">
+		<h1 tabindex="-1" {@attach focusNow}>You're in</h1>
+		{#if canPasskey}
+			<p class="lead">
+				Add a passkey now: it signs you in with your fingerprint, face or screen lock. This Preston
+				sends no email, so without one you can't sign in again by yourself.
+			</p>
+			<Button variant="primary" onclick={addPasskey} disabled={busy}>
+				<KeyRound size={16} />Add a passkey
+			</Button>
+		{:else}
+			<p class="lead">
+				This Preston sends no email, so set up an authenticator app now, in Settings, Security. It
+				is how you sign in again.
+			</p>
+			<Button
+				variant="primary"
+				onclick={() =>
+					goto(resolve('/(app)/settings/security') + '?add=app', { replaceState: true })}
+			>
+				Set up an authenticator app
+			</Button>
+		{/if}
+		<Button title="Do it later, in Settings, Security" variant="ghost" onclick={open}>
+			Skip for now
+		</Button>
+		{#if error}<p class="error" role="alert">{error}</p>{/if}
+	</div>
+{:else if joinedNeedsSignIn}
 	<div class="stack">
 		<h1 tabindex="-1" {@attach focusNow}>You're in</h1>
 		{#if orgButton}
 			<p class="lead">
-				You joined {preview?.notebookName}. Addresses at your organization sign in with it: choose
+				You joined {place}. Addresses at your organization sign in with it: choose
 				{orgButton} on the sign-in page to get started.
 			</p>
 			<a class="link" href={resolve('/(auth)/login')}>{orgButton}</a>
 		{:else}
 			<p class="lead">
-				You joined {preview?.notebookName}. Sign in as {preview?.email} to get started.
+				You joined {place}. Sign in as {preview?.email} to get started.
 			</p>
 			<a class="link" href={resolve('/(auth)/login')}>Sign in</a>
 		{/if}
 	</div>
 {:else if preview}
-	<h1>Join {preview.notebookName}</h1>
+	{@const role = preview.subnotebookRole ?? preview.role}
+	<h1>Join {place}</h1>
 	<p class="lead">
-		{preview.invitedByName} invited {preview.email} to the notebook
-		<strong>{preview.notebookName}</strong> as {preview.role === 'admin' ? 'an' : 'a'}
-		{preview.role}.
+		{preview.invitedByName} invited {preview.email} to the
+		{preview.subnotebookName ? 'subnotebook' : 'notebook'}
+		<strong>{place}</strong> as {'aeio'.includes(role[0]) ? 'an' : 'a'}
+		{role}.
 	</p>
 	{#if me && alreadyIn}
 		<div class="stack">
@@ -161,10 +221,20 @@
 					placeholder="If you are new to Preston"
 				/>
 			{/if}
-			<Button type="submit" variant="primary" disabled={busy}>Join {preview.notebookName}</Button>
+			<Button type="submit" variant="primary" disabled={busy}>Join {place}</Button>
 		</form>
 	{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
+	{#if hasAccount}
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved -->
+		<a
+			class="link"
+			href="{resolve('/(auth)/login')}?next={encodeURIComponent(
+				page.url.pathname + page.url.search
+			)}">Sign in</a
+		>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+	{/if}
 {:else if error}
 	<div class="stack">
 		<h1>This invitation can't be used</h1>
