@@ -17,7 +17,7 @@ export const MARK = '=====';
 /** Half of an emoji, or what is written where one was cut. */
 const BROKEN = /\ufffd|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 
-/** Some blocks, short enough to read in the story of a run that fails. */
+/** Some blocks, short enough to read in what is told of a run that fails. */
 export function short(blocks: Fragment): string {
 	let out = '';
 	blocks.forEach((node) => {

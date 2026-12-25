@@ -297,7 +297,7 @@ const MANY = 400_000;
 
 /**
  * The editor does not always write down where letters went: a line joined to one in a quote
- * is noted as gone, though its words are at the end of that one now; and the book writes a
+ * is noted as gone, though its words are at the end of that one now; and the Markdown view writes a
  * line again by whole words. So what one change deleted and wrote again is looked for as it
  * is made, while it is still known what it was, and what it put in the place of what.
  */
