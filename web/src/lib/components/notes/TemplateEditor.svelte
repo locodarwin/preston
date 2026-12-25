@@ -7,7 +7,7 @@
 	import X from '@lucide/svelte/icons/x';
 	import { tick, untrack } from 'svelte';
 	import { announce } from '../../announce.svelte';
-	import { engine } from '../../sync/engine.svelte';
+	import { engine, lettersIn, type EditOptions } from '../../sync/engine.svelte';
 	import type { FieldKind, NoteTemplate, TemplateField } from '../../sync/entities';
 	import { addFieldToNotes, notesByTemplate, updateTemplate } from '../../sync/notes';
 	import { setTemplateTag } from '../../sync/tags';
@@ -16,6 +16,7 @@
 	import { uuid } from '../../uuid';
 	import Button from '../Button.svelte';
 	import { Draft } from './draft.svelte';
+	import type { Stretch } from '../../mergeWords';
 	import DraftInput from './DraftInput.svelte';
 	import { KIND_LABELS } from './fieldKinds';
 	import NoteTags from './NoteTags.svelte';
@@ -52,7 +53,7 @@
 	/** The template it was opened for: by the time a field is left, another may be showing. */
 	const id = untrack(() => template.id);
 	/** Changes a field as it is typed in. One that someone took out meanwhile is back with that. */
-	const change = (f: TemplateField, to: Partial<TemplateField>) =>
+	const change = (f: TemplateField, to: Partial<TemplateField>, opts: EditOptions = {}) =>
 		void engine.mutate(
 			ws,
 			'note_template',
@@ -65,8 +66,18 @@
 						: [...fields, { ...f, ...to }]
 				};
 			},
-			{ typing: true }
+			{ ...opts, typing: true }
 		);
+	/** Renames one as it is typed: a change to what it was called `from`, as the field had it. */
+	function rename(f: TemplateField, name: string, from: string, own: Stretch) {
+		const now = (replica?.get('note_template', id)?.values.fields ?? []) as TemplateField[];
+		const was = now.map((x) => (x.id === f.id ? { ...x, name: from.trim() } : x));
+		change(
+			f,
+			{ name },
+			{ from: { fields: was }, own: { [`fields/${f.id}/name`]: lettersIn(from, own) } }
+		);
+	}
 	function choicesIn(text: string): string[] {
 		const choices: string[] = [];
 		for (const c of text.split(',').map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 100)))
@@ -182,7 +193,7 @@
 							label={`Name of field ${i + 1}`}
 							value={f.name}
 							needed
-							onsave={(name) => change(f, { name })}
+							onsave={(name, from, own) => rename(f, name, from, own)}
 						/>
 						<span class="kind">{KIND_LABELS[f.kind]}</span>
 						<span class="tools">

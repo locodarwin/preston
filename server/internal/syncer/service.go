@@ -994,7 +994,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			if e.name == "note" && name == "tags" && op.Fields["template_id"] != nil {
 				most = maxTags // the template is taken whether or not all of its tags fit
 			}
-			merged, left, err := mergedList(f, r.values[name], val, was, most)
+			merged, left, err := mergedList(f, r.values[name], val, was, most, r.clocks, op, now)
 			if err != nil {
 				return refuse(apperr.Invalid, name, "%s: %v", name, err)
 			}
@@ -1008,6 +1008,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			// As the op has it, it is set as any field is, below. Else the device that sent
 			// it is to take what came of it.
 			if !newer || !sameList(merged, val) {
+				setParts(r.clocks, name, r.values[name], merged, op.HLC)
 				r.clocks[name] = max(clock, r.clocks[name])
 				correct(r, previous, op, name, merged, &accepted, &news)
 				continue
@@ -1039,6 +1040,9 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			return refuse(apperr.Invalid, name, "%s cannot be changed after it is set.", name)
 		case !isNewer(hlc, r.clocks[name], now):
 			continue
+		}
+		if f.list {
+			setParts(r.clocks, name, r.values[name], val, clock)
 		}
 		r.values[name] = val
 		r.clocks[name] = clock

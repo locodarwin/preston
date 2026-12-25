@@ -48,7 +48,7 @@ export const LISTS: Partial<Record<Entity, string[]>> = {
 const WORDS: Partial<Record<Entity, string[]>> = {
 	subnotebook: ['name', 'description'],
 	note: ['title'],
-	note_template: ['name'],
+	note_template: ['name', 'body'],
 	note_drawing: ['name']
 };
 /** Whether a field of a row is one: of a note's fields, those with text. */

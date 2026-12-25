@@ -95,7 +95,7 @@ export interface EditOptions {
 	/** What this is a change to, where that is not what the field holds now (Op.was). */
 	from?: Values;
 	/** What of those words was typed here last (Op.own), by where it is in `from`. */
-	own?: Record<string, [from: number, to: number]>;
+	own?: Op['own'];
 }
 
 type Staged = ReturnType<Replica['prepare']>;
@@ -135,7 +135,11 @@ const LOOKS_AGAIN = 1000;
 const SAID = [() => true, () => false] as const;
 
 /** A stretch of a text as the server counts it, in whole letters, where it is stored as `now`. */
-function lettersIn(from: string, own: [number, number], now: string): [number, number] {
+export function lettersIn(
+	from: string,
+	own: [number, number],
+	now = from.trim()
+): [number, number] {
 	const lead = from === now ? 0 : from.length - from.trimStart().length;
 	return own.map((at) => [...now.slice(0, Math.max(0, at - lead))].length) as [number, number];
 }
@@ -1190,9 +1194,13 @@ class SyncEngine {
 					typeof from === 'string' && typeof now === 'string' && from.trim() === now.trim();
 				if (from != null && !isNow) staged.op.was![k] = from;
 				const own = opts.own?.[k];
-				if (own && typeof from === 'string' && own[1] > own[0])
+				if (own && typeof from === 'string')
 					(staged.op.own ??= {})[k] = lettersIn(from, own, isNow ? (now as string) : from);
 			}
+			// Of a part of a list, as the server counts them already.
+			const parts = Object.entries(opts.own ?? {}).filter(([k]) => k.includes('/'));
+			if (staged.op.was && parts.length)
+				staged.op.own = { ...staged.op.own, ...Object.fromEntries(parts) };
 			const together = this.#gathering?.ws === ws ? this.#gathering : null;
 			if (opts.undoable !== false && together?.undoable !== false) {
 				// A field that came after this device's copy was made is as every row has it at

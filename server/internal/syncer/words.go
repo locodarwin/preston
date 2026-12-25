@@ -267,9 +267,21 @@ func partsOf(before, after []rune, mine bool) []part {
 			word = &whole
 			from, to, start, end = from+first, to-last, start+first, end-last
 		}
-		// Of the spaces on both sides of words that were put in, the first is theirs.
-		for from == to && end > start && start > 0 && isSpace(after[end-1]) && after[start-1] == after[end-1] {
-			from, to, start, end = from-1, to-1, start-1, end-1
+		// Words put in begin with the space before them, where it may as well be that one.
+		if from == to && !isSpace(after[start]) {
+			by := 0
+			for start+by > 0 && after[start+by-1] == after[end+by-1] && !isSpace(after[start+by]) {
+				by--
+			}
+			if !isSpace(after[start+by]) {
+				by = 0
+				for end+by < len(after) && after[start+by] == after[end+by] && !isSpace(after[start+by]) {
+					by++
+				}
+			}
+			if isSpace(after[start+by]) {
+				from, to, start, end = from+by, to+by, start+by, end+by
+			}
 		}
 		p := piece()
 		p.word = word

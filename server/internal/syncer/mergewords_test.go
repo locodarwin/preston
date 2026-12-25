@@ -44,6 +44,7 @@ func TestMergeTyped(t *testing.T) {
 		{"Harbor in plans", "Harbor in tplans", "Harbor in tall plans", &[2]int{7, 10}, "Harbor in t tall plans"},
 		{"Harbor plans", "Harbor tplans", "Harbor dplans", &[2]int{0, 0}, "Harbor d tplans"},
 		{"mud", "muddy", "", nil, "muddy"},
+		{"Dry.", "Dry, sandy.", "Dry. Sun.", nil, "Dry, sandy. Sun."},
 		{"red reds", "red", "red 🙂s", &[2]int{0, 3}, "red 🙂s"},
 		{"a b", "a b c", "a b d", &[2]int{-5, 99}, "a b d c"},
 	} {

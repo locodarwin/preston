@@ -239,7 +239,7 @@ var entities = map[string]*entity{
 			{name: "color", kind: kEnum, enum: palette, def: "blue"},
 			{name: "fields", kind: kJSON, list: true, max: 100_000, def: []any{}, shape: templateFieldsShape, schema: templateFieldsSchema,
 				doc: "The fields a note made from it starts with, in order."},
-			{name: "body", kind: kText, max: 100_000, def: "", doc: "The Markdown a note made from it starts with."},
+			{name: "body", kind: kText, max: 100_000, def: "", words: anyWords, doc: "The Markdown a note made from it starts with."},
 			{name: "tags", kind: kJSON, list: true, anyCase: true, max: 50_000, def: []any{}, shape: tagsShape, schema: tagsSchema, doc: templateTagsDoc},
 			{name: "sort_key", kind: kString, required: true, min: 1, max: 64, check: validateKey, doc: sortKeyDoc},
 			{name: "deleted_at", kind: kTime, nullable: true},

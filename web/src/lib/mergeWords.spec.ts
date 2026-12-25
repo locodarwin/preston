@@ -30,6 +30,7 @@ it.each([
 	],
 	['Harbor plans', 'Harbor tplans', 'Harbor dplans', [0, 0], 'Harbor d tplans'],
 	['mud', 'muddy', '', undefined, 'muddy'],
+	['Dry.', 'Dry, sandy.', 'Dry. Sun.', undefined, 'Dry, sandy. Sun.'],
 	['red reds', 'red', 'red 🙂s', [0, 3], 'red 🙂s']
 ] as [string, string, string, Stretch | undefined, string][])(
 	'of %j, %j here and %j elsewhere, with %j typed here, make %j',

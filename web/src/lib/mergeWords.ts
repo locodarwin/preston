@@ -45,10 +45,27 @@ function parts(before: string, after: string): Part[] {
 			if (/[\uD800-\uDBFF]/.test(after[start - 1] ?? ''))
 				[from, to, start, end] = [from - 1, to - 1, start - 1, end - 1];
 		}
-		// Of the spaces on both sides of words that were put in, the first is theirs.
-		if (from === to)
-			while (end > start && start && isSpace(after[end - 1]) && after[start - 1] === after[end - 1])
-				[from, to, start, end] = [from - 1, to - 1, start - 1, end - 1];
+		// Words put in begin with the space before them, where it may as well be that one.
+		if (from === to && !isSpace(after[start])) {
+			let by = 0;
+			while (
+				start + by > 0 &&
+				after[start + by - 1] === after[end + by - 1] &&
+				!isSpace(after[start + by])
+			)
+				by--;
+			if (!isSpace(after[start + by])) {
+				by = 0;
+				while (
+					end + by < after.length &&
+					after[start + by] === after[end + by] &&
+					!isSpace(after[start + by])
+				)
+					by++;
+			}
+			if (isSpace(after[start + by]))
+				[from, to, start, end] = [from + by, to + by, start + by, end + by];
+		}
 		out.push({ ...part(), word });
 	};
 	for (const { kind, text } of wordDiff(before, after)) {
