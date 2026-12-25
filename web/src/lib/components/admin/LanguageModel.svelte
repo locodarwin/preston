@@ -1,6 +1,6 @@
 <script lang="ts">
-	// Settings, Admin, Language model: where the models are that answer questions, say what
-	// notes mean and turn speech into text, their names and keys. A key is never sent back here.
+	// Settings, Admin, Language model: where the models are that sum up notes, say what
+	// they mean and turn speech into text, their names and keys. A key is never sent back here.
 	import { resolve } from '$app/paths';
 	import { announce } from '../../announce.svelte';
 	import { api, ApiError, call, messageOf, type Schemas } from '../../api/client';
@@ -13,8 +13,8 @@
 	const PARTS: { which: Which; title: string; hint: string; model: string; address: string }[] = [
 		{
 			which: 'answers',
-			title: 'For answers',
-			hint: 'Answers questions from notes, and sums up long ones.',
+			title: 'For summaries',
+			hint: 'Sums up long notes.',
 			model: 'llama3.2',
 			address: 'http://192.168.1.20:11434/v1'
 		},
@@ -87,8 +87,8 @@
 		Preston has none of its own. Give it the address of one that speaks the common chat completions
 		and embeddings API: a program on your own computer or network, or a service. Until then nobody's
 		notes are sent anywhere. After it, each person turns it on for their own notebooks in
-		<a href={resolve('/(app)/settings/asking')}>Ask your notes</a>, and is told where they go. When
-		you change to another computer, they turn it on again.
+		<a href={resolve('/(app)/settings/asking')}>Settings, Language model</a>, and is told where they
+		go. When you change to another computer, they turn it on again.
 	</p>
 	{#if saved}
 		<form onsubmit={save}>

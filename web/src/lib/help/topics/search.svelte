@@ -89,7 +89,7 @@
 	can't see it is gone from search too. See <HelpLink topic="unfiled" section="private"
 		>Unfiled</HelpLink
 	>. The one thing that asks the server is Close in meaning, and only once you choose it. See <HelpLink
-		topic="ask-your-notes">Ask your notes</HelpLink
+		topic="language-model">Language model</HelpLink
 	>.
 </p>
 

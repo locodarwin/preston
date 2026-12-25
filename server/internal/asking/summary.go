@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/locodarwin/preston/server/internal/apperr"
@@ -18,6 +19,10 @@ const (
 	// mostParts how many times at most.
 	partLen   = 8000
 	mostParts = 40
+	// answerTokens is how long what the model writes may be. One that thinks first does so in it.
+	answerTokens = 2000
+	// sumUpIn is how long all of it may take.
+	sumUpIn = 30 * time.Minute
 )
 
 const (
@@ -60,7 +65,7 @@ func (s *Service) Summarize(ctx context.Context, userID, notebookID, noteID stri
 		return errBusy
 	}
 	defer done()
-	ctx, cancel := context.WithTimeout(ctx, answerIn*3)
+	ctx, cancel := context.WithTimeout(ctx, sumUpIn)
 	defer cancel()
 
 	name := "The note \"" + n.Name + "\":\n\n"
@@ -103,7 +108,6 @@ func (s *Service) write(ctx context.Context, at llm.Place, how, what, text strin
 				failed = say(words)
 			}
 		},
-		link: func(int, string) {},
 	}
 	err := s.model.Chat(ctx, at, []llm.Message{{Role: "system", Content: how}, {Role: "user", Content: what}}, answerTokens, func(words string) error {
 		c.add(words)
@@ -119,6 +123,14 @@ func (s *Service) write(ctx context.Context, at llm.Place, how, what, text strin
 		return apperr.New(apperr.Unavailable, "The language model said nothing. Try again.")
 	}
 	return failed
+}
+
+// sayFailed logs that something was not done. Neither what was sent nor what the address
+// said is in it, for both may hold words of notes.
+func (s *Service) sayFailed(ctx context.Context, what string) {
+	if ctx.Err() == nil {
+		s.log.Warn("the language model did not answer", "asked", what)
+	}
 }
 
 func first(s string, n int) string {

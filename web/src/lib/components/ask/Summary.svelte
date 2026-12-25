@@ -6,7 +6,7 @@
 	import { announce } from '../../announce.svelte';
 	import { messageOf } from '../../api/client';
 	import { about } from '../../ask/about.svelte';
-	import { askPieces, bitsOf, documentOf, plainOf, type Piece } from '../../ask/pieces';
+	import { askPieces, documentOf, type Piece } from '../../ask/pieces';
 	import { copyText } from '../../clipboard';
 	import { onServer } from '../../sync/onServer';
 	import { toasts } from '../../toasts.svelte';
@@ -24,12 +24,11 @@
 	let { ws, noteId, before, onput, onclose }: Props = $props();
 	const uid = $props.id();
 
-	let pieces = $state.raw<Piece[]>([]);
+	let said = $state('');
 	let reading = $state.raw<Piece['reading']>();
 	let now = $state<'busy' | 'done' | 'stopped'>('busy');
 	let error = $state('');
-	const bits = $derived(bitsOf(pieces).bits);
-	const text = $derived(plainOf(bits));
+	const text = $derived(said.trim());
 
 	const stop = new AbortController();
 	async function run() {
@@ -39,7 +38,7 @@
 			await onServer(ws, async () => {});
 			await askPieces(`/notebooks/${ws}/notes/${noteId}/summary`, undefined, stop.signal, (p) => {
 				if (p.reading) reading = p.reading;
-				else pieces = [...pieces, p];
+				else said += p.text ?? '';
 			});
 			now = 'done';
 			announce(`Summary: ${text}`);
@@ -55,7 +54,7 @@
 	});
 
 	function put() {
-		if (!onput?.(documentOf(bits).content ?? []))
+		if (!onput?.(documentOf(text).content ?? []))
 			return void toasts.show('It can only go into the formatted text. Show that first.');
 		toasts.show('Put in at the top');
 		onclose();

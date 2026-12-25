@@ -1,4 +1,4 @@
-// Package asking finds notes by what they mean, answers questions from them and sums them up,
+// Package asking finds notes by what they mean and sums them up,
 // with a language model that this Preston's admin has set the address of (package llm).
 //
 // Three things decide what is sent there, each time anew: the admin set an address; whoever

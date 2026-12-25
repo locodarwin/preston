@@ -367,7 +367,7 @@ Under what links to a note are the places where others name it without a link (`
 
 A saved search (`saved_search`) is a row of one person's, like their own dictionary words: only they are sent it, and to anyone else the API says there is none. `query` is what was typed, as it was typed, so a parser that learns more reads it anew. `filters` is what was picked, by ID. A kind of filter that an app doesn't know finds nothing rather than too much. Its page and the search box share one way of asking (`find/following.svelte.ts`): the answer is worked out again after the notes change, at most each 0.4 seconds, and what went out of sight is gone at once.
 
-## Asking a language model
+## The language model
 
 Preston has no language model. The instance's admin sets the address of one (`internal/asking/settings.go`), or of two: one that writes, one that says what a text means. `internal/llm` speaks to them, reaches only those addresses and follows no redirect. Their keys are sealed, and one is only ever sent to the server it was saved for. An API token can do none of what is here.
 
@@ -383,7 +383,7 @@ Each time, three things decide what is sent, and `sendable` and `asked` in `sync
 
 **Summing up.** `summary.go` sends one note, a long one in parts of about 8,000 characters whose summaries are summed up again. The app shows it above the note and changes nothing by itself.
 
-**Asking.** `ask.go` ranks passages by words (BM25) and by meaning, and takes up to 12 of the best of both. Their texts are read last, as whoever asks sees the notes at that moment. `POST /asking/questions` answers in lines of JSON as the model writes. What it writes passes `clean.go`: words get through, and `[n]` as a link to passage n where that was sent. Pictures, links, other numbers and addresses that no passage has are left out. The model has no tools, so a note that tells it to do something can at most make the answer worse. Neither questions, notes nor what the model's server answers are logged.
+**What it writes** comes in lines of JSON as the model writes it, and passes `clean.go` first: words get through. Pictures, links and addresses that the note does not have are left out. The model has no tools, so a note that tells it to do something can at most make the summary worse. Neither notes nor what the model's server answers are logged.
 
 **Speech.** `hear.go` sends a recording that is a file of a note to the server for speech, by the same three rules, and answers with the text. It writes nothing. The page that asked puts the text under the player, as an ordinary foldable section with plain words in it (`docs/spoken.ts`), so it syncs, exports and is found like the rest of the note. Those that are to be turned into text without asking are listed on the device that recorded them (`recording/toWrite.ts`), and it is done once their player is on the page and the file is on the server.
 

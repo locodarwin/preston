@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Settings, Ask your notes: which notebooks the language model may read. Off until the
+	// Settings, Language model: which notebooks the language model may read. Off until the
 	// person turns it on, and in plain words what leaves this Preston then, and where to.
 	import { resolve } from '$app/paths';
 	import { api, call, messageOf } from '../../api/client';
@@ -19,9 +19,9 @@
 	const does = $derived(
 		[
 			now.answers && now.meaning
-				? 'It finds notes by what they mean, answers questions from them and sums them up.'
+				? 'It finds notes by what they mean and sums them up.'
 				: now.answers
-					? 'It answers questions from your notes and sums them up.'
+					? 'It sums up your notes.'
 					: now.meaning
 						? 'It finds notes by what they mean.'
 						: '',
@@ -32,7 +32,7 @@
 	);
 	const what = $derived(
 		[
-			now.answers || now.meaning ? 'pieces of your notes' : '',
+			now.answers || now.meaning ? 'the notes it reads' : '',
 			now.speech ? 'the voice notes you have turned into text' : ''
 		]
 			.filter(Boolean)
@@ -64,7 +64,7 @@
 </script>
 
 <section>
-	<h2>Ask your notes</h2>
+	<h2>Language model</h2>
 	{#if error}
 		<p class="hint" role="alert">{error}</p>
 	{:else if !about.known}
@@ -81,14 +81,15 @@
 	{:else}
 		<p class="hint">
 			This Preston has a language model at <strong>{now.to}</strong>. {does} For that, {what} leave this
-			Preston and go to {now.to}{now.answers || now.meaning ? ', and so does what you ask' : ''}.
-			What happens to them there is up to whoever runs it.
+			Preston and go to {now.to}{now.meaning
+				? ', and so does what you look for with Close in meaning'
+				: ''}. What happens to them there is up to whoever runs it.
 		</p>
 		<p class="hint">
 			Nothing is sent from a notebook that is not turned on here, whoever asks. Turned on, everyone
-			in the notebook can ask, each from the notes they can see.
+			in the notebook can use it, each with the notes they can see.
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- helpHref resolves it -->
-			<a href={helpHref({ topic: 'ask-your-notes' })}>More in Help</a>
+			<a href={helpHref({ topic: 'language-model' })}>More in Help</a>
 		</p>
 	{/if}
 </section>

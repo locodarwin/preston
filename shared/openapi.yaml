@@ -3395,39 +3395,6 @@ paths:
                     items: { $ref: "#/components/schemas/CloseNote" }
         default: { $ref: "#/components/responses/Error" }
 
-  /asking/questions:
-    post:
-      tags: [asking]
-      operationId: askNotes
-      description: >-
-        Answers a question from the notes the caller sees, with links to where it is from. The
-        question and the passages that fit it best go to the language model. The answer comes
-        as it is written: a line of JSON for each AskingPiece, the last one with end or error.
-        Empty lines only say that it is still at work. Nothing is kept. Ending the request
-        stops it.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [question]
-              properties:
-                question: { type: string, description: 1000 characters at most. }
-                notebookId:
-                  type: string
-                  description: Without one, all of the caller's notebooks that are turned on.
-                subnotebookId:
-                  type: string
-                  description: Only the notes in this subnotebook of the notebook.
-      responses:
-        "200":
-          description: The answer.
-          content:
-            application/x-ndjson:
-              schema: { $ref: "#/components/schemas/AskingPiece" }
-        default: { $ref: "#/components/responses/Error" }
-
   /notebooks/{notebookId}/notes/{noteId}/summary:
     parameters:
       - $ref: "#/components/parameters/NotebookId"
@@ -3437,8 +3404,9 @@ paths:
       operationId: summarizeNote
       description: >-
         Sums up a note that the caller sees. The note goes to the language model, a long one
-        in parts. The summary comes as it is written, in lines as an answer does (askNotes).
-        It is kept nowhere and the note is not changed. Ending the request stops it.
+        in parts. The summary comes as it is written: a line of JSON for each AskingPiece, the
+        last one with end or error. Empty lines only say that it is still at work. It is kept
+        nowhere and the note is not changed. Ending the request stops it.
       responses:
         "200":
           description: The summary.
@@ -3457,7 +3425,7 @@ paths:
       description: >-
         Turns a recording that is a file of a note the caller sees into text. The recording
         goes to the server for speech that this Preston's admin set. The text comes in lines
-        as an answer does (askNotes), all of it in one. It is kept nowhere and the note is not
+        as a summary does (summarizeNote), all of it in one. It is kept nowhere and the note is not
         changed. Ending the request stops it. 403 where the notebook is not turned on.
       responses:
         "200":
@@ -5854,7 +5822,7 @@ components:
       type: object
       required: [answers, meaning, speech, to, own, notebooks]
       properties:
-        answers: { type: boolean, description: Whether questions are answered and notes summed up. }
+        answers: { type: boolean, description: Whether notes are summed up. }
         meaning: { type: boolean, description: Whether notes are found by what they mean. }
         speech: { type: boolean, description: Whether recordings are turned into text. }
         to: { type: string, description: "Where what is sent goes: the names of the computers. Empty when there is no language model." }
@@ -5874,18 +5842,7 @@ components:
       properties:
         text:
           type: string
-          description: More words of the answer. Plain text, with lists as lines that start with "- ".
-        source:
-          type: object
-          description: Where the words before it are from.
-          required: [number, notebookId, noteId, name, words, paragraph]
-          properties:
-            number: { type: integer, description: The same for the same passage. }
-            notebookId: { type: string }
-            noteId: { type: string }
-            name: { type: string, description: What the note is called. }
-            words: { type: string, description: The paragraph. }
-            paragraph: { type: string, description: Names it in a link to the note, after "#p=". }
+          description: More words of it. Plain text, with lists as lines that start with "- ".
         reading:
           type: object
           description: Which part of a long note is being read, before there are any words.
@@ -5893,13 +5850,7 @@ components:
           properties:
             part: { type: integer }
             of: { type: integer }
-        end:
-          type: object
-          description: That was all.
-          required: [nothing, linked]
-          properties:
-            nothing: { type: boolean, description: The notes don't say. }
-            linked: { type: boolean, description: Something in it is linked to a note. }
+        end: { type: boolean, description: That was all. }
         error: { type: string, description: What went wrong on the way. }
     CloseNote:
       type: object

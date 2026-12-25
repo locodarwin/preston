@@ -2410,23 +2410,6 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/asking/questions': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		get?: never;
-		put?: never;
-		/** @description Answers a question from the notes the caller sees, with links to where it is from. The question and the passages that fit it best go to the language model. The answer comes as it is written: a line of JSON for each AskingPiece, the last one with end or error. Empty lines only say that it is still at work. Nothing is kept. Ending the request stops it. */
-		post: operations['askNotes'];
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
 	'/notebooks/{notebookId}/notes/{noteId}/summary': {
 		parameters: {
 			query?: never;
@@ -2439,7 +2422,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Sums up a note that the caller sees. The note goes to the language model, a long one in parts. The summary comes as it is written, in lines as an answer does (askNotes). It is kept nowhere and the note is not changed. Ending the request stops it. */
+		/** @description Sums up a note that the caller sees. The note goes to the language model, a long one in parts. The summary comes as it is written: a line of JSON for each AskingPiece, the last one with end or error. Empty lines only say that it is still at work. It is kept nowhere and the note is not changed. Ending the request stops it. */
 		post: operations['summarizeNote'];
 		delete?: never;
 		options?: never;
@@ -2459,7 +2442,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Turns a recording that is a file of a note the caller sees into text. The recording goes to the server for speech that this Preston's admin set. The text comes in lines as an answer does (askNotes), all of it in one. It is kept nowhere and the note is not changed. Ending the request stops it. 403 where the notebook is not turned on. */
+		/** @description Turns a recording that is a file of a note the caller sees into text. The recording goes to the server for speech that this Preston's admin set. The text comes in lines as a summary does (summarizeNote), all of it in one. It is kept nowhere and the note is not changed. Ending the request stops it. 403 where the notebook is not turned on. */
 		post: operations['hearAttachment'];
 		delete?: never;
 		options?: never;
@@ -3699,7 +3682,7 @@ export type webhooks = Record<string, never>;
 export interface components {
 	schemas: {
 		Asking: {
-			/** @description Whether questions are answered and notes summed up. */
+			/** @description Whether notes are summed up. */
 			answers: boolean;
 			/** @description Whether notes are found by what they mean. */
 			meaning: boolean;
@@ -3718,33 +3701,15 @@ export interface components {
 		};
 		/** @description One of these. */
 		AskingPiece: {
-			/** @description More words of the answer. Plain text, with lists as lines that start with "- ". */
+			/** @description More words of it. Plain text, with lists as lines that start with "- ". */
 			text?: string;
-			/** @description Where the words before it are from. */
-			source?: {
-				/** @description The same for the same passage. */
-				number: number;
-				notebookId: string;
-				noteId: string;
-				/** @description What the note is called. */
-				name: string;
-				/** @description The paragraph. */
-				words: string;
-				/** @description Names it in a link to the note */
-				paragraph: string;
-			};
 			/** @description Which part of a long note is being read, before there are any words. */
 			reading?: {
 				part: number;
 				of: number;
 			};
 			/** @description That was all. */
-			end?: {
-				/** @description The notes don't say. */
-				nothing: boolean;
-				/** @description Something in it is linked to a note. */
-				linked: boolean;
-			};
+			end?: boolean;
 			/** @description What went wrong on the way. */
 			error?: string;
 		};
@@ -10681,38 +10646,6 @@ export interface operations {
 					'application/json': {
 						items: components['schemas']['CloseNote'][];
 					};
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	askNotes: {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		requestBody: {
-			content: {
-				'application/json': {
-					/** @description 1000 characters at most. */
-					question: string;
-					/** @description Without one, all of the caller's notebooks that are turned on. */
-					notebookId?: string;
-					/** @description Only the notes in this subnotebook of the notebook. */
-					subnotebookId?: string;
-				};
-			};
-		};
-		responses: {
-			/** @description The answer. */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/x-ndjson': components['schemas']['AskingPiece'];
 				};
 			};
 			default: components['responses']['Error'];

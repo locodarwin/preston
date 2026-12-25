@@ -25,7 +25,6 @@ class UI {
 		| null
 		| 'palette'
 		| 'search'
-		| 'ask'
 		| 'help'
 		| 'subnotebook'
 		| 'share'
@@ -43,8 +42,6 @@ class UI {
 	importing = $state.raw<Importing>({ ws: '', name: '' });
 	/** What search opens with, where that is not what it was last asked. */
 	asked = $state.raw<string | null>(null);
-	/** What Ask your notes opens with, where that is not what it was last asked. */
-	question = $state.raw<string | null>(null);
 
 	open(which: 'palette' | 'help' | 'quick') {
 		this.overlay = which;
@@ -54,12 +51,6 @@ class UI {
 	search(words: string | null = null) {
 		this.asked = words;
 		this.overlay = 'search';
-	}
-
-	/** Opens Ask your notes, with a question in it if one is given. */
-	ask(question: string | null = null) {
-		this.question = question;
-		this.overlay = 'ask';
 	}
 
 	/** Asks for the name of a search to save, or another for a saved one. */

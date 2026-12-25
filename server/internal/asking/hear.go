@@ -61,7 +61,7 @@ func (s *Service) Hear(ctx context.Context, userID, notebookID, attachmentID str
 		return "", err
 	}
 	if len(may) == 0 {
-		return "", apperr.New(apperr.Forbidden, "Sending is not turned on for this note. Settings, Ask your notes, says where it is.")
+		return "", apperr.New(apperr.Forbidden, "Sending is not turned on for this note. Settings, Language model, says where it is.")
 	}
 	ending := endingOf(field("filename"), field("mime"))
 	if ending == "" {

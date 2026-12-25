@@ -239,16 +239,16 @@ The addresses are sealed in the database with `secret.key`. The mailbox's passwo
 
 Preston has none of its own, and sends nobody's notes anywhere until you give it one. It takes any that speaks the common chat completions and embeddings API: a program on your own computer or network, or a service. Set it in Settings, Admin, Language model, where Try it says whether it answers, or with the variables above, which win over what is set there.
 
-There are two, and either works without the other. One writes: it answers questions and sums up notes. The other, for embeddings, says what a text means, which finds notes by it. They may be at one address or at two. An address is where the API begins, such as `http://192.168.1.20:11434/v1`. From a container, `localhost` is the container itself, so use the computer's own address.
+There are two, and either works without the other. One writes: it sums up notes. The other, for embeddings, says what a text means, which finds notes by it. They may be at one address or at two. An address is where the API begins, such as `http://192.168.1.20:11434/v1`. From a container, `localhost` is the container itself, so use the computer's own address.
 
 - **Preston reaches only the addresses you set,** and follows them nowhere else.
-- **Each person turns it on** for the notebooks they own, in Settings, Ask your notes, and is told the name of the computer their notes go to. If you set a model on another computer, it is off for everyone until they turn it on again.
-- **What is sent** is the pieces of notes that a question is answered from, a note that is summed up, and, to find by meaning, each note once and again after it changes. The model gets it in plain text over `http://`, so for one outside your network use an `https://` address.
+- **Each person turns it on** for the notebooks they own, in Settings, Language model, and is told the name of the computer their notes go to. If you set a model on another computer, it is off for everyone until they turn it on again.
+- **What is sent** is a note that is summed up, and, to find by meaning, each note once and again after it changes. The model gets it in plain text over `http://`, so for one outside your network use an `https://` address.
 - **What notes mean is kept** in the database, about a kilobyte for each half page. It is made again from the notes if it is lost.
 
 A third, for speech, turns voice notes into text. It is a server with the common transcriptions API (`/audio/transcriptions`), as servers for Whisper have, set in the same place and turned on by the same choice. Its address begins the same way, such as `http://192.168.1.20:8000/v1`. A recording is sent when someone presses Turn into text on its player, or, if they chose that, when they have recorded it: the sound alone, without its name or anything of the note. An hour of speech can take a small computer an hour, and is given up after 75 minutes. A proxy in front of Preston has to let an answer take that long; Preston writes an empty line every 20 seconds meanwhile.
 
-Nothing in Preston waits for the model. When it doesn't answer, asking says so, and the rest goes on.
+Nothing in Preston waits for the model. When it doesn't answer, whoever wanted something of it is told, and the rest goes on.
 
 ## Backups
 

@@ -88,9 +88,6 @@
 		import('#lib/components/notebook/ShareDialog.svelte').then((m) => (ShareDialog = m.default));
 	const loadSave = () =>
 		import('#lib/components/find/SaveSearch.svelte').then((m) => (SaveSearch = m.default));
-	let AskNotes = $state.raw<Component | null>(null);
-	const loadAsk = () =>
-		import('#lib/components/ask/AskNotes.svelte').then((m) => (AskNotes = m.default));
 	const loads: Partial<Record<NonNullable<typeof ui.overlay>, () => Promise<unknown>>> = {
 		palette: loadPalette,
 		search: loadSearch,
@@ -98,7 +95,6 @@
 		subnotebook: loadDialog,
 		share: loadShare,
 		save: loadSave,
-		ask: loadAsk,
 		export: () =>
 			import('#lib/components/exchange/ExportDialog.svelte').then(
 				(m) => (ExportDialog = m.default)
@@ -346,7 +342,6 @@
 {/each}
 {#if CommandPalette}<CommandPalette />{/if}
 {#if NoteSearch}<NoteSearch />{/if}
-{#if AskNotes && ui.overlay === 'ask'}<AskNotes />{/if}
 
 <!-- The first stop for Tab: past the sidebar, straight to the page. -->
 <a
