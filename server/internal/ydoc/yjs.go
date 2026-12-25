@@ -86,10 +86,13 @@ func Compact(updates ...[]byte) ([]byte, error) {
 	one := crdt.EncodeStateAsUpdateV1(d, nil)
 	// The updates are gone for good once this is kept, and of damaged ones it can
 	// say less than they do.
-	if got, err := Read(one); err != nil || !Equal(got, fromFragment(d.GetXmlFragment(Fragment))) {
-		return nil, ErrLoses
+	says := fromFragment(d.GetXmlFragment(Fragment))
+	for _, u := range [][]byte{dropNoted(one), one} {
+		if got, err := Read(u); err == nil && Equal(got, says) {
+			return u, nil
+		}
 	}
-	return one, nil
+	return nil, ErrLoses
 }
 
 // ErrLoses means that one update made of several would not say what they do.

@@ -26,6 +26,7 @@ import {
 	type Move,
 	type Unit
 } from './moves';
+import { seenBy } from './kept';
 
 const keyOf = ({ client, clock }: Letter) => `${client}:${clock}`;
 const same = (a: Letter, b: Letter) => a.client === b.client && a.clock === b.clock;
@@ -99,7 +100,7 @@ class Meeting {
 	}
 	#isNew = (l: Letter) => l.clock >= (this.tr.beforeState.get(l.client) ?? 0);
 	/** Written here by us, when somebody whose change has just come had not had it. */
-	#isOurs = (l: Letter) => this.mine(l.client) && this.fresh.some((m) => !hasSeen(m, l));
+	#isOurs = (l: Letter) => this.mine(l.client) && this.fresh.some((m) => !hasSeen(this.#doc, m, l));
 
 	run() {
 		const { lines, blocks } = this.#affected();
@@ -142,7 +143,7 @@ class Meeting {
 		for (const [client, structs] of this.#doc.store.clients) {
 			if (!this.mine(client)) continue;
 			const from = Math.min(
-				...this.fresh.map((m) => m.seen.find(([c]) => c === client)?.[1] ?? 0),
+				...this.fresh.map((m) => seenBy(this.#doc, m).get(client)),
 				Y.getState(this.#doc.store, client)
 			);
 			if (from >= Y.getState(this.#doc.store, client)) continue;
@@ -226,7 +227,11 @@ class Meeting {
 				continue;
 			}
 			let side: Side = before ? 'after' : 'before';
-			if (!isGone && !run[0].gone && (this.#isLate || !by.move || hasSeen(by.move, run[0])))
+			if (
+				!isGone &&
+				!run[0].gone &&
+				(this.#isLate || !by.move || hasSeen(this.#doc, by.move, run[0]))
+			)
 				[by, side] = this.#isLate || this.isAfter ? [null, side] : this.#pushedFrom(units, run);
 			if (!by) continue;
 			const home = this.#nowAt(by.home!);
@@ -274,7 +279,7 @@ class Meeting {
 				.some(
 					({ from, move }) =>
 						this.fresh.includes(move) &&
-						!hasSeen(move, run[0]) &&
+						!hasSeen(this.#doc, move, run[0]) &&
 						itemAt(this.#doc, from)?.parent !== u.text
 				);
 		const first = units.indexOf(run[0]);

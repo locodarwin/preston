@@ -1,6 +1,7 @@
 // Which letters are one and the same, for undo. The editor does not move a line it makes a
 // list or cuts in two: it writes its words again elsewhere and deletes the old ones.
 import * as Y from 'yjs';
+import { seenBy, writtenOf, type Written } from '../livetext/kept';
 import { isMove } from '../livetext/moves';
 import { cutOf } from './letters';
 
@@ -55,13 +56,13 @@ export class Copies {
 	#from = new Map<number, number[]>();
 	#ages = new Map<number, number>();
 	/** For a letter moved, what had been written when it was: how far each client had come. */
-	#when = new Map<number, Map<number, number>[]>();
+	#when = new Map<number, Written[]>();
 	/** What was put in the place of a letter that was replaced. */
 	#instead = new Map<number, number>();
 	/** Letters that seem to be the same, as somebody else took them out and put them back. */
 	#alike = new Map<number, number>();
 	constructor(frag: Y.XmlFragment, lost: Map<Y.Item, Y.ID>) {
-		const move = (from: Letter, to: Letter | null, length: number, seen: Map<number, number>) => {
+		const move = (from: Letter, to: Letter | null, length: number, seen: Written) => {
 			for (let i = 0, key = this.#key(from); i < length; i++) {
 				const all = this.#when.get(key + i);
 				if (all) all.push(seen);
@@ -72,7 +73,7 @@ export class Copies {
 		const { store } = frag.doc!;
 		movesOf(frag).forEach((noted) => {
 			if (!isMove(noted)) return;
-			const written = new Map(noted.seen);
+			const written = seenBy(frag.doc!, noted);
 			for (const { source, target } of noted.transfers)
 				if (!source.boundary) move(source, target, lengthOf(store, source), written);
 		});
@@ -117,13 +118,13 @@ export class Copies {
 	/** Whether a letter had already gone elsewhere when another was typed where it had been. */
 	leftBefore(letter: Letter, other: Letter): boolean {
 		const all = this.#when.get(this.#key(letter));
-		return !!all?.some((written) => (written.get(other.client) ?? 0) <= other.clock);
+		return !!all?.some((written) => written.get(other.client) <= other.clock);
 	}
 	/** Whether a letter had already gone elsewhere when that much had been written. */
 	leftBy(letter: Letter, then: ReadonlyMap<number, number>): boolean {
 		const all = this.#when.get(this.#key(letter));
 		return !!all?.some((written) =>
-			[...written].every(([client, clock]) => clock <= (then.get(client) ?? 0))
+			written.every((clock, client) => clock <= (then.get(client) ?? 0))
 		);
 	}
 	/** How many times over a letter is a copy: what was typed is none. */
@@ -187,7 +188,7 @@ interface Unseen {
 	length: number;
 }
 interface Unnoted extends Unseen {
-	seen: Map<number, number>;
+	seen: Written;
 }
 const unnoted = new WeakMap<Y.XmlFragment, Unnoted[]>();
 /**
@@ -354,7 +355,7 @@ export function noteMoves(frag: Y.XmlFragment, tr: Y.Transaction, isOwn: boolean
 	walk(frag._start);
 
 	const all = unnoted.get(frag) ?? [];
-	const when = new Map(tr.afterState);
+	const when = writtenOf(tr.afterState);
 	const instead = replaced.get(frag) ?? [];
 	/** As many letters of what was and of what is, that are the same. */
 	const same = (a: number, b: number, length: number) => {

@@ -498,6 +498,7 @@ export function noteUndo(frag: Y.XmlFragment): Y.UndoManager {
 			} finally {
 				undo[flag] = false;
 				undo.currStackItem = null;
+				came = [];
 			}
 			return step;
 		};

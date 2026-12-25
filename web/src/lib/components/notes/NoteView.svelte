@@ -386,6 +386,7 @@
 	// The comments on the note: beside it when there is
 	// room, over its edge when not, and in a sheet on a phone.
 	const pins = new CommentPins(showComments);
+	pins.all = () => replica?.noteThreads(currentId).map((t) => t.anchor) ?? null;
 	let commentsOver = $state(false);
 	let commentsSheet = $state<HTMLDialogElement>();
 	let commentsSheetOpen = $state(false);
