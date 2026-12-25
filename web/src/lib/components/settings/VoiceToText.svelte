@@ -1,9 +1,9 @@
 <script lang="ts">
-	// Settings, Language model: which notebooks the language model may read. Off until the
-	// person turns it on, and in plain words what leaves this Preston then, and where to.
+	// Settings, Voice to text: from which notebooks voice notes may be sent to the server that
+	// turns them into text. Off until the person turns it on, and in plain words what leaves this Preston then, and where to.
 	import { resolve } from '$app/paths';
 	import { api, call, messageOf } from '../../api/client';
-	import { about } from '../../ask/about.svelte';
+	import { about } from '../../recording/about.svelte';
 	import { helpHref } from '../../help/links';
 	import { preferences } from '../../preferences.svelte';
 	import { session } from '../../session.svelte';
@@ -16,28 +16,6 @@
 	});
 
 	const now = $derived(about.now);
-	const does = $derived(
-		[
-			now.answers && now.meaning
-				? 'It finds notes by what they mean and sums them up.'
-				: now.answers
-					? 'It sums up your notes.'
-					: now.meaning
-						? 'It finds notes by what they mean.'
-						: '',
-			now.speech ? 'It turns voice notes into text.' : ''
-		]
-			.filter(Boolean)
-			.join(' ')
-	);
-	const what = $derived(
-		[
-			now.answers || now.meaning ? 'the notes it reads' : '',
-			now.speech ? 'the voice notes you have turned into text' : ''
-		]
-			.filter(Boolean)
-			.join(' and ')
-	);
 	const known = $derived(new Map(now.notebooks.map((n) => [n.id, n])));
 	const mine = $derived(session.notebooks.filter((w) => known.get(w.id)?.mine));
 	const others = $derived(
@@ -64,32 +42,31 @@
 </script>
 
 <section>
-	<h2>Language model</h2>
+	<h2>Voice to text</h2>
 	{#if error}
 		<p class="hint" role="alert">{error}</p>
 	{:else if !about.known}
 		<p class="hint">Loading…</p>
 	{:else if !now.to}
 		<p class="hint">
-			This Preston has no language model, so nothing in your notes is sent anywhere.
+			This Preston has no server that turns voice notes into text, so none are sent anywhere.
 			{#if session.user?.isInstanceAdmin}
-				<a href={resolve('/(app)/settings/admin/model')}>Set one up in Admin</a>.
+				<a href={resolve('/(app)/settings/admin/voice')}>Set one up in Admin</a>.
 			{:else}
 				Its admin can set one up.
 			{/if}
 		</p>
 	{:else}
 		<p class="hint">
-			This Preston has a language model at <strong>{now.to}</strong>. {does} For that, {what} leave this
-			Preston and go to {now.to}{now.meaning
-				? ', and so does what you look for with Close in meaning'
-				: ''}. What happens to them there is up to whoever runs it.
+			This Preston has voice notes turned into text by a server at <strong>{now.to}</strong>. The
+			recording goes there, without its name or anything else of the note. What happens to it there
+			is up to whoever runs it.
 		</p>
 		<p class="hint">
-			Nothing is sent from a notebook that is not turned on here, whoever asks. Turned on, everyone
-			in the notebook can use it, each with the notes they can see.
+			Nothing is sent from a notebook that is not turned on here, whoever presses it. Turned on,
+			everyone in the notebook can use it, each with the notes they can see.
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- helpHref resolves it -->
-			<a href={helpHref({ topic: 'language-model' })}>More in Help</a>
+			<a href={helpHref({ topic: 'voice-to-text' })}>More in Help</a>
 		</p>
 	{/if}
 </section>
@@ -101,7 +78,7 @@
 			{#each mine as w (w.id)}
 				<li>
 					<Checkbox
-						label={`Send what is in ${w.name} to ${now.to}`}
+						label={`Send voice notes in ${w.name} to ${now.to}`}
 						bind:checked={() => !!known.get(w.id)?.on, (on) => void turn(w.id, on)}
 					/>
 				</li>
@@ -114,7 +91,7 @@
 			<li>
 				<div class="grow">
 					<Checkbox
-						label={`Send my Unfiled and my private subnotebooks to ${now.to}`}
+						label={`Send those in my Unfiled and my private subnotebooks to ${now.to}`}
 						bind:checked={() => now.own, (on) => void turn(null, on)}
 					/>
 					<span class="sub">Only from notebooks that are turned on too.</span>
@@ -122,21 +99,17 @@
 			</li>
 		</ul>
 	</section>
-	{#if now.speech}
-		<section>
-			<h2>Voice notes</h2>
-			<Checkbox
-				label="Turn my voice notes into text by themselves"
-				bind:checked={
-					() => preferences.current.voiceText, (on) => preferences.set({ voiceText: on })
-				}
-			/>
-			<p class="hint">
-				Each one you record in a notebook that is turned on is sent as soon as it is on the server.
-				Off, only those are where you press Turn into text on the player.
-			</p>
-		</section>
-	{/if}
+	<section>
+		<h2>By themselves</h2>
+		<Checkbox
+			label="Turn my voice notes into text by themselves"
+			bind:checked={() => preferences.current.voiceText, (on) => preferences.set({ voiceText: on })}
+		/>
+		<p class="hint">
+			Each one you record in a notebook that is turned on is sent as soon as it is on the server.
+			Off, only those are where you press Turn into text on the player.
+		</p>
+	</section>
 	{#if others.length}
 		<section>
 			<h2>Notebooks of others</h2>

@@ -2347,7 +2347,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description What the language model that this Preston's admin set up does for the caller, where what is sent to it goes, and which of their notebooks it may read. */
+		/** @description Whether voice notes are turned into text by a server this Preston's admin set up, where what is sent to it goes, and which of their notebooks it may read. */
 		get: operations['getAsking'];
 		put?: never;
 		post?: never;
@@ -2365,7 +2365,7 @@ export interface paths {
 			cookie?: never;
 		};
 		get?: never;
-		/** @description Lets the language model read what only the caller sees, or no longer: their Unfiled, and the private subnotebooks they own, in notebooks where it is on too. */
+		/** @description Lets the voice notes that only the caller sees be sent, or no longer: in their Unfiled, and the private subnotebooks they own, in notebooks where it is on too. */
 		put: operations['turnOwnAsking'];
 		post?: never;
 		delete?: never;
@@ -2384,46 +2384,9 @@ export interface paths {
 			cookie?: never;
 		};
 		get?: never;
-		/** @description Lets the language model read a notebook, or no longer. Owners only. It is for the place in to alone: when the admin sets another, it is off until it is turned on again. */
+		/** @description Lets the voice notes in a notebook be sent, or no longer. Owners only. It is for the place in to alone: when the admin sets another, it is off until it is turned on again. */
 		put: operations['turnNotebookAsking'];
 		post?: never;
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/asking/close': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		get?: never;
-		put?: never;
-		/** @description The notes of a notebook that are close in meaning to some words, the closest first, among those the caller sees. The words go to the language model. A POST, so that they are in no address. 403 where the notebook is not turned on, 503 when the language model does not answer. */
-		post: operations['findClose'];
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/notebooks/{notebookId}/notes/{noteId}/summary': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path: {
-				notebookId: components['parameters']['NotebookId'];
-				noteId: components['parameters']['NoteId'];
-			};
-			cookie?: never;
-		};
-		get?: never;
-		put?: never;
-		/** @description Sums up a note that the caller sees. The note goes to the language model, a long one in parts. The summary comes as it is written: a line of JSON for each AskingPiece, the last one with end or error. Empty lines only say that it is still at work. It is kept nowhere and the note is not changed. Ending the request stops it. */
-		post: operations['summarizeNote'];
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -2442,7 +2405,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Turns a recording that is a file of a note the caller sees into text. The recording goes to the server for speech that this Preston's admin set. The text comes in lines as a summary does (summarizeNote), all of it in one. It is kept nowhere and the note is not changed. Ending the request stops it. 403 where the notebook is not turned on. */
+		/** @description Turns a recording that is a file of a note the caller sees into text. The recording goes to the server for speech that this Preston's admin set. The answer is lines of JSON, each an AskingPiece: the text in one, then end or error. Empty lines only say that it is still at work. It is kept nowhere and the note is not changed. Ending the request stops it. 403 where the notebook is not turned on. */
 		post: operations['hearAttachment'];
 		delete?: never;
 		options?: never;
@@ -2457,9 +2420,9 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description The language models' addresses and names. A key is never given back. */
+		/** @description The speech server's address and model. The key is never given back. */
 		get: operations['getAskingSettings'];
-		/** @description Sets where the language models are, each by the address of a chat completions and embeddings API, and the server for speech, by that of a transcriptions API. An empty address turns that one off. An empty key keeps the saved one for the server it was saved with. With a model on another computer, everyone's notebooks are off until they turn them on again. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		/** @description Sets where the server for speech is, by the address of a transcriptions API. An empty address turns it off. An empty key keeps the saved one for the server it was saved with. With one on another computer, everyone's notebooks are off until they turn them on again. Needs a sign-in from the last ten minutes (403 sign_in_again). */
 		put: operations['saveAskingSettings'];
 		post?: never;
 		delete?: never;
@@ -2477,7 +2440,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Asks the models for a little, without saving, and with nothing of anyone's notes. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		/** @description Has the server listen to a second of silence, without saving. Needs a sign-in from the last ten minutes (403 sign_in_again). */
 		post: operations['tryAskingSettings'];
 		delete?: never;
 		options?: never;
@@ -3682,13 +3645,9 @@ export type webhooks = Record<string, never>;
 export interface components {
 	schemas: {
 		Asking: {
-			/** @description Whether notes are summed up. */
-			answers: boolean;
-			/** @description Whether notes are found by what they mean. */
-			meaning: boolean;
 			/** @description Whether recordings are turned into text. */
 			speech: boolean;
-			/** @description Where what is sent goes: the names of the computers. Empty when there is no language model. */
+			/** @description Where what is sent goes: the name of the computer. Empty when there is no speech server. */
 			to: string;
 			/** @description Whether what only the caller sees may be sent: their Unfiled, and private subnotebooks they own. */
 			own: boolean;
@@ -3701,24 +3660,12 @@ export interface components {
 		};
 		/** @description One of these. */
 		AskingPiece: {
-			/** @description More words of it. Plain text, with lists as lines that start with "- ". */
+			/** @description What was said, as plain text. */
 			text?: string;
-			/** @description Which part of a long note is being read, before there are any words. */
-			reading?: {
-				part: number;
-				of: number;
-			};
 			/** @description That was all. */
 			end?: boolean;
 			/** @description What went wrong on the way. */
 			error?: string;
-		};
-		CloseNote: {
-			noteId: string;
-			/** @description Its paragraph that is closest, or empty when only its name is. */
-			words: string;
-			/** @description Names that paragraph in a link to it, after "#p=". Empty when it has no place of its own. */
-			paragraph: string;
 		};
 		AskingTurn: {
 			on: boolean;
@@ -3726,16 +3673,11 @@ export interface components {
 			to: string;
 		};
 		AskingModel: {
-			/** @description Where its API begins, such as http://192.168.1.20:11434/v1. */
+			/** @description Where its API begins, such as http://192.168.1.20:8000/v1. */
 			address: string;
 			model: string;
 			/** @description A key, if it needs one. Kept sealed. */
 			key?: string;
-		};
-		AskingSettings: {
-			answers: components['schemas']['AskingModel'];
-			meaning: components['schemas']['AskingModel'];
-			speech: components['schemas']['AskingModel'];
 		};
 		AskingModelState: {
 			address: string;
@@ -3745,15 +3687,6 @@ export interface components {
 			problem?: string;
 			/** @description Whether it was set where the server is started, and can't be changed here. */
 			fixed: boolean;
-		};
-		AskingState: {
-			answers: components['schemas']['AskingModelState'];
-			meaning: components['schemas']['AskingModelState'];
-			speech: components['schemas']['AskingModelState'];
-			/** @description How many notes have been read for what they mean. */
-			read: number;
-			/** @description What went wrong when they were last read. */
-			trouble?: string;
 		};
 		AskingTried: {
 			ok: boolean;
@@ -10619,62 +10552,6 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	findClose: {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		requestBody: {
-			content: {
-				'application/json': {
-					words: string;
-					notebookId: string;
-					/** @description Only notes in this subnotebook. */
-					subnotebookId?: string;
-				};
-			};
-		};
-		responses: {
-			/** @description OK */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': {
-						items: components['schemas']['CloseNote'][];
-					};
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	summarizeNote: {
-		parameters: {
-			query?: never;
-			header?: never;
-			path: {
-				notebookId: components['parameters']['NotebookId'];
-				noteId: components['parameters']['NoteId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description The summary. */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/x-ndjson': components['schemas']['AskingPiece'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
 	hearAttachment: {
 		parameters: {
 			query?: never;
@@ -10714,7 +10591,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['AskingState'];
+					'application/json': components['schemas']['AskingModelState'];
 				};
 			};
 			default: components['responses']['Error'];
@@ -10729,7 +10606,7 @@ export interface operations {
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['AskingSettings'];
+				'application/json': components['schemas']['AskingModel'];
 			};
 		};
 		responses: {
@@ -10739,7 +10616,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['AskingState'];
+					'application/json': components['schemas']['AskingModelState'];
 				};
 			};
 			default: components['responses']['Error'];
@@ -10754,21 +10631,17 @@ export interface operations {
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['AskingSettings'];
+				'application/json': components['schemas']['AskingModel'];
 			};
 		};
 		responses: {
-			/** @description How each went. One that is not set is left out. */
+			/** @description How it went. */
 			200: {
 				headers: {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': {
-						answers?: components['schemas']['AskingTried'];
-						meaning?: components['schemas']['AskingTried'];
-						speech?: components['schemas']['AskingTried'];
-					};
+					'application/json': components['schemas']['AskingTried'];
 				};
 			};
 			default: components['responses']['Error'];

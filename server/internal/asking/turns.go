@@ -3,13 +3,13 @@ package asking
 import "sync"
 
 const (
-	// atOnceEach is how many things one person may have asked at once, and atOnceAll
-	// everyone together: the model answers one after another, on a computer that may be small.
+	// atOnceEach is how many recordings one person may have sent at once, and atOnceAll
+	// everyone together: the server hears one after another, on a computer that may be small.
 	atOnceEach = 2
 	atOnceAll  = 6
 )
 
-// turns counts what is being asked.
+// turns counts what is being turned into text.
 type turns struct {
 	mu  sync.Mutex
 	of  map[string]int

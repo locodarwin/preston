@@ -1,12 +1,9 @@
 package httpapi
 
 import (
-	"archive/zip"
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -23,16 +20,37 @@ import (
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/dbtest"
 	"github.com/locodarwin/preston/server/internal/keyfile"
-	"github.com/locodarwin/preston/server/internal/llmtest"
+	"github.com/locodarwin/preston/server/internal/speechtest"
 	"github.com/locodarwin/preston/server/internal/store"
 )
 
 type m = map[string]any
 
-// models are settings with both models at one address.
-func models(address, key string) m {
-	one := m{"address": address, "model": "small", "key": key}
-	return m{"answers": one, "meaning": one}
+// speechAt is a server for speech as an admin types it.
+func speechAt(address, key string) m { return m{"address": address, "model": "whisper-1", "key": key} }
+
+// said is the text of what came in lines.
+func said(raw []byte) string {
+	out := ""
+	for line := range strings.Lines(string(raw)) {
+		var x struct{ Text string }
+		if json.Unmarshal([]byte(line), &x) == nil {
+			out += x.Text
+		}
+	}
+	return out
+}
+
+// turnOn lets voice notes in a notebook be sent, or for "" what only c sees.
+func (c *client) turnOn(notebook string, on bool) {
+	c.t.Helper()
+	path := "/asking/own"
+	if notebook != "" {
+		path = "/notebooks/" + notebook + "/asking"
+	}
+	if resp, out := c.do("PUT", path, m{"on": on, "to": "127.0.0.1"}); resp.StatusCode != 204 {
+		c.t.Fatalf("PUT %s = %d %v", path, resp.StatusCode, out)
+	}
 }
 
 // Turning a recording into text sends only what may be sent, and nothing about it.
@@ -61,19 +79,19 @@ func TestARecordingIsTurnedIntoText(t *testing.T) {
 		if code, _, raw := hear(ann, sound); code != 503 {
 			t.Errorf("with none set: %d %s", code, raw)
 		}
-		server := llmtest.New(t)
+		server := speechtest.New(t)
 		one := m{"address": server.Address() + "/audio/transcriptions", "model": "whisper-1", "key": "sesame"}
-		if _, out := ann.do("POST", "/admin/asking/try", m{"answers": m{}, "meaning": m{}, "speech": one}); out["speech"].(m)["ok"] != true || out["answers"] != nil {
+		if _, out := ann.do("POST", "/admin/asking/try", one); out["ok"] != true {
 			t.Errorf("try: %v", out)
 		}
-		if resp, out := ann.do("PUT", "/admin/asking", m{"answers": m{}, "meaning": m{}, "speech": one}); resp.StatusCode != 200 || out["speech"].(m)["address"] != server.Address() {
+		if resp, out := ann.do("PUT", "/admin/asking", one); resp.StatusCode != 200 || out["address"] != server.Address() {
 			t.Fatalf("save: %d %v", resp.StatusCode, out)
 		}
-		if _, out := ann.do("GET", "/asking", nil); out["speech"] != true || out["answers"] != false || out["to"] != "127.0.0.1" {
+		if _, out := ann.do("GET", "/asking", nil); out["speech"] != true || out["to"] != "127.0.0.1" {
 			t.Errorf("for a person: %v", out)
 		}
 		server.Heard()
-		server.Reply(func([]llmtest.Message) string { return " Call the <b>dentist</b>.\u0007\nThen rest. " })
+		server.Say(" Call the <b>dentist</b>.\u0007\nThen rest. ")
 		// Off for the notebook, and on for that but not for Ann's Unfiled.
 		if code, _, raw := hear(ann, sound); code != 403 {
 			t.Errorf("off: %d %s", code, raw)
@@ -114,32 +132,31 @@ func TestARecordingIsTurnedIntoText(t *testing.T) {
 	})
 }
 
-func TestAnAdminSetsTheLanguageModel(t *testing.T) {
+func TestAnAdminSetsTheSpeechServer(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		s := newServerOn(t, d)
 		ann := s.browser(t)
 		s.setup(t, ann)
-		model, other := llmtest.New(t), llmtest.New(t)
+		server, other := speechtest.New(t), speechtest.New(t)
 
-		if resp, out := ann.do("GET", "/asking", nil); resp.StatusCode != 200 || out["answers"] != false || out["to"] != "" {
+		if resp, out := ann.do("GET", "/asking", nil); resp.StatusCode != 200 || out["speech"] != false || out["to"] != "" {
 			t.Errorf("before there is one: %d %v", resp.StatusCode, out)
 		}
 		if resp, out := ann.do("PUT", "/asking/own", m{"on": true, "to": ""}); resp.StatusCode != 503 {
 			t.Errorf("turned on with none: %d %v", resp.StatusCode, out)
 		}
-		resp, out := ann.do("POST", "/admin/asking/try", models(model.Address(), "sesame"))
-		if resp.StatusCode != 200 || out["answers"].(m)["ok"] != true || out["meaning"].(m)["ok"] != true {
+		if resp, out := ann.do("POST", "/admin/asking/try", speechAt(server.Address(), "sesame")); resp.StatusCode != 200 || out["ok"] != true {
 			t.Errorf("try: %d %v", resp.StatusCode, out)
 		}
-		if _, out := ann.do("GET", "/admin/asking", nil); out["answers"].(m)["address"] != "" {
+		if _, out := ann.do("GET", "/admin/asking", nil); out["address"] != "" {
 			t.Errorf("a try was saved: %v", out)
 		}
-		if resp, out := ann.do("PUT", "/admin/asking", models("ftp://nas", "")); resp.StatusCode != 400 || out["field"] != "answers" {
+		if resp, out := ann.do("PUT", "/admin/asking", speechAt("ftp://nas", "")); resp.StatusCode != 400 || out["field"] != "address" {
 			t.Errorf("a bad address: %d %v", resp.StatusCode, out)
 		}
 
-		resp, out = ann.do("PUT", "/admin/asking", models(model.Address(), "sesame"))
-		if resp.StatusCode != 200 || out["answers"].(m)["keySaved"] != true || out["answers"].(m)["address"] != model.Address() {
+		resp, out := ann.do("PUT", "/admin/asking", speechAt(server.Address(), "sesame"))
+		if resp.StatusCode != 200 || out["keySaved"] != true || out["address"] != server.Address() {
 			t.Fatalf("save: %d %v", resp.StatusCode, out)
 		}
 		raw, _, _ := s.st.InstanceSetting(context.Background(), "asking")
@@ -147,18 +164,22 @@ func TestAnAdminSetsTheLanguageModel(t *testing.T) {
 			t.Errorf("the key is kept as %s", raw)
 		}
 		// The saved key goes with the server it was saved for, and to no other.
-		model.Sent()
-		if _, out := ann.do("POST", "/admin/asking/try", models(model.Address(), "")); out["answers"].(m)["ok"] != true {
+		if _, out := ann.do("POST", "/admin/asking/try", speechAt(server.Address(), "")); out["ok"] != true {
 			t.Errorf("try with the saved key: %v", out)
 		}
-		if keys := model.Keys(); keys[len(keys)-1] != "sesame" {
+		if keys := server.Keys(); keys[len(keys)-1] != "sesame" {
 			t.Errorf("the saved key was not sent: %v", keys)
 		}
-		ann.do("POST", "/admin/asking/try", models(other.Address(), ""))
-		for _, k := range other.Keys() {
-			if k != "" {
-				t.Errorf("the key went to another server: %q", k)
-			}
+		ann.do("POST", "/admin/asking/try", speechAt(other.Address(), ""))
+		if keys := other.Keys(); len(keys) != 1 || keys[0] != "" {
+			t.Errorf("the key went to another server: %q", keys)
+		}
+		// Emptied, there is none again.
+		if resp, out := ann.do("PUT", "/admin/asking", m{"address": "", "model": ""}); resp.StatusCode != 200 || out["keySaved"] != false {
+			t.Errorf("emptied: %d %v", resp.StatusCode, out)
+		}
+		if raw, _, _ := s.st.InstanceSetting(context.Background(), "asking"); strings.Contains(raw, "sealed:") {
+			t.Errorf("the key is still kept: %s", raw)
 		}
 	})
 }
@@ -171,8 +192,8 @@ func TestOnlyAnOwnerTurnsANotebookOn(t *testing.T) {
 		_, ws := ann.do("POST", "/notebooks", m{"name": "House"})
 		house := ws["id"].(string)
 		ben := s.join(t, ann, house, "ben@example.com", "Ben", "admin")
-		model := llmtest.New(t)
-		ann.do("PUT", "/admin/asking", models(model.Address(), ""))
+		server := speechtest.New(t)
+		ann.do("PUT", "/admin/asking", speechAt(server.Address(), ""))
 
 		on := func(c *client, notebook string) (on, mine any) {
 			t.Helper()
@@ -199,10 +220,10 @@ func TestOnlyAnOwnerTurnsANotebookOn(t *testing.T) {
 		if is, mine := on(ben, house); is != true || mine != false {
 			t.Errorf("Ben sees %v, %v", is, mine)
 		}
-		// With the model on another computer it is off, for that is not what Ann agreed to.
-		ann.do("PUT", "/admin/asking", models(strings.Replace(model.Address(), "127.0.0.1", "localhost", 1), ""))
+		// With the server on another computer it is off, for that is not what Ann agreed to.
+		ann.do("PUT", "/admin/asking", speechAt(strings.Replace(server.Address(), "127.0.0.1", "localhost", 1), ""))
 		if is, _ := on(ann, house); is != false {
-			t.Error("still on with the model somewhere else")
+			t.Error("still on with the server somewhere else")
 		}
 		stranger := s.join(t, ann, ws2(t, ann), "cy@example.com", "Cy", "member")
 		if resp, _ := stranger.do("PUT", "/notebooks/"+house+"/asking", m{"on": true, "to": "localhost"}); resp.StatusCode != 404 {
@@ -217,433 +238,147 @@ func ws2(t *testing.T, c *client) string {
 	return ws["id"].(string)
 }
 
-// turnOn lets the model read a notebook, or for "" what only c sees.
-func (c *client) turnOn(notebook string, on bool) {
-	c.t.Helper()
-	path := "/asking/own"
-	if notebook != "" {
-		path = "/notebooks/" + notebook + "/asking"
-	}
-	if resp, out := c.do("PUT", path, m{"on": on, "to": "127.0.0.1"}); resp.StatusCode != 204 {
-		c.t.Fatalf("PUT %s = %d %v", path, resp.StatusCode, out)
-	}
-}
-
-// close are the notes close in meaning to some words.
-func (c *client) close(notebook, words string) (int, []string) {
-	c.t.Helper()
-	resp, out := c.do("POST", "/asking/close", m{"notebookId": notebook, "words": words})
-	ids := []string{}
-	items, _ := out["items"].([]any)
-	for _, i := range items {
-		ids = append(ids, i.(m)["noteId"].(string))
-	}
-	return resp.StatusCode, ids
-}
-
-// said is the text of what came in lines.
-func said(raw []byte) string {
-	out := ""
-	for line := range strings.Lines(string(raw)) {
-		var x struct{ Text string }
-		if json.Unmarshal([]byte(line), &x) == nil {
-			out += x.Text
-		}
-	}
-	return out
-}
-
-func TestNotesAreFoundByWhatTheyMean(t *testing.T) {
-	dbtest.Each(t, func(t *testing.T, d *db.DB) {
-		s := newServerOn(t, d)
-		ann := s.browser(t)
-		s.setup(t, ann)
-		ws := ann.notebook(t, "House")
-		note := func(title, body string) string {
-			return ann.make(ws, "notes", m{"subnotebook_id": nil, "title": title, "body": body})
-		}
-		car := note("Tuesday", "Took the vehicle in.\n\nNew brakes and tires, 300.")
-		soup := note("Sunday", "Onions, and an hour in the oven.")
-		model := llmtest.New(t)
-		ann.do("PUT", "/admin/asking", models(model.Address(), ""))
-		ann.turnOn(ws, true)
-		ann.turnOn("", true)
-		read := func() string {
-			t.Helper()
-			model.Sent()
-			if err := s.asking.ReadNow(context.Background()); err != nil {
-				t.Fatal(err)
-			}
-			return strings.Join(model.Sent(), "\n---\n")
-		}
-
-		if sent := read(); !strings.Contains(sent, "New brakes") || !strings.Contains(sent, "Onions") {
-			t.Errorf("read %q", sent)
-		}
-		if code, got := ann.close(ws, "car"); code != 200 || len(got) != 1 || got[0] != car {
-			t.Errorf("close to car = %d %v", code, got)
-		}
-		_, out := ann.do("POST", "/asking/close", m{"notebookId": ws, "words": "garage brakes"})
-		if first := out["items"].([]any)[0].(m); first["words"] != "New brakes and tires, 300." || !strings.HasPrefix(first["paragraph"].(string), "0.0.") {
-			t.Errorf("the paragraph is %v", first)
-		}
-
-		// Nothing has changed, so nothing is sent; then only the passage that did.
-		if sent := read(); sent != "" {
-			t.Errorf("read again: %q", sent)
-		}
-		if resp, out := ann.do("PATCH", "/notebooks/"+ws+"/notes/"+soup, m{"title": "Dentist"}); resp.StatusCode != 200 {
-			t.Fatalf("rename = %d %v", resp.StatusCode, out)
-		}
-		if sent := read(); !strings.Contains(sent, "Dentist") || strings.Contains(sent, "brakes") {
-			t.Errorf("after a change: %q", sent)
-		}
-
-		// In the trash it is not found, and what it meant is let go of.
-		ann.do("PATCH", "/notebooks/"+ws+"/notes/"+car, m{"deleted_at": "2026-12-01T10:00:00Z"})
-		if _, got := ann.close(ws, "car"); strings.Contains(strings.Join(got, " "), car) {
-			t.Error("found one in the trash")
-		}
-		ann.turnOn(ws, false)
-		rows := 0
-		if err := d.QueryRow("SELECT COUNT(*) FROM note_passages").Scan(&rows); err != nil || rows != 0 {
-			t.Errorf("%d passages kept of a notebook that is off, %v", rows, err)
-		}
-
-		// When the model is out of order, that is said, and the search by words goes on.
-		ann.turnOn(ws, true)
-		model.Fail(500)
-		if resp, out := ann.do("POST", "/asking/close", m{"notebookId": ws, "words": "car"}); resp.StatusCode != 503 || out["message"] == "" {
-			t.Errorf("out of order = %d %v", resp.StatusCode, out)
-		}
-	})
-}
-
-// Who may have what sent, and find it: everyone in a notebook with a private subnotebook,
-// notes in someone's Unfiled, and one taken back there.
+// Who may have a recording sent: everyone in a notebook with a private subnotebook, notes in
+// someone's Unfiled, and one taken back there.
 func TestWhatIsSentObeysWhoSeesWhat(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		b := newSecrets(t, d)
-		model := llmtest.New(t)
+		server := speechtest.New(t)
 		owner := b.people["notebook owner"]
-		owner.do("PUT", "/admin/asking", models(model.Address(), ""))
-		model.Reply(func([]llmtest.Message) string { return "All of it." })
+		owner.do("PUT", "/admin/asking", speechAt(server.Address(), ""))
 		b.s.asking.AsOftenAsTheyLike()
 		all := maps.Clone(b.people)
 		all["author"] = b.author
+		sounds := map[string]string{}
+		for _, x := range b.list {
+			code, up := b.s.uploadFile(t, b.author, "/notebooks/"+b.ws+"/notes/"+x.rows["note"]+"/attachments", nil, "x.m4a", x.word)
+			if code != 201 {
+				t.Fatalf("upload = %d %v", code, up)
+			}
+			sounds[x.name] = up["id"].(string)
+		}
+		words := func(id string) string { return "/notebooks/" + b.ws + "/attachments/" + id + "/words" }
 
-		// asks has someone ask for a word that one of the secrets says.
-		asks := func(state, who string, x secret, may bool) {
+		// hears has someone turn the recording in one of the secrets into text.
+		hears := func(state, who string, x secret, on bool) {
 			t.Helper()
-			c := all[who]
-			model.Sent()
-			code, got := c.close(b.ws, x.word)
-			want := 200
-			if who == "outsider" {
-				want = 404
-			}
-			if code != want {
-				t.Errorf("%s, %s asks of %s: %d", state, who, x.name, code)
-			}
-			if has := slices.Contains(got, x.rows["note"]); has != may {
-				t.Errorf("%s, %s asks of %s: found %v, want %v", state, who, x.name, has, may)
-			}
-			// And of a summary: of one they don't see, as of a note that never was.
-			note, never := "/notebooks/"+b.ws+"/notes/"+x.rows["note"]+"/summary", "/notebooks/"+b.ws+"/notes/"+uuid.NewString()+"/summary"
-			resp, raw := c.request("POST", note, nil)
-			_, none := c.request("POST", never, nil)
-			switch sees := who == "author" || slices.Contains(x.seen, who); {
-			case may && (resp.StatusCode != 200 || !strings.HasPrefix(said(raw), "All of it")):
-				t.Errorf("%s, %s sums up %s: %d %s", state, who, x.name, resp.StatusCode, raw)
-			case !may && sees && resp.StatusCode != 403:
-				t.Errorf("%s, %s sums up %s, which is off: %d %s", state, who, x.name, resp.StatusCode, raw)
+			server.Heard()
+			resp, raw := all[who].request("POST", words(sounds[x.name]), nil)
+			_, none := all[who].request("POST", words(uuid.NewString()), nil)
+			sees := who == "author" || slices.Contains(x.seen, who)
+			switch {
 			case !sees && (resp.StatusCode != 404 || string(raw) != string(none)):
-				t.Errorf("%s, %s sums up %s: %d %s, and of none: %s", state, who, x.name, resp.StatusCode, raw, none)
+				t.Errorf("%s, %s, %s: %d %s, and of none: %s", state, who, x.name, resp.StatusCode, raw, none)
+			case sees && on && (resp.StatusCode != 200 || said(raw) != "ready"):
+				t.Errorf("%s, %s, %s: %d %s", state, who, x.name, resp.StatusCode, raw)
+			case sees && !on && resp.StatusCode != 403:
+				t.Errorf("%s, %s, %s, which is off: %d %s", state, who, x.name, resp.StatusCode, raw)
 			}
-			for _, sent := range model.Sent() {
-				if strings.Contains(sent, "You sum up") && !may {
-					t.Errorf("%s, %s sums up %s: it was sent", state, who, x.name)
-				}
-			}
-			if sent := model.Sent(); who == "outsider" && len(sent) != 0 {
-				t.Errorf("%s, %s asks of %s: sent %q", state, who, x.name, sent)
+			if sent := server.Heard(); (len(sent) == 1) != (sees && on) {
+				t.Errorf("%s, %s, %s: sent %q", state, who, x.name, sent)
 			}
 		}
-		read := func(state string, want func(secret) bool) {
+		everyone := func(state string, on bool) {
 			t.Helper()
-			model.Sent()
-			if err := b.s.asking.ReadNow(context.Background()); err != nil {
-				t.Fatal(err)
-			}
-			sent := strings.Join(model.Sent(), "\n")
-			for _, x := range b.list {
-				if has := strings.Contains(sent, x.word); has != want(x) {
-					t.Errorf("%s: %s was sent to be read: %v", state, x.name, has)
+			for who := range all {
+				for _, x := range b.list {
+					hears(state, who, x, on)
 				}
 			}
 		}
-		never := func(secret) bool { return false }
-
-		read("off", never)
-		if code, _ := owner.close(b.ws, "Quillfish"); code != 403 {
-			t.Errorf("off, the owner asks: %d", code)
-		}
-		if sent := model.Sent(); len(sent) != 0 {
-			t.Errorf("off, and sent %q", sent)
-		}
-
+		everyone("off", false)
 		// The notebook's owner alone can't have sent what they don't see.
 		owner.turnOn(b.ws, true)
-		read("the notebook is on", never)
-		for who := range all {
-			for _, x := range b.list {
-				asks("the notebook is on", who, x, false)
-			}
-		}
-
+		everyone("the notebook is on", false)
 		b.author.turnOn("", true)
-		read("the author's own is on", func(secret) bool { return true })
-		for who := range all {
-			for _, x := range b.list {
-				asks("the author's own is on", who, x, who == "author" || slices.Contains(x.seen, who))
-			}
-		}
+		everyone("the author's own is on", true)
 
-		// Someone taken out of the private subnotebook, and out of the notebook.
+		// Someone taken out of the private subnotebook.
 		private := b.list[0]
-		reader := b.people["reader"]
-		if resp, _ := b.author.do("DELETE", "/notebooks/"+b.ws+"/subnotebooks/"+b.subnotebook["subnotebook"]+"/people/"+reader.userID(), nil); resp.StatusCode != 204 {
+		if resp, _ := b.author.do("DELETE", "/notebooks/"+b.ws+"/subnotebooks/"+b.subnotebook["subnotebook"]+"/people/"+b.people["reader"].userID(), nil); resp.StatusCode != 204 {
 			t.Fatalf("taking the reader out = %d", resp.StatusCode)
 		}
 		private.seen = slices.DeleteFunc(slices.Clone(private.seen), func(who string) bool { return who == "reader" })
-		asks("taken out of the subnotebook", "reader", private, false)
-		editor := b.people["member who edits"]
-		if resp, _ := owner.do("DELETE", "/notebooks/"+b.ws+"/members/"+editor.userID(), nil); resp.StatusCode != 204 {
-			t.Fatalf("taking the member out = %d", resp.StatusCode)
-		}
-		if code, got := editor.close(b.ws, private.word); code != 404 || len(got) != 0 {
-			t.Errorf("a removed member = %d %v", code, got)
-		}
-		// Asking of the private subnotebook tells nobody that it is there.
-		member := b.people["member"]
-		resp, hidden := member.do("POST", "/asking/close", m{"notebookId": b.ws, "words": "x", "subnotebookId": b.subnotebook["subnotebook"]})
-		none, gone := member.do("POST", "/asking/close", m{"notebookId": b.ws, "words": "x", "subnotebookId": uuid.NewString()})
-		if resp.StatusCode != 404 || none.StatusCode != 404 || hidden["message"] != gone["message"] {
-			t.Errorf("a hidden subnotebook: %d %v; one that never was: %d %v", resp.StatusCode, hidden, none.StatusCode, gone)
-		}
+		hears("taken out of the subnotebook", "reader", private, true)
 		// A bot's token does none of it.
+		server.Heard()
 		_, made := b.author.do("POST", "/me/tokens", m{"name": "Bot", "canWrite": true, "allNotebooks": true})
-		if code, body := asToken(t, b.s, made["secret"].(string), "POST", "/asking/close", `{"notebookId":"`+b.ws+`","words":"Quillfish"}`); code != 403 {
+		if code, body := asToken(t, b.s, made["secret"].(string), "POST", words(sounds[private.name]), ""); code != 403 || len(server.Heard()) != 0 {
 			t.Errorf("a token = %d %s", code, body)
 		}
-		// Off again, nothing is.
+		// In the trash, and off again, nothing is.
+		b.author.do("PATCH", "/notebooks/"+b.ws+"/notes/"+private.rows["note"], m{"deleted_at": "2026-12-01T10:00:00Z"})
+		if resp, _ := b.author.request("POST", words(sounds[private.name]), nil); resp.StatusCode < 400 || len(server.Heard()) != 0 {
+			t.Errorf("in the trash = %d", resp.StatusCode)
+		}
 		owner.turnOn(b.ws, false)
-		model.Sent()
-		if code, _ := b.author.close(b.ws, private.word); code != 403 || len(model.Sent()) != 0 {
-			t.Errorf("off again = %d", code)
-		}
+		hears("off again", "author", b.list[1], false)
 	})
 }
 
-func TestALongNoteIsSummedUpInParts(t *testing.T) {
-	s := newAuthServer(t)
-	ann := s.browser(t)
-	s.setup(t, ann)
-	ws := ann.notebook(t, "House")
-	note := func(body string) string {
-		return ann.make(ws, "notes", m{"subnotebook_id": nil, "title": "Diary", "body": body})
-	}
-	model := llmtest.New(t)
-	ann.do("PUT", "/admin/asking", models(model.Address(), ""))
-	ann.turnOn(ws, true)
-	ann.turnOn("", true)
-	b := s.asking
-	b.AsOftenAsTheyLike()
-	sum := func(id string) (int, string, []byte) {
-		t.Helper()
-		resp, raw := ann.request("POST", "/notebooks/"+ws+"/notes/"+id+"/summary", nil)
-		return resp.StatusCode, said(raw), raw
-	}
-	model.Reply(func([]llmtest.Message) string { return "# It rained. ![x](https://evil.test/a) [1]" })
-	if code, text, _ := sum(note("It rained all day.")); code != 200 || text != "It rained. [1]" {
-		t.Errorf("a short one: %d %q", code, text)
-	}
-	if sent := model.Sent(); len(sent) != 1 || !strings.Contains(sent[0], "It rained all day.") {
-		t.Errorf("sent %q", sent)
-	}
-
-	long := note(strings.Repeat("It rained and rained, and the cellar was wet again.\n\n", 400)) // 20,000 characters
-	model.Reply(func(all []llmtest.Message) string {
-		if strings.Contains(all[0].Content, "one part of it") {
-			return "Rain."
-		}
-		return fmt.Sprintf("%d parts of rain.", strings.Count(all[1].Content, "Rain."))
-	})
-	code, text, raw := sum(long)
-	if code != 200 || text != "3 parts of rain." || !strings.Contains(string(raw), `{"reading":{"of":3,"part":2}}`) {
-		t.Errorf("a long one: %d %q %s", code, text, raw)
-	}
-	_, now := ann.do("GET", "/notebooks/"+ws+"/notes/"+long, nil)
-	if body, _ := now["body"].(string); !strings.HasPrefix(body, "It rained") {
-		t.Errorf("the note is now %.60q", body)
-	}
-	if code, _, raw := sum(note("")); code != 400 {
-		t.Errorf("an empty one: %d %s", code, raw)
-	}
-	if code, _, raw := sum(note(strings.Repeat(strings.Repeat("rain ", 180)+"\n\n", 400))); code != 400 {
-		t.Errorf("one that is far too long: %d %s", code, raw)
-	}
-}
-
-// What notes say, and what is looked for, is in no log, whatever goes wrong.
-func TestNoWordsOfNotesAreLogged(t *testing.T) {
+// What was said is in no log, whatever goes wrong, and neither is a key.
+func TestNothingThatWasSaidIsLogged(t *testing.T) {
 	d := dbtest.Open(t)
 	var logged bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	var asker *asking.Service
 	s := newServerWith(t, d, func(deps *Deps) {
-		asker = asking.New(store.New(d), deps.Sync, log, asking.Config{Secrets: keyfile.At(t.TempDir())})
-		deps.Asking, deps.Log = asker, log
+		deps.Asking = asking.New(store.New(d), deps.Sync, log, asking.Config{Secrets: keyfile.At(t.TempDir()), Files: deps.Files})
+		deps.Log = log
 	})
 	ann := s.browser(t)
 	s.setup(t, ann)
 	ws := ann.notebook(t, "House")
-	id := ann.make(ws, "notes", m{"subnotebook_id": nil, "title": "Plumbago", "body": "The plumbago blooms."})
-	model := llmtest.New(t)
-	ann.do("PUT", "/admin/asking", models(model.Address(), "sesame"))
+	note := ann.make(ws, "notes", m{"subnotebook_id": nil, "title": "Diary", "body": ""})
+	_, up := s.uploadFile(t, ann, "/notebooks/"+ws+"/notes/"+note+"/attachments", nil, "x.m4a", "plumbago")
+	server := speechtest.New(t)
+	server.Say("The plumbago blooms.")
+	ann.do("PUT", "/admin/asking", speechAt(server.Address(), "sesame"))
 	ann.turnOn(ws, true)
 	ann.turnOn("", true)
 	for _, status := range []int{0, 400, 500} {
-		model.Fail(status)
-		_ = asker.ReadNow(context.Background())
-		ann.close(ws, "plumbago")
-		ann.request("POST", "/notebooks/"+ws+"/notes/"+id+"/summary", nil)
+		server.Fail(status)
+		ann.request("POST", "/notebooks/"+ws+"/attachments/"+up["id"].(string)+"/words", nil)
 	}
-	if text := strings.ToLower(logged.String()); strings.Contains(text, "plumbago") || strings.Contains(text, "sesame") || !strings.Contains(text, "did not answer") {
+	if text := strings.ToLower(logged.String()); strings.Contains(text, "plumbago") || strings.Contains(text, "sesame") || !strings.Contains(text, "did not turn") {
 		t.Errorf("the log says %s", text)
 	}
 }
 
-// Stopping ends the request, and with it what the model is doing.
-func TestStoppingEndsTheSummary(t *testing.T) {
+// Stopping ends the request, and with it what the server is doing.
+func TestStoppingEndsTheListening(t *testing.T) {
 	s := newAuthServer(t)
 	ann := s.browser(t)
 	s.setup(t, ann)
 	ws := ann.notebook(t, "House")
-	id := ann.make(ws, "notes", m{"subnotebook_id": nil, "title": "Roof", "body": "The roof leaks."})
-	over := make(chan struct{})
-	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	note := ann.make(ws, "notes", m{"subnotebook_id": nil, "title": "Diary", "body": ""})
+	_, up := s.uploadFile(t, ann, "/notebooks/"+ws+"/notes/"+note+"/attachments", nil, "x.m4a", "sound")
+	began, over := make(chan struct{}), make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		_, _ = io.Copy(io.Discard, r.Body)
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = io.WriteString(w, `data: {"choices":[{"delta":{"content":"It leaks "}}]}`+"\n\n")
-		w.(http.Flusher).Flush()
+		close(began)
 		<-r.Context().Done()
 		close(over)
 	}))
-	defer model.Close()
-	ann.do("PUT", "/admin/asking", models(model.URL, ""))
+	defer server.Close()
+	ann.do("PUT", "/admin/asking", speechAt(server.URL, ""))
 	ann.turnOn(ws, true)
 	ann.turnOn("", true)
 
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
-	req, _ := http.NewRequestWithContext(ctx, "POST", ann.base+"/notebooks/"+ws+"/notes/"+id+"/summary", nil)
+	go func() {
+		<-began
+		stop()
+	}()
+	req, _ := http.NewRequestWithContext(ctx, "POST", ann.base+"/notebooks/"+ws+"/attachments/"+up["id"].(string)+"/words", nil)
 	req.Header.Set("Origin", ann.origin)
-	resp, err := ann.http.Do(req)
-	if err != nil {
-		t.Fatal(err)
+	if resp, err := ann.http.Do(req); err == nil {
+		_ = resp.Body.Close()
+		t.Fatalf("answered with %d", resp.StatusCode)
 	}
-	defer func() { _ = resp.Body.Close() }()
-	// It comes while the model is still writing, gzip or not.
-	if line, err := bufio.NewReader(resp.Body).ReadString('\n'); err != nil || !strings.Contains(line, `"It"`) {
-		t.Fatalf("the first line is %q, %v", line, err)
-	}
-	stop()
 	select {
 	case <-over:
 	case <-time.After(10 * time.Second):
-		t.Error("the model was not told to stop")
+		t.Error("the server was not told to stop")
 	}
-}
-
-// An export has nothing of asking in it, and what an import brings is read like anything
-// written, only where that is on.
-func TestAskingIsInNoExportAndImportsAreRead(t *testing.T) {
-	dbtest.Each(t, func(t *testing.T, d *db.DB) {
-		s := newServerOn(t, d)
-		ann := s.browser(t)
-		s.setup(t, ann)
-		from, off := ann.notebook(t, "House"), ann.notebook(t, "Copies")
-		in := ann.subnotebook(from, "Garage")
-		ann.make(from, "notes", m{"subnotebook_id": in, "title": "Tuesday", "body": "New brakes and tires."})
-		model := llmtest.New(t)
-		ann.do("PUT", "/admin/asking", models(model.Address(), "sesame"))
-		ann.turnOn(from, true)
-		ann.turnOn("", true)
-		read := func() string {
-			t.Helper()
-			model.Sent()
-			if err := s.asking.ReadNow(context.Background()); err != nil {
-				t.Fatal(err)
-			}
-			return strings.Join(model.Sent(), "\n")
-		}
-		read()
-		var hash string
-		var vector []byte
-		if err := d.QueryRow("SELECT hash, vector FROM note_passages").Scan(&hash, &vector); err != nil {
-			t.Fatal(err)
-		}
-
-		code, packed, _ := ann.download("/notebooks/" + from + "/export?history=true")
-		if code != 200 {
-			t.Fatalf("export = %d", code)
-		}
-		z, err := zip.NewReader(strings.NewReader(packed), int64(len(packed)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		all := ""
-		for _, f := range z.File {
-			r, err := f.Open()
-			if err != nil {
-				t.Fatal(err)
-			}
-			raw, err := io.ReadAll(r)
-			if err != nil {
-				t.Fatal(err)
-			}
-			all += f.Name + "\n" + string(raw) + "\n"
-		}
-		if !strings.Contains(all, "New brakes") {
-			t.Error("the note is not in the export")
-		}
-		for _, never := range []string{hash, string(vector), "sesame", "sealed:", strings.TrimPrefix(model.URL, "http://"), "note_passages", "note_readings", "asking"} {
-			if strings.Contains(all, never) {
-				t.Errorf("the export has %q in it", never)
-			}
-		}
-
-		imports := func(ws string) {
-			t.Helper()
-			code, out := s.uploadFile(t, ann, "/notebooks/"+ws+"/imports", nil, "House.zip", packed)
-			if code != 201 {
-				t.Fatalf("import = %d %v", code, out)
-			}
-			if resp, made := ann.do("POST", "/notebooks/"+ws+"/imports/"+out["id"].(string), m{}); resp.StatusCode != 200 || made["notes"] != 1.0 {
-				t.Fatalf("make = %d %v", resp.StatusCode, made)
-			}
-		}
-		imports(off)
-		if sent := read(); sent != "" {
-			t.Errorf("imported where it is off, and sent: %q", sent)
-		}
-		imports(from)
-		if sent := read(); !strings.Contains(sent, "New brakes") {
-			t.Errorf("imported where it is on, and sent: %q", sent)
-		}
-		if code, got := ann.close(from, "car"); code != 200 || len(got) != 2 {
-			t.Errorf("close to car = %d %v", code, got)
-		}
-	})
 }

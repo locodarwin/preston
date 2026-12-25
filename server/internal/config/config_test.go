@@ -158,10 +158,10 @@ func TestRedacted(t *testing.T) {
 	cfg.DatabaseURL = "postgres://preston:secret@db/preston"
 	// Postmark's token is the user name and the password both.
 	cfg.SMTPURL = "smtp://tok3n:tok3n@mail.example.com:587"
-	cfg.AskKey, cfg.MeaningKey = "sk-ask", "sk-meaning"
+	cfg.SpeechKey = "sk-speech"
 	r := cfg.Redacted()
-	if r.AskKey != "redacted" || r.MeaningKey != "redacted" {
-		t.Errorf("a language model's key is shown: %q %q", r.AskKey, r.MeaningKey)
+	if r.SpeechKey != "redacted" {
+		t.Errorf("the speech server's key is shown: %q", r.SpeechKey)
 	}
 	if strings.Contains(r.DatabaseURL, "secret") || strings.Contains(r.SMTPURL, "tok3n") {
 		t.Errorf("secret not redacted: %s %s", r.DatabaseURL, r.SMTPURL)
@@ -289,19 +289,18 @@ func TestUpdateCheck(t *testing.T) {
 	}
 }
 
-func TestLanguageModels(t *testing.T) {
-	cfg, err := Load("serve", nil, env(map[string]string{"PRESTON_ASK_URL": "nas:11434", "PRESTON_ASK_MODEL": "small"}))
+func TestTheSpeechServer(t *testing.T) {
+	cfg, err := Load("serve", nil, env(map[string]string{"PRESTON_SPEECH_URL": "nas:8000", "PRESTON_SPEECH_MODEL": "whisper-1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if answers, meaning, speech := cfg.Models(); answers.Address != "http://nas:11434/v1" || meaning.Set() || speech.Set() {
-		t.Errorf("models %+v, %+v and %+v", answers, meaning, speech)
+	if at := cfg.Speech(); at.Address != "http://nas:8000/v1" || at.Model != "whisper-1" {
+		t.Errorf("%+v", at)
 	}
 	for _, bad := range []map[string]string{
-		{"PRESTON_ASK_URL": "http://nas/v1"},
-		{"PRESTON_MEANING_MODEL": "small"},
 		{"PRESTON_SPEECH_URL": "http://nas/v1"},
-		{"PRESTON_MEANING_URL": "ftp://nas", "PRESTON_MEANING_MODEL": "small"},
+		{"PRESTON_SPEECH_MODEL": "whisper-1"},
+		{"PRESTON_SPEECH_URL": "ftp://nas", "PRESTON_SPEECH_MODEL": "whisper-1"},
 	} {
 		if _, err := Load("serve", nil, env(bad)); err == nil {
 			t.Errorf("%v was taken", bad)

@@ -1,10 +1,9 @@
-package llm
+package speech
 
 import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -61,7 +60,7 @@ func (c *Client) Hear(ctx context.Context, at Place, s Sound) (string, error) {
 	req.Header.Set("Content-Type", form.FormDataContentType())
 	res, err := c.send(ctx, at, req)
 	if err != nil {
-		return "", asSpeech(err)
+		return "", err
 	}
 	defer func() { _ = res.Body.Close() }()
 	var said struct {
@@ -69,23 +68,11 @@ func (c *Client) Hear(ctx context.Context, at Place, s Sound) (string, error) {
 	}
 	if err := json.NewDecoder(io.LimitReader(res.Body, maxHeard)).Decode(&said); err != nil || said.Text == nil {
 		if ctx.Err() != nil {
-			return "", asSpeech(failed(ctx, ctx.Err()))
+			return "", failed(ctx, ctx.Err())
 		}
 		return "", &Error{Refused: true, Message: "It answered, but not with text. Is there a server at that address that turns speech into text?"}
 	}
 	return onlyText(*said.Text), nil
-}
-
-// asSpeech has an error speak of the server it is about.
-func asSpeech(err error) error {
-	var e *Error
-	if !errors.As(err, &e) {
-		return err
-	}
-	out := *e
-	out.Message = strings.ReplaceAll(out.Message, "he language model", "he speech server")
-	out.Message = strings.ReplaceAll(out.Message, "no language model at", "no speech server at")
-	return &out
 }
 
 // onlyText is text without what is no letter, space or new line.

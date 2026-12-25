@@ -13,8 +13,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/httpapi/api"
 )
 
-// Finding notes by meaning, asking them things and summing them up (package asking). None of
-// it is open to an API token (tokenRefuses).
+// Turning voice notes into text (package asking). None of it is open to an API token (tokenRefuses).
 
 // asks is who asks, where there is anything to ask, or answers and returns "".
 func (h *handlers) asks(w http.ResponseWriter, r *http.Request) string {
@@ -23,7 +22,7 @@ func (h *handlers) asks(w http.ResponseWriter, r *http.Request) string {
 		return ""
 	}
 	if h.asking == nil {
-		h.fail(w, r, apperr.New(apperr.Unavailable, "This server has no language model."))
+		h.fail(w, r, apperr.New(apperr.Unavailable, "This server turns no speech into text."))
 		return ""
 	}
 	return a.User.ID
@@ -39,7 +38,7 @@ func (h *handlers) GetAsking(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	out := api.Asking{Answers: st.Answers, Meaning: st.Meaning, Speech: st.Speech, To: st.To, Own: st.Own}
+	out := api.Asking{Speech: st.Speech, To: st.To, Own: st.Own}
 	out.Notebooks = make([]struct {
 		Id   string `json:"id"`
 		Mine bool   `json:"mine"`
@@ -83,11 +82,8 @@ func (h *handlers) setsAsking(w http.ResponseWriter, r *http.Request, recent boo
 	return !recent || h.requireRecentSignIn(w, r, authOf(r))
 }
 
-func askingState(s asking.SettingsState) api.AskingState {
-	model := func(m asking.ModelState) api.AskingModelState {
-		return api.AskingModelState{Address: m.Address, Model: m.Model, KeySaved: m.KeySaved, Problem: orNil(m.Problem), Fixed: m.Fixed}
-	}
-	return api.AskingState{Answers: model(s.Answers), Meaning: model(s.Meaning), Speech: model(s.Speech), Read: s.Read, Trouble: orNil(s.Trouble)}
+func askingState(s asking.ModelState) api.AskingModelState {
+	return api.AskingModelState{Address: s.Address, Model: s.Model, KeySaved: s.KeySaved, Problem: orNil(s.Problem), Fixed: s.Fixed}
 }
 
 func orNil(s string) *string {
@@ -97,15 +93,8 @@ func orNil(s string) *string {
 	return &s
 }
 
-func askingSettings(in api.AskingSettings) asking.Settings {
-	model := func(m api.AskingModel) asking.Model {
-		out := asking.Model{Address: m.Address, Model: m.Model}
-		if m.Key != nil {
-			out.Key = *m.Key
-		}
-		return out
-	}
-	return asking.Settings{Answers: model(in.Answers), Meaning: model(in.Meaning), Speech: model(in.Speech)}
+func askingModel(in api.AskingModel) asking.Model {
+	return asking.Model{Address: in.Address, Model: in.Model, Key: deref(in.Key)}
 }
 
 func (h *handlers) GetAskingSettings(w http.ResponseWriter, r *http.Request) {
@@ -123,11 +112,11 @@ func (h *handlers) GetAskingSettings(w http.ResponseWriter, r *http.Request) {
 // SaveAskingSettings needs a recent sign-in, as a stolen session could otherwise point it
 // elsewhere.
 func (h *handlers) SaveAskingSettings(w http.ResponseWriter, r *http.Request) {
-	var body api.AskingSettings
+	var body api.AskingModel
 	if !h.setsAsking(w, r, true) || !h.decode(w, r, &body) {
 		return
 	}
-	st, err := h.asking.Save(r.Context(), askingSettings(body))
+	st, err := h.asking.Save(r.Context(), askingModel(body))
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -138,58 +127,19 @@ func (h *handlers) SaveAskingSettings(w http.ResponseWriter, r *http.Request) {
 // TryAskingSettings has the server connect to an address someone typed, so it is held to
 // what saving one is.
 func (h *handlers) TryAskingSettings(w http.ResponseWriter, r *http.Request) {
-	var body api.AskingSettings
+	var body api.AskingModel
 	if !h.setsAsking(w, r, true) || !h.decode(w, r, &body) {
 		return
 	}
-	answers, meaning, speech, err := h.asking.Try(r.Context(), askingSettings(body))
+	how, err := h.asking.Try(r.Context(), askingModel(body))
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	var out struct {
-		Answers *api.AskingTried `json:"answers,omitempty"`
-		Meaning *api.AskingTried `json:"meaning,omitempty"`
-		Speech  *api.AskingTried `json:"speech,omitempty"`
-	}
-	if answers.Message != "" {
-		out.Answers = &api.AskingTried{Ok: answers.OK, Message: answers.Message}
-	}
-	if meaning.Message != "" {
-		out.Meaning = &api.AskingTried{Ok: meaning.OK, Message: meaning.Message}
-	}
-	if speech.Message != "" {
-		out.Speech = &api.AskingTried{Ok: speech.OK, Message: speech.Message}
-	}
-	writeJSON(w, http.StatusOK, out)
+	writeJSON(w, http.StatusOK, api.AskingTried{Ok: how.OK, Message: how.Message})
 }
 
-func (h *handlers) FindClose(w http.ResponseWriter, r *http.Request) {
-	who := h.asks(w, r)
-	var body api.FindCloseJSONRequestBody
-	if who == "" || !h.decode(w, r, &body) {
-		return
-	}
-	if body.NotebookId == "" {
-		h.fail(w, r, apperr.New(apperr.Invalid, "Say which notebook."))
-		return
-	}
-	found, err := h.asking.Close(r.Context(), who, body.NotebookId, deref(body.SubnotebookId), body.Words)
-	if err != nil {
-		h.fail(w, r, err)
-		return
-	}
-	var out struct {
-		Items []api.CloseNote `json:"items"`
-	}
-	out.Items = make([]api.CloseNote, len(found))
-	for i, f := range found {
-		out.Items[i] = api.CloseNote{NoteId: f.NoteID, Words: f.Words, Paragraph: f.Link}
-	}
-	writeJSON(w, http.StatusOK, out)
-}
-
-// pieces writes what a model says line by line as it comes. Until the first line an error can still
+// pieces writes an answer line by line. Until the first line an error can still
 // be answered as one.
 type pieces struct {
 	mu    sync.Mutex
@@ -198,7 +148,7 @@ type pieces struct {
 	done  chan struct{}
 }
 
-// stillAtWork is how often an empty line goes out while the model is quiet, so that no proxy
+// stillAtWork is how often an empty line goes out while the server is at work, so that no proxy
 // on the way takes it for gone.
 const stillAtWork = 20 * time.Second
 
@@ -278,25 +228,8 @@ func (p *pieces) end(h *handlers, r *http.Request, err error) {
 	}
 }
 
-func (h *handlers) SummarizeNote(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
-	who := h.asks(w, r)
-	if who == "" {
-		return
-	}
-	p := answerInPieces(w)
-	err := h.asking.Summarize(r.Context(), who, notebookID, noteID, func(at asking.Progress) error {
-		return p.line(api.AskingPiece{Reading: &struct {
-			Of   int `json:"of"`
-			Part int `json:"part"`
-		}{Of: at.Of, Part: at.Part}})
-	}, func(words string) error {
-		return p.line(api.AskingPiece{Text: &words})
-	})
-	p.end(h, r, err)
-}
-
-// HearAttachment turns a recording into text. It can take as long as the recording is, so it
-// answers as a summary does: the empty lines meanwhile keep the connection.
+// HearAttachment turns a recording into text. It can take as long as the recording is, so
+// empty lines meanwhile keep the connection.
 func (h *handlers) HearAttachment(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, attachmentID api.AttachmentId) {
 	who := h.asks(w, r)
 	if who == "" {

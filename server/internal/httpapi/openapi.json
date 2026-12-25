@@ -34,7 +34,7 @@
     },
     {
       "name": "asking",
-      "description": "Notes found by what they mean, questions answered from them, and notes summed up, with a language model that the admin set up."
+      "description": "Voice notes turned into text, by a server that the admin set up."
     },
     {
       "name": "admin"
@@ -5664,7 +5664,7 @@
           "asking"
         ],
         "operationId": "getAsking",
-        "description": "What the language model that this Preston's admin set up does for the caller, where what is sent to it goes, and which of their notebooks it may read.",
+        "description": "Whether voice notes are turned into text by a server this Preston's admin set up, where what is sent to it goes, and which of their notebooks it may read.",
         "responses": {
           "200": {
             "description": "OK",
@@ -5688,7 +5688,7 @@
           "asking"
         ],
         "operationId": "turnOwnAsking",
-        "description": "Lets the language model read what only the caller sees, or no longer: their Unfiled, and the private subnotebooks they own, in notebooks where it is on too.",
+        "description": "Lets the voice notes that only the caller sees be sent, or no longer: in their Unfiled, and the private subnotebooks they own, in notebooks where it is on too.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5720,7 +5720,7 @@
           "asking"
         ],
         "operationId": "turnNotebookAsking",
-        "description": "Lets the language model read a notebook, or no longer. Owners only. It is for the place in to alone: when the admin sets another, it is off until it is turned on again.",
+        "description": "Lets the voice notes in a notebook be sent, or no longer. Owners only. It is for the place in to alone: when the admin sets another, it is off until it is turned on again.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5734,99 +5734,6 @@
         "responses": {
           "204": {
             "description": "Done."
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/asking/close": {
-      "post": {
-        "tags": [
-          "asking"
-        ],
-        "operationId": "findClose",
-        "description": "The notes of a notebook that are close in meaning to some words, the closest first, among those the caller sees. The words go to the language model. A POST, so that they are in no address. 403 where the notebook is not turned on, 503 when the language model does not answer.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "words",
-                  "notebookId"
-                ],
-                "properties": {
-                  "words": {
-                    "type": "string"
-                  },
-                  "notebookId": {
-                    "type": "string"
-                  },
-                  "subnotebookId": {
-                    "type": "string",
-                    "description": "Only notes in this subnotebook."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "items"
-                  ],
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/CloseNote"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/notebooks/{notebookId}/notes/{noteId}/summary": {
-      "parameters": [
-        {
-          "$ref": "#/components/parameters/NotebookId"
-        },
-        {
-          "$ref": "#/components/parameters/NoteId"
-        }
-      ],
-      "post": {
-        "tags": [
-          "asking"
-        ],
-        "operationId": "summarizeNote",
-        "description": "Sums up a note that the caller sees. The note goes to the language model, a long one in parts. The summary comes as it is written: a line of JSON for each AskingPiece, the last one with end or error. Empty lines only say that it is still at work. It is kept nowhere and the note is not changed. Ending the request stops it.",
-        "responses": {
-          "200": {
-            "description": "The summary.",
-            "content": {
-              "application/x-ndjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/AskingPiece"
-                }
-              }
-            }
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -5848,7 +5755,7 @@
           "asking"
         ],
         "operationId": "hearAttachment",
-        "description": "Turns a recording that is a file of a note the caller sees into text. The recording goes to the server for speech that this Preston's admin set. The text comes in lines as a summary does (summarizeNote), all of it in one. It is kept nowhere and the note is not changed. Ending the request stops it. 403 where the notebook is not turned on.",
+        "description": "Turns a recording that is a file of a note the caller sees into text. The recording goes to the server for speech that this Preston's admin set. The answer is lines of JSON, each an AskingPiece: the text in one, then end or error. Empty lines only say that it is still at work. It is kept nowhere and the note is not changed. Ending the request stops it. 403 where the notebook is not turned on.",
         "responses": {
           "200": {
             "description": "The text.",
@@ -5872,14 +5779,14 @@
           "admin"
         ],
         "operationId": "getAskingSettings",
-        "description": "The language models' addresses and names. A key is never given back.",
+        "description": "The speech server's address and model. The key is never given back.",
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AskingState"
+                  "$ref": "#/components/schemas/AskingModelState"
                 }
               }
             }
@@ -5894,13 +5801,13 @@
           "admin"
         ],
         "operationId": "saveAskingSettings",
-        "description": "Sets where the language models are, each by the address of a chat completions and embeddings API, and the server for speech, by that of a transcriptions API. An empty address turns that one off. An empty key keeps the saved one for the server it was saved with. With a model on another computer, everyone's notebooks are off until they turn them on again. Needs a sign-in from the last ten minutes (403 sign_in_again).",
+        "description": "Sets where the server for speech is, by the address of a transcriptions API. An empty address turns it off. An empty key keeps the saved one for the server it was saved with. With one on another computer, everyone's notebooks are off until they turn them on again. Needs a sign-in from the last ten minutes (403 sign_in_again).",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AskingSettings"
+                "$ref": "#/components/schemas/AskingModel"
               }
             }
           }
@@ -5911,7 +5818,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AskingState"
+                  "$ref": "#/components/schemas/AskingModelState"
                 }
               }
             }
@@ -5928,35 +5835,24 @@
           "admin"
         ],
         "operationId": "tryAskingSettings",
-        "description": "Asks the models for a little, without saving, and with nothing of anyone's notes. Needs a sign-in from the last ten minutes (403 sign_in_again).",
+        "description": "Has the server listen to a second of silence, without saving. Needs a sign-in from the last ten minutes (403 sign_in_again).",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AskingSettings"
+                "$ref": "#/components/schemas/AskingModel"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "How each went. One that is not set is left out.",
+            "description": "How it went.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "answers": {
-                      "$ref": "#/components/schemas/AskingTried"
-                    },
-                    "meaning": {
-                      "$ref": "#/components/schemas/AskingTried"
-                    },
-                    "speech": {
-                      "$ref": "#/components/schemas/AskingTried"
-                    }
-                  }
+                  "$ref": "#/components/schemas/AskingTried"
                 }
               }
             }
@@ -10992,29 +10888,19 @@
       "Asking": {
         "type": "object",
         "required": [
-          "answers",
-          "meaning",
           "speech",
           "to",
           "own",
           "notebooks"
         ],
         "properties": {
-          "answers": {
-            "type": "boolean",
-            "description": "Whether notes are summed up."
-          },
-          "meaning": {
-            "type": "boolean",
-            "description": "Whether notes are found by what they mean."
-          },
           "speech": {
             "type": "boolean",
             "description": "Whether recordings are turned into text."
           },
           "to": {
             "type": "string",
-            "description": "Where what is sent goes: the names of the computers. Empty when there is no language model."
+            "description": "Where what is sent goes: the name of the computer. Empty when there is no speech server."
           },
           "own": {
             "type": "boolean",
@@ -11051,23 +10937,7 @@
         "properties": {
           "text": {
             "type": "string",
-            "description": "More words of it. Plain text, with lists as lines that start with \"- \"."
-          },
-          "reading": {
-            "type": "object",
-            "description": "Which part of a long note is being read, before there are any words.",
-            "required": [
-              "part",
-              "of"
-            ],
-            "properties": {
-              "part": {
-                "type": "integer"
-              },
-              "of": {
-                "type": "integer"
-              }
-            }
+            "description": "What was said, as plain text."
           },
           "end": {
             "type": "boolean",
@@ -11076,27 +10946,6 @@
           "error": {
             "type": "string",
             "description": "What went wrong on the way."
-          }
-        }
-      },
-      "CloseNote": {
-        "type": "object",
-        "required": [
-          "noteId",
-          "words",
-          "paragraph"
-        ],
-        "properties": {
-          "noteId": {
-            "type": "string"
-          },
-          "words": {
-            "type": "string",
-            "description": "Its paragraph that is closest, or empty when only its name is."
-          },
-          "paragraph": {
-            "type": "string",
-            "description": "Names that paragraph in a link to it, after \"#p=\". Empty when it has no place of its own."
           }
         }
       },
@@ -11125,7 +10974,7 @@
         "properties": {
           "address": {
             "type": "string",
-            "description": "Where its API begins, such as http://192.168.1.20:11434/v1."
+            "description": "Where its API begins, such as http://192.168.1.20:8000/v1."
           },
           "model": {
             "type": "string"
@@ -11133,25 +10982,6 @@
           "key": {
             "type": "string",
             "description": "A key, if it needs one. Kept sealed."
-          }
-        }
-      },
-      "AskingSettings": {
-        "type": "object",
-        "required": [
-          "answers",
-          "meaning",
-          "speech"
-        ],
-        "properties": {
-          "answers": {
-            "$ref": "#/components/schemas/AskingModel"
-          },
-          "meaning": {
-            "$ref": "#/components/schemas/AskingModel"
-          },
-          "speech": {
-            "$ref": "#/components/schemas/AskingModel"
           }
         }
       },
@@ -11180,34 +11010,6 @@
           "fixed": {
             "type": "boolean",
             "description": "Whether it was set where the server is started, and can't be changed here."
-          }
-        }
-      },
-      "AskingState": {
-        "type": "object",
-        "required": [
-          "answers",
-          "meaning",
-          "speech",
-          "read"
-        ],
-        "properties": {
-          "answers": {
-            "$ref": "#/components/schemas/AskingModelState"
-          },
-          "meaning": {
-            "$ref": "#/components/schemas/AskingModelState"
-          },
-          "speech": {
-            "$ref": "#/components/schemas/AskingModelState"
-          },
-          "read": {
-            "type": "integer",
-            "description": "How many notes have been read for what they mean."
-          },
-          "trouble": {
-            "type": "string",
-            "description": "What went wrong when they were last read."
           }
         }
       },

@@ -1,7 +1,7 @@
 // A voice note is turned into text by a server that the admin set up: by pressing, and by
 // itself for who chose that. On a server of the test's own, for that setting is everyone's.
 import { axe } from './axe';
-import { standInModel } from './fixtures/model';
+import { standInSpeech } from './fixtures/speech';
 import { apiCall, controlled, make, noteText, serverNote, synced } from './helpers';
 import { OwnServer } from './ownServer';
 import { expect, test, type Page } from './test';
@@ -29,7 +29,7 @@ async function record(page: Page) {
 test('a voice note is turned into text under its player', async ({ browser }, info) => {
 	test.setTimeout(90_000);
 	const server = await OwnServer.start(`${info.project.name}-${info.testId}`);
-	const model = await standInModel();
+	const said = await standInSpeech();
 	try {
 		const { page } = await server.setUp(browser);
 		const ws = (await apiCall(page, 'POST', '/notebooks', { name: 'House' })).body.id as string;
@@ -39,15 +39,15 @@ test('a voice note is turned into text under its player', async ({ browser }, in
 			title: 'Diary',
 			body: 'Tuesday'
 		});
-		await page.goto('/settings/admin/model');
-		const speech = page.getByRole('group', { name: 'For speech' });
-		await speech.getByLabel('Address').fill(model.address);
+		await page.goto('/settings/admin/voice');
+		const speech = page.getByRole('region', { name: 'Voice to text' });
+		await speech.getByLabel('Address').fill(said.address);
 		await speech.getByLabel('Name of the model').fill('whisper-1');
 		await page.getByRole('button', { name: 'Try it' }).click();
 		await expect(speech.getByText('It turns speech into text.')).toBeVisible();
 		await page.getByRole('button', { name: 'Save' }).click();
 		await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-		model.sent.length = 0;
+		said.sent.length = 0;
 
 		// Not turned on, the player offers nothing.
 		await page.goto(`/notes?ws=${ws}&note=${id}`);
@@ -59,15 +59,17 @@ test('a voice note is turned into text under its player', async ({ browser }, in
 		const button = player.getByRole('button', { name: 'Turn into text' });
 		await expect(button).toHaveCount(0);
 
-		await page.goto('/settings/asking');
-		await page.getByText('Send what is in House to 127.0.0.1').click();
-		await page.getByText('Send my Unfiled and my private subnotebooks to 127.0.0.1').click();
-		await expect(page.getByRole('checkbox', { name: 'Send my Unfiled' })).toBeChecked();
+		await page.goto('/settings/voice');
+		await page.getByText('Send voice notes in House to 127.0.0.1').click();
+		await page
+			.getByText('Send those in my Unfiled and my private subnotebooks to 127.0.0.1')
+			.click();
+		await expect(page.getByRole('checkbox', { name: 'Send those in my Unfiled' })).toBeChecked();
 		await axe(page);
 
 		// Pressed, the text is under it, folded, and it is the note's.
-		model.reply = () => 'Call the dentist. <b>Before</b> Friday.';
-		model.pause = 500;
+		said.reply = () => 'Call the dentist. <b>Before</b> Friday.';
+		said.pause = 500;
 		await page.goto(`/notes?ws=${ws}&note=${id}`);
 		await button.click();
 		await expect(player).toContainText('Turning it into text');
@@ -76,7 +78,7 @@ test('a voice note is turned into text under its player', async ({ browser }, in
 		await expect(section).toContainText(TITLE);
 		await expect(page.getByText('Call the dentist.')).toBeHidden();
 		await expect(button).toHaveCount(0);
-		expect(model.sent).toEqual([expect.stringMatching(/^recording\.(webm|m4a|ogg) with sound$/)]);
+		expect(said.sent).toEqual([expect.stringMatching(/^recording\.(webm|m4a|ogg) with sound$/)]);
 		await synced(page);
 		expect((await serverNote(page, ws, id)).body).toContain('Call the dentist.');
 		await section.getByRole('button').first().click();
@@ -85,21 +87,21 @@ test('a voice note is turned into text under its player', async ({ browser }, in
 		expect(items.map((n: { id: string }) => n.id)).toEqual([id]);
 
 		// And by itself, for who turned that on.
-		await page.goto('/settings/asking');
+		await page.goto('/settings/voice');
 		await page.getByText('Turn my voice notes into text by themselves').click();
 		await expect
 			.poll(async () => (await apiCall(page, 'GET', '/me')).body.preferences.voiceText)
 			.toBe(true);
-		model.reply = () => 'Buy nails.';
+		said.reply = () => 'Buy nails.';
 		await page.goto(`/notes?ws=${ws}&note=${id}`);
 		await controlled(page);
 		await record(page);
 		await expect(section).toHaveCount(2, { timeout: 15_000 });
 		await synced(page);
 		expect((await serverNote(page, ws, id)).body).toContain('Buy nails.');
-		expect(model.sent).toHaveLength(2);
+		expect(said.sent).toHaveLength(2);
 	} finally {
-		await model.close();
+		await said.close();
 		await server.end();
 	}
 });

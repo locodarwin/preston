@@ -1,5 +1,5 @@
-// What the language model that this Preston's admin set up does for the person here, and
-// which of their notebooks it may read. Asked of the server when something that needs it is
+// Whether voice notes are turned into text here, by the server that this Preston's admin set up,
+// and in which of the person's notebooks. Asked of the server when something that needs it is
 // opened, and kept until then.
 import { api, call, type Schemas } from '../api/client';
 import { session } from '../session.svelte';
@@ -7,8 +7,6 @@ import { session } from '../session.svelte';
 export type About = Schemas['Asking'];
 
 const NONE: About = {
-	answers: false,
-	meaning: false,
 	speech: false,
 	to: '',
 	own: false,
@@ -33,7 +31,7 @@ class Asked {
 		await this.load().catch(() => {});
 	}
 
-	/** Whether a notebook may be read. */
+	/** Whether what is in a notebook may be sent. */
 	isOn(ws: string): boolean {
 		return !!this.now.notebooks.find((n) => n.id === ws)?.on;
 	}

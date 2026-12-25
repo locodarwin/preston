@@ -367,27 +367,21 @@ Under what links to a note are the places where others name it without a link (`
 
 A saved search (`saved_search`) is a row of one person's, like their own dictionary words: only they are sent it, and to anyone else the API says there is none. `query` is what was typed, as it was typed, so a parser that learns more reads it anew. `filters` is what was picked, by ID. A kind of filter that an app doesn't know finds nothing rather than too much. Its page and the search box share one way of asking (`find/following.svelte.ts`): the answer is worked out again after the notes change, at most each 0.4 seconds, and what went out of sight is gone at once.
 
-## The language model
+## Voice notes as text
 
-Preston has no language model. The instance's admin sets the address of one (`internal/asking/settings.go`), or of two: one that writes, one that says what a text means. `internal/llm` speaks to them, reaches only those addresses and follows no redirect. Their keys are sealed, and one is only ever sent to the server it was saved for. An API token can do none of what is here.
+Preston turns no speech into text itself. The instance's admin sets the address of a server that does (`internal/asking/settings.go`). `internal/speech` speaks to it, reaches only that address and follows no redirect. Its key is sealed, and only ever sent to the server it was saved for. An API token can do none of what is here.
 
-Each time, three things decide what is sent, and `sendable` and `asked` in `syncer/asking.go` ask the database for all of them:
+Each time, three things decide whether a recording is sent, and `MaySend` in `syncer/asking.go` asks the database for all of them:
 
 1. The notebook is on (`asking_consents`): one of its owners turned it on. A note in someone's Unfiled needs that person's own word too, and one in a private subnotebook its owner's, since the notebook's owner doesn't see those.
-2. It was turned on for where the model is now. The row holds the names of the computers that the person was told of, and with a model on another one it counts for nothing.
+2. It was turned on for where the server is now. The row holds the name of the computer that the person was told of, and with a server on another one it counts for nothing.
 3. Whoever asks sees the note, as for any list.
 
 `httpapi/asking_test.go` has a table of who may have what sent.
 
-**Meaning.** `asking/reading.go` reads notes two minutes after they last changed, on its own and not as a job, so that a slow model holds up nothing. `passages.go` cuts a note into passages of about 900 characters, at its headings and between paragraphs, each with the note's name. A passage is kept as a hash of its words and a vector, one byte a number (`note_passages`), and one whose hash is there already is not sent again. `note_readings` says what each note was read as. Both tables hold only what is made again from the notes, and what may no longer be sent is deleted from them, at once when a notebook is turned off and otherwise within the hour. Looking for what is close compares all the vectors of the notes one sees, read a few hundred notes at a time, with plain cosine.
+`hear.go` sends the recording and answers with the text, in lines of JSON with empty ones meanwhile to keep the connection. It writes nothing, and neither what was said nor what the server answers is logged. The page that asked puts the text under the player, as an ordinary foldable section with plain words in it (`docs/spoken.ts`), so it syncs, exports and is found like the rest of the note. Those that are to be turned into text without asking are listed on the device that recorded them (`recording/toWrite.ts`), and it is done once their player is on the page and the file is on the server.
 
-**Summing up.** `summary.go` sends one note, a long one in parts of about 8,000 characters whose summaries are summed up again. The app shows it above the note and changes nothing by itself.
-
-**What it writes** comes in lines of JSON as the model writes it, and passes `clean.go` first: words get through. Pictures, links and addresses that the note does not have are left out. The model has no tools, so a note that tells it to do something can at most make the summary worse. Neither notes nor what the model's server answers are logged.
-
-**Speech.** `hear.go` sends a recording that is a file of a note to the server for speech, by the same three rules, and answers with the text. It writes nothing. The page that asked puts the text under the player, as an ordinary foldable section with plain words in it (`docs/spoken.ts`), so it syncs, exports and is found like the rest of the note. Those that are to be turned into text without asking are listed on the device that recorded them (`recording/toWrite.ts`), and it is done once their player is on the page and the file is on the server.
-
-**Export and import.** An export has the rows that sync knows, and nothing of asking is one: not the passages and vectors, not who turned what on, not the model's address or key. A note that is imported is read for its meaning like one that was written, where that is on.
+The tables `note_passages` and `note_readings` are empty and used by nothing. They held what notes mean, for finding them by it, which Preston no longer does.
 
 ## Saving what is typed
 

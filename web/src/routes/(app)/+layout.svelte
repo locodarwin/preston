@@ -18,7 +18,7 @@
 	import Settings from '@lucide/svelte/icons/settings';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { messageOf } from '#lib/api/client.js';
-	import { about } from '#lib/ask/about.svelte.js';
+	import { about } from '#lib/recording/about.svelte.js';
 	import NotificationBell from '#lib/components/NotificationBell.svelte';
 	import { notifications, placeOf } from '#lib/notifications.svelte.js';
 	import SidebarLink from '#lib/components/SidebarLink.svelte';
@@ -130,7 +130,7 @@
 			// One that doesn't come is asked for again when it is opened.
 			for (const load of [loadPalette, loadSearch, loadHelp, loadDialog, loadPanel, loadLeave])
 				load().catch(() => {});
-			// Whether there is a language model, for the menus that offer what it does.
+			// Whether voice notes become text here, for their players.
 			void about.look();
 			// The session may end with the server out of reach.
 			void loadSignout();

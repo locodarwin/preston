@@ -13,8 +13,8 @@
 			? 'general'
 			: page.url.pathname === resolve('/(app)/settings/admin/sign-in')
 				? 'sign-in'
-				: page.url.pathname === resolve('/(app)/settings/admin/model')
-					? 'model'
+				: page.url.pathname === resolve('/(app)/settings/admin/voice')
+					? 'voice'
 					: undefined
 	);
 </script>
