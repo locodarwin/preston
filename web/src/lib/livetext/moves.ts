@@ -348,6 +348,70 @@ export function note(
 		...more
 	});
 }
+/** A piece that undo brought back, and as what. */
+export interface Brought extends Letter {
+	length: number;
+	redone: Letter;
+}
+/**
+ * Notes what an undo brought back, as others know nothing of that: and that what it took away for
+ * it, which had been written of the same letters, is those again.
+ */
+export function noteUndone(frag: Y.XmlFragment, tr: Y.Transaction, brought: Brought[]) {
+	const doc = frag.doc!;
+	const moves = Moves.of(frag);
+	const now = new Map<string, Letter>();
+	const all: Parameters<typeof note>[1] = [];
+	const to = (from: Letter, at: Letter) => {
+		const holder = itemAt(doc, at)?.parent;
+		if (!(holder instanceof Y.AbstractType)) return;
+		all.push([from, { ...at, type: holder._item && idOf(holder._item) }]);
+	};
+	for (const { client, clock, length, redone } of brought) {
+		const item = itemAt(doc, redone);
+		if (!item || item.deleted) continue;
+		const el = elementOf(item);
+		if (item.content instanceof Y.ContentString || (el && isInline(el)))
+			for (let i = 0; i < length; i++) {
+				const at = { client: redone.client, clock: redone.clock + i };
+				now.set(keyOf({ client, clock: clock + i }), at);
+				to({ client, clock: clock + i }, at);
+			}
+		else if (
+			el ||
+			(item.content instanceof Y.ContentType && item.content.type instanceof Y.XmlText)
+		)
+			for (const side of ['start', 'end'] as const)
+				all.push([{ client, clock }, { ...idOf(item), type: null, boundary: side }, side]);
+	}
+	if (now.size)
+		Y.iterateDeletedStructs(tr, tr.deleteSet, (item) => {
+			if (!(item instanceof Y.Item) || item.id.clock >= (tr.beforeState.get(item.id.client) ?? 0))
+				return;
+			for (let i = 0; i < item.length; i++) {
+				const from = { client: item.id.client, clock: item.id.clock + i };
+				if (now.has(keyOf(from))) continue;
+				const seen = new Set<string>();
+				let next = [from];
+				for (let found = false; next.length && !found;) {
+					const up: Letter[] = [];
+					for (const at of next) {
+						const there = now.get(keyOf(at));
+						if (there) {
+							to(from, there);
+							found = true;
+							break;
+						}
+						if (seen.has(keyOf(at))) continue;
+						seen.add(keyOf(at));
+						up.push(...moves.before(at).map((x) => x.from));
+					}
+					next = up;
+				}
+			}
+		});
+	note(frag, all);
+}
 /** Takes an emptied text out of a line that has more in it. What someone is typing in it goes along. */
 export function dropText(frag: Y.XmlFragment, text: Y.XmlText) {
 	const line = text.parent as Y.XmlElement;
