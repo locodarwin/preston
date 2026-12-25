@@ -6021,10 +6021,13 @@ type SyncOp struct {
 	KeepHistory *bool  `json:"keepHistory,omitempty"`
 	OpId        string `json:"opId"`
 
+	// Own For the words in was, the stretch that whoever sends this had typed there last: how many letters are before it, and how many until it ends. What they put right after it goes on from it, so nothing that someone else wrote there meanwhile comes between.
+	Own *map[string][]int `json:"own,omitempty"`
+
 	// Restore True for a row of a document (note_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written.
 	Restore *bool `json:"restore,omitempty"`
 
-	// Was What a field was where it was changed, for those that two people may each change while apart. The lists are aliases and tags of a note, and fields and tags of a template. The words are title of a note, name and description of a subnotebook, and value of a note_field whose kind is short_text or long_text. What the operation took out, put in or changed is then done to the field as it is, so that two people who each add something both keep theirs. In a title, a name or a short_text, of two that put other words in the place of the same ones the newest stays. Left out, the field is replaced.
+	// Was What a field was where it was changed, for those that two people may each change while apart. The lists are aliases and tags of a note, and fields and tags of a template. The words are title of a note, name and description of a subnotebook, name of a note_template or a note_drawing, and value of a note_field whose kind is short_text or long_text. What the operation took out, put in or changed is then done to the field as it is, so that two people who each add something both keep theirs. In a title, a name or a short_text, of two that put other words in the place of the same ones the newest stays. Left out, the field is replaced.
 	Was *map[string]interface{} `json:"was,omitempty"`
 }
 

@@ -36,12 +36,20 @@ export function onePush(edits: Pending[]): Pending[] {
 export const goesFor = (later: Op, earlier: Op): boolean =>
 	Object.entries(later.was ?? {}).every(([name, value]) => earlier.fields[name] === value);
 
+/** Makes an edit a change to what an earlier one was, whose place it takes. */
+export function goesOnFrom(later: Op, { was, own }: Pick<Op, 'was' | 'own'>) {
+	later.was = was;
+	if (own) later.own = own;
+	else delete later.own;
+}
+
 /**
  * The same edit, of which the words are the new value and no change to what was there: a
  * server that was put back from a backup does not have what they were a change to.
  */
 export function wholeWords(op: Op): Op {
 	const { was, ...rest } = op;
+	delete rest.own;
 	const lists = Object.entries(was ?? {}).filter(([name]) => LISTS[op.entity]?.includes(name));
 	return lists.length ? { ...rest, was: Object.fromEntries(lists) } : rest;
 }

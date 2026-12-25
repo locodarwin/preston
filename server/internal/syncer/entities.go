@@ -235,7 +235,7 @@ var entities = map[string]*entity{
 	"note_template": {
 		name: "note_template", table: "note_templates",
 		fields: []field{
-			{name: "name", kind: kString, required: true, min: 1, max: 200},
+			{name: "name", kind: kString, required: true, min: 1, max: 200, words: shortWords},
 			{name: "color", kind: kEnum, enum: palette, def: "blue"},
 			{name: "fields", kind: kJSON, list: true, max: 100_000, def: []any{}, shape: templateFieldsShape, schema: templateFieldsSchema,
 				doc: "The fields a note made from it starts with, in order."},
@@ -333,7 +333,7 @@ var entities = map[string]*entity{
 		name: "note_drawing", table: "note_drawings", parent: "note_id", parentEntity: "note",
 		fields: []field{
 			{name: "note_id", kind: kRef, ref: "note", required: true, immutable: true},
-			{name: "name", kind: kString, max: 200, def: ""},
+			{name: "name", kind: kString, max: 200, def: "", words: shortWords},
 			{name: "grid", kind: kBool, def: true, doc: "Whether the editor shows its dot grid."},
 			{name: "snap", kind: kBool, def: true, doc: "Whether shapes snap to the grid and to each other as they move."},
 			{name: "made_by", kind: kSelf, required: true, immutable: true},

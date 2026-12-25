@@ -35,9 +35,13 @@
 	const replica = $derived(engine.replica(ws));
 	const notes = $derived(notesByTemplate(replica?.allNotes() ?? []).get(template.id) ?? []);
 
-	const name = new Draft((text) => {
-		if (text.trim()) void updateTemplate(ws, template.id, { name: text.trim() }, { typing: true });
-	});
+	const name = new Draft(
+		(text, from, own) => {
+			const opts = { typing: true, from: { name: from }, own: { name: own } };
+			if (text.trim()) void updateTemplate(ws, template.id, { name: text.trim() }, opts);
+		},
+		{ short: true }
+	);
 	$effect(() => {
 		const stored = template.name;
 		untrack(() => name.follow(stored));

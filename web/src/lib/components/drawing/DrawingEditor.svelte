@@ -113,7 +113,11 @@
 	onMount(() => dialog?.showModal());
 
 	const name = $derived(drawing?.name ?? '');
-	const nameDraft = new Draft((typed) => void renameDrawing(ws, id, typed, { typing: true }));
+	const nameDraft = new Draft(
+		(name, from, own) =>
+			void renameDrawing(ws, id, name, { typing: true, from: { name: from }, own: { name: own } }),
+		{ short: true }
+	);
 	$effect(() => {
 		const stored = name;
 		untrack(() => nameDraft.follow(stored));

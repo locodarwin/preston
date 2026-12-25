@@ -32,6 +32,27 @@ func TestMergeWords(t *testing.T) {
 	}
 }
 
+// What someone types goes on from what they typed before it.
+func TestMergeTyped(t *testing.T) {
+	for _, c := range []struct {
+		before, mine, theirs string
+		own                  *[2]int
+		want                 string
+	}{
+		{"Harbor tall", "Harbor tall ships", "Harbor tall deep", &[2]int{6, 11}, "Harbor tall ships deep"},
+		{"Harbor tall", "Harbor tall ships", "Harbor tall deep", nil, "Harbor tall deep ships"},
+		{"Harbor in plans", "Harbor in tplans", "Harbor in tall plans", &[2]int{7, 10}, "Harbor in t tall plans"},
+		{"Harbor plans", "Harbor tplans", "Harbor dplans", &[2]int{0, 0}, "Harbor d tplans"},
+		{"mud", "muddy", "", nil, "muddy"},
+		{"red reds", "red", "red 🙂s", &[2]int{0, 3}, "red 🙂s"},
+		{"a b", "a b c", "a b d", &[2]int{-5, 99}, "a b d c"},
+	} {
+		if got, _ := mergeTyped(c.before, c.mine, c.theirs, c.own); got != c.want {
+			t.Errorf("%q, %q and %q: %q, want %q", c.before, c.mine, c.theirs, got, c.want)
+		}
+	}
+}
+
 // Words that only one of them has written are there once, whatever else was done.
 func TestMergeWordsKeepsWhatEachWrote(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // a test's
