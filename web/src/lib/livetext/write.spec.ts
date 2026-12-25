@@ -56,6 +56,7 @@ const says = (doc: Y.Doc) => {
 /** What a document has noted of its letters, alone. */
 function notesOf(doc: Y.Doc): Y.Doc {
 	const out = new Y.Doc();
+	out.clientID = doc.clientID;
 	const all = out.getMap('notes');
 	movesOf(fragOf(doc)).forEach((move, key) => out.transact(() => void all.set(key, move)));
 	return out;
@@ -189,6 +190,8 @@ describe('writing a text', () => {
 				updateYFragment(doc, fragOf(doc), now, { mapping: new Map(), isOMark: new Map() })
 		];
 		const docs = ways.map(() => docOf(of(p('Start.'))));
+		// The same number for each: it counts in the size.
+		for (const d of docs) d.clientID = 4_000_000_001;
 		docs.forEach((d, i) => d.on('update', (u: Uint8Array) => (sizes[i] += u.length)));
 		let cuts = 0;
 		const lines = ['Start.'];

@@ -14,14 +14,15 @@ export function marksOf(
 	schema: Schema
 ): readonly Mark[] {
 	if (!attributes) return [];
-	let marks: readonly Mark[] = [];
+	const marks: Mark[] = [];
 	for (const name in attributes) {
 		const type = schema.marks[name];
 		const attrs = attributes[name];
 		if (type && attrs !== null)
-			marks = type.create(typeof attrs === 'object' ? (attrs as Attrs) : null).addToSet(marks);
+			marks.push(type.create(typeof attrs === 'object' ? (attrs as Attrs) : null));
 	}
-	return marks;
+	// As the editor's own binding has it: bold code is both, though typing gives one or the other.
+	return Mark.setFrom(marks);
 }
 
 function readInline(type: Y.XmlText, schema: Schema, out: PNode[]) {

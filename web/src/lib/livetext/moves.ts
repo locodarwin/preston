@@ -4,6 +4,8 @@
 // comment, undo, and what somebody else was typing among them (follow.ts) can go along.
 // The notes are kept where the editor's binding (y-tiptap) looks for them, and as it writes
 // them.
+import type { Node as PNode } from '@tiptap/pm/model';
+import type { Mapping } from '@tiptap/pm/transform';
 import * as Y from 'yjs';
 import { hunks } from './ytext';
 
@@ -331,6 +333,24 @@ export function note(
 		...more
 	});
 }
+/** Takes an emptied text out of a line that has more in it. What someone is typing in it goes along. */
+export function dropText(frag: Y.XmlFragment, text: Y.XmlText) {
+	const line = text.parent as Y.XmlElement;
+	const all = line.toArray();
+	const at = all.indexOf(text);
+	const from = idOf(text._item!);
+	const before = all[at - 1] instanceof Y.XmlText;
+	const beside = before ? all[at - 1] : all[at + 1];
+	const to = beside instanceof Y.XmlText ? beside : line;
+	const edge = before ? 'end' : 'start';
+	const target = { ...idOf(to._item!), type: null, boundary: edge } as const;
+	line.delete(at);
+	note(
+		frag,
+		(['start', 'end'] as const).map((side) => [from, target, side])
+	);
+}
+
 /** One line in the place of another: where a cursor in it goes when it has no letter to be beside. */
 export function lineTo(from: Y.XmlElement, to: Letter): [Letter, Target, Side][] {
 	const out: [Letter, Target, Side][] = [];
@@ -406,11 +426,55 @@ function pairUp(gone: Written[], made: Written[]): [Unit, Unit][] {
 	return pairs;
 }
 
+/** What the editor did: the note as it was, and where each place in it is after that. */
+export interface Went {
+	before: PNode;
+	mapping: Mapping;
+}
+/** Where each line of the editor begins. */
+function startsOf(doc: PNode): number[] {
+	const out: number[] = [];
+	doc.descendants((node, pos) => {
+		if (node.isTextblock) out.push(pos + 1);
+		return !node.isTextblock;
+	});
+	return out;
+}
+/** Which of the letters that went are which of those that were written, by where the editor had them. */
+function pairByPlace(
+	{ before, mapping }: Went,
+	now: PNode,
+	was: Written[],
+	is: Written[],
+	isGone: (u: Unit) => boolean,
+	isMade: (u: Unit) => boolean
+): [Unit, Unit][] {
+	const [from, to] = [startsOf(before), startsOf(now)];
+	// A line the editor can't show as it is, somewhere: then it is told by the words.
+	if (from.length !== was.length || to.length !== is.length) return [];
+	const made = new Map<number, Unit>();
+	is.forEach(({ units }, n) =>
+		units.forEach((u, i) => {
+			if (isMade(u)) made.set(to[n] + i, u);
+		})
+	);
+	const pairs: [Unit, Unit][] = [];
+	was.forEach(({ units }, n) =>
+		units.forEach((u, i) => {
+			if (!isGone(u)) return;
+			const at = mapping.mapResult(from[n] + i, 1);
+			const there = at.deletedAfter ? undefined : made.get(at.pos);
+			if (there && looks(there) === looks(u)) pairs.push([u, there]);
+		})
+	);
+	return pairs;
+}
+
 /**
  * Notes which letters a change made here took from one place and wrote again in another.
  * Called as the change ends, while it is still known what the old ones said.
  */
-export function recordMoves(frag: Y.XmlFragment, tr: Y.Transaction) {
+export function recordMoves(frag: Y.XmlFragment, tr: Y.Transaction, now?: PNode, path?: Went) {
 	if (!tr.deleteSet.clients.size) return;
 	const doc = frag.doc!;
 	const had = (client: number) => tr.beforeState.get(client) ?? 0;
@@ -449,7 +513,18 @@ export function recordMoves(frag: Y.XmlFragment, tr: Y.Transaction) {
 		return false;
 	};
 	const known = (m: Move) => m.client === doc.clientID && !isOld(m);
+	/** All the lines there were, and all there are. */
+	const [was, is]: Written[][] = [[], []];
 	linesIn(frag, (line, item) => {
+		if (path) {
+			const wasThere = isOld(item.id) && (!item.deleted || Y.isDeleted(isNow, item.id));
+			const some =
+				(wasThere || !item.deleted) && (item.deleted || !isOld(item.id) || isTouched(line));
+			const units = some ? unitsOf(line).filter((u) => u.char !== null || u.el) : [];
+			const had = (u: Unit) => isOld(u) && (!u.gone || Y.isDeleted(isNow, u as unknown as Y.ID));
+			if (wasThere) was.push({ line, units: units.filter(had) });
+			if (!item.deleted) is.push({ line, units: units.filter((u) => !u.gone) });
+		}
 		const went = isOld(item.id) && item.deleted && Y.isDeleted(isNow, item.id);
 		if (!went && isOld(item.id) && !isTouched(line)) return;
 		const units = unitsOf(line);
@@ -469,21 +544,40 @@ export function recordMoves(frag: Y.XmlFragment, tr: Y.Transaction) {
 	});
 	const lineOf = new Map<Unit, Written>();
 	for (const x of [...gone, ...made]) for (const u of x.units) lineOf.set(u, x);
-	const byLine = new Map<Written, [Unit, Unit][]>();
-	for (const pair of pairUp(
-		gone.filter((x) => x.units.length),
-		made.filter((x) => x.units.length)
-	)) {
-		const line = lineOf.get(pair[0])!;
-		byLine.set(line, [...(byLine.get(line) ?? []), pair]);
-	}
+	const byLine = (pairs: [Unit, Unit][]) => {
+		const out = new Map<Written, [Unit, Unit][]>();
+		for (const pair of pairs) {
+			const line = lineOf.get(pair[0])!;
+			const all = out.get(line);
+			if (all) all.push(pair);
+			else out.set(line, [pair]);
+		}
+		return out;
+	};
+	// The two walks each read the lines: a letter is known by its name.
+	const byName = new Map([...lineOf.keys()].map((u) => [keyOf(u), u]));
+	const isListed = (u: Unit) => byName.has(keyOf(u));
+	const exact = (path && now ? pairByPlace(path, now, was, is, isListed, isListed) : []).map(
+		([a, b]): [Unit, Unit] => [byName.get(keyOf(a))!, byName.get(keyOf(b))!]
+	);
+	const placed = new Set(exact.flat());
+	const rest = (all: Written[]) =>
+		all.map((x) => ({ line: x.line, units: x.units.filter((u) => !placed.has(u)) }));
+	const some = (x: Written) => x.units.length > 0;
+	const byPlace = byLine(exact);
+	const byWord = byLine(pairUp(rest(gone).filter(some), rest(made).filter(some)));
 	const all: Parameters<typeof note>[1] = [];
 	const lineNow = new Map<Written, Y.XmlElement>();
 	const hasLetters = (units: Unit[]) => units.filter((u) => !isSpace(u.char)).length;
 	for (const from of gone) {
-		const pairs = byLine.get(from) ?? [];
+		const pairs = byPlace.get(from) ?? [];
+		const alike = byWord.get(from) ?? [];
+		const left = from.units.filter((u) => !placed.has(u));
 		// Another text that has a word in common is not the same line.
-		if (!pairs.length || hasLetters(pairs.map((x) => x[0])) * 2 < hasLetters(from.units)) continue;
+		if (hasLetters(alike.map((x) => x[0])) * 2 >= hasLetters(left)) pairs.push(...alike);
+		if (!pairs.length) continue;
+		const place = new Map(from.units.map((u, i) => [u, i]));
+		pairs.sort((a, b) => place.get(a[0])! - place.get(b[0])!);
 		for (const [a, b] of pairs)
 			all.push([
 				{ client: a.client, clock: a.clock },

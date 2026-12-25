@@ -97,6 +97,7 @@ class Meeting {
 	get #isLate() {
 		return this.#turn > 4;
 	}
+	#isNew = (l: Letter) => l.clock >= (this.tr.beforeState.get(l.client) ?? 0);
 	/** Written here by us, when somebody whose change has just come had not had it. */
 	#isOurs = (l: Letter) => this.mine(l.client) && this.fresh.some((m) => !hasSeen(m, l));
 
@@ -180,7 +181,8 @@ class Meeting {
 				else this.#later.push([u, twin.last!]);
 				return twin;
 			}
-			if (!u.gone) return { home: u };
+			// What came just now is nothing that anything here was typed beside.
+			if (!u.gone) return { home: this.#isNew(u) ? null : u };
 			const home = this.moves.home(u);
 			const move = home && this.moves.next(u).find((x) => this.fresh.includes(x.move))?.move;
 			return { home, move: move || undefined };
@@ -207,11 +209,12 @@ class Meeting {
 			let by = before ?? after ?? null;
 			if (!by) {
 				if (isGone) this.#whole(line, run);
+				else if (run[0].gone) this.#again(line, run);
 				continue;
 			}
-			const side = before ? 'after' : 'before';
+			let side: Side = before ? 'after' : 'before';
 			if (!isGone && !run[0].gone && (this.#isLate || !by.move || hasSeen(by.move, run[0])))
-				by = this.#isLate || this.isAfter ? null : this.#pushedFrom(units, run[0]);
+				[by, side] = this.#isLate || this.isAfter ? [null, side] : this.#pushedFrom(units, run);
 			if (!by) continue;
 			const home = this.#nowAt(by.home!);
 			if (this.#isBeside(run, home, side)) continue;
@@ -247,23 +250,32 @@ class Meeting {
 
 	/**
 	 * What we typed at the end of a line, when another line was joined to it at the same time,
-	 * may be after that one: which comes first is chance. Gives the end it was typed at.
+	 * may be after that one, and what we typed at the start before one joined there: which
+	 * comes first is chance. Gives the end or the start it was typed at.
 	 */
-	#pushedFrom(units: Unit[], first: Unit): Anchor | null {
-		let at = units.indexOf(first);
-		const isJoined = (u: Unit) =>
+	#pushedFrom(units: Unit[], run: Unit[]): [Anchor | null, Side] {
+		const isJoined = (u: Unit | undefined) =>
+			!!u &&
 			this.moves
 				.before(u)
 				.some(
 					({ from, move }) =>
 						this.fresh.includes(move) &&
-						!hasSeen(move, first) &&
+						!hasSeen(move, run[0]) &&
 						itemAt(this.#doc, from)?.parent !== u.text
 				);
-		const end = at;
-		while (at > 0 && isJoined(units[at - 1])) at--;
-		const home = at < end ? units[at - 1] : undefined;
-		return home && !home.gone && !this.#isOurs(home) ? { home } : null;
+		const first = units.indexOf(run[0]);
+		const last = units.indexOf(run.at(-1)!);
+		for (const [from, by, side] of [
+			[first - 1, -1, 'after'],
+			[last + 1, 1, 'before']
+		] as const) {
+			let at: number = from;
+			while (isJoined(units[at])) at += by;
+			const home = at === from ? undefined : units[at];
+			if (home && !home.gone && !this.#isOurs(home)) return [{ home }, side];
+		}
+		return [null, 'after'];
 	}
 	/** What a letter was last, if that is ours and has gone only now. */
 	#lastOf(letter: Letter): Letter | null {
@@ -429,6 +441,20 @@ class Meeting {
 		return made;
 	}
 
+	/** Writes again what was in a text that is gone, in the line it was in. */
+	#again(line: Y.XmlElement, run: Unit[]) {
+		const text = itemAt(this.#doc, run[0])!.parent as Y.XmlText;
+		for (const way of ['left', 'right'] as const)
+			for (let item = (text._item ?? null) && text._item![way]; item; item = item[way]) {
+				if (item.deleted || !(item.content instanceof Y.ContentType)) continue;
+				const by = item.content.type;
+				const side = way === 'left' ? 'after' : 'before';
+				if (by instanceof Y.XmlElement) return this.#write(run, spotBeside(by, side));
+				if (by instanceof Y.XmlText)
+					return this.#write(run, { line, text: by, index: way === 'left' ? by.length : 0 });
+			}
+		this.#write(run, { line, text: null, index: 0 });
+	}
 	/** Writes a line again whose words were beside nothing that is anywhere now. */
 	#whole(line: Y.XmlElement, run: Unit[]) {
 		const home = this.moves.lineHome(idOf(line._item!)) ?? this.#textHome(line);

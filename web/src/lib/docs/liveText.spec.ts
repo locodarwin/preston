@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { writeText } from '../livetext/write';
-import { receive } from '../sync/lost';
+import { receive, type Ours } from '../sync/lost';
 import { headless, type Headless } from './headless';
 import { MarkdownCopy } from './markdownCopy';
 
@@ -26,18 +26,25 @@ function two(lag: number) {
 	let now = 0;
 	const told = new Map([a, b].map((h) => [h, '']));
 	const way: { at: number; to: Headless; u: Uint8Array }[] = [];
+	const ours = new Map<Headless, Ours>();
 	for (const [from, to] of [
 		[a, b],
 		[b, a]
-	])
-		from.doc.on('update', (u: Uint8Array, origin: unknown) => {
-			if (origin !== 'heard') way.push({ at: now + lag, to, u });
-		});
+	]) {
+		const clients = new Set([from.doc.clientID]);
+		const send = (u: Uint8Array) => {
+			for (const { id } of Y.decodeUpdate(u).structs) clients.add(id.client);
+			way.push({ at: now + lag, to, u });
+		};
+		ours.set(from, { is: (client) => clients.has(client), send });
+		from.doc.on('update', (u: Uint8Array, origin: unknown) => void (origin !== 'heard' && send(u)));
+	}
 	const pass = (keys: number) => {
 		now += keys;
 		while (way.length && way[0].at <= now) {
 			const { to, u } = way.shift()!;
-			for (const { text } of receive(to.doc, u, 'heard')) told.set(to, told.get(to) + text);
+			for (const { text } of receive(to.doc, u, 'heard', ours.get(to)))
+				told.set(to, told.get(to) + text);
 		}
 	};
 	return { a, b, pass, told };
@@ -180,12 +187,8 @@ describe.each(ATOMS)('as one puts %s in a line', (_, content) => {
 			}
 	});
 
-	// Known, until the editor changes the document in another way: an emptied line keeps its
-	// text, with nothing in it, and that text is deleted when something is put in the line.
-	// What the other types in it at that moment leaves the note, and goes to their
-	// Recovered text.
-	it.skip('all that another types in it is kept: someone emptied it', () => {
-		const { a, b, pass } = two(100);
+	it('all that another types in it is kept: someone emptied it', () => {
+		const { a, b, pass, told } = two(100);
 		a.editor.commands.setContent({ type: 'doc', content: [p('Top'), p('x')] });
 		a.editor.view.dispatch(a.editor.state.tr.delete(6, 7));
 		pass(1000);
@@ -195,18 +198,34 @@ describe.each(ATOMS)('as one puts %s in a line', (_, content) => {
 		pass(1000);
 		expect(of(a.text(), TWO)).toBe(TWO);
 		expect(b.text()).toBe(a.text());
+		expect(told.get(b)).toBe('');
 	});
-	it('all that another types in it is kept or told: someone emptied it', () => {
-		const { a, b, pass, told } = two(100);
-		a.editor.commands.setContent({ type: 'doc', content: [p('Top'), p('x')] });
-		a.editor.view.dispatch(a.editor.state.tr.delete(6, 7));
-		pass(1000);
-		for (const h of [a, b]) h.editor.commands.setTextSelection(6);
-		a.editor.commands.insertContent(content);
-		b.type(TWO);
-		pass(1000);
-		expect(each(of(a.text(), TWO) + of(told.get(b)!, TWO))).toBe(TWO);
-		expect(b.text()).toBe(a.text());
+	it('what another types in words that the Markdown view takes out beside it is kept', () => {
+		const { a, b, pass } = two(100);
+		for (const text of [`Milk{} eggs`, `{}Milk`, `Milk{}`]) {
+			const line = text
+				.split('{}')
+				.flatMap((t, i) => [
+					...(i ? [content, { type: 'text', text: 'Tea' }, content] : []),
+					...(t ? [{ type: 'text', text: t }] : [])
+				]);
+			a.editor.commands.setContent({
+				type: 'doc',
+				content: [{ type: 'paragraph', content: line }]
+			});
+			pass(1000);
+			const at = b.text().indexOf('Tea') + 2;
+			b.editor.commands.setTextSelection(at);
+			b.type(TWO);
+			const copy = new MarkdownCopy(a.doc, a.editor.schema);
+			const md = a.editor.getMarkdown();
+			expect(md).toContain('Tea');
+			copy.write(a.editor.markdown!.parse(md.replace('Tea', '')));
+			pass(1000);
+			pass(1000);
+			expect(of(a.text(), TWO)).toBe(TWO);
+			expect(b.text()).toBe(a.text());
+		}
 	});
 
 	it.each([

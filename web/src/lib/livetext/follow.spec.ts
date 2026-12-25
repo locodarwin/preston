@@ -179,7 +179,7 @@ describe('somebody types in a line', () => {
 				CHANGES[change](a);
 				c.hear(Y.encodeStateAsUpdate(a.doc));
 				c.hear(Y.encodeStateAsUpdate(b.doc));
-				expect(c.at.text()).not.toContain('NEW');
+				if (change === 'a heading') expect(c.at.text()).not.toContain('NEW');
 				c.doc.transact(() => seeTo(c.doc.getXmlFragment(FRAGMENT), c.left));
 				expect(c.at.text().match(/The NEWtide/g)).toHaveLength(1);
 				// And back after all, there is nothing left to do.
