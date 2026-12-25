@@ -38,17 +38,22 @@
 		(phone.current && tab === 'notes' && !!(asked || template)) || noteByItself()
 	);
 
-	// The one that this person's daily notes are in has a page of its own, but for its files.
-	$effect(() => {
-		if (!subnotebook || subnotebook.deletedAt || tab !== 'notes' || template) return;
-		if (!isDailyHome(ws, subnotebook.id)) return;
+	/**
+	 * The subnotebook that this person's daily notes are in has a page of its own, but for its
+	 * files. Nothing is drawn here on the way there: it would be gone as it comes.
+	 */
+	const daily = $derived.by(() => {
+		if (!subnotebook || subnotebook.deletedAt || tab !== 'notes' || template) return null;
+		if (!isDailyHome(ws, subnotebook.id)) return null;
 		const day = engine.replica(ws)?.note(asked ?? '')?.day ?? null;
 		// With what a notification or a link to a heading points at.
 		const thread = asked && page.url.searchParams.get('thread');
 		const on = thread ? `&thread=${encodeURIComponent(thread)}` : '';
-		const to = dayHref(day, asked) + on + page.url.hash;
+		return dayHref(day, asked) + on + page.url.hash;
+	});
+	$effect(() => {
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- dayHref resolves it
-		void goto(to, { replace: true });
+		if (daily) void goto(daily, { replace: true });
 	});
 
 	/** Goes elsewhere in the subnotebook, by its address. */
@@ -73,7 +78,7 @@
 			<Button onclick={() => void restoreSubnotebook(ws, subnotebook.id)}>Restore</Button>
 		</p>
 	{/if}
-{:else if subnotebook}
+{:else if subnotebook && !daily}
 	<div class="subnotebook" data-screen>
 		{#if !reading}
 			<PlaceHead
@@ -139,7 +144,7 @@
 			{/if}
 		</div>
 	</div>
-{:else if engine.hasCopy(ws)}
+{:else if !subnotebook && engine.hasCopy(ws)}
 	<EmptyState
 		page
 		title="Subnotebook not found"

@@ -66,7 +66,7 @@ test('groups, layers, exact numbers, colors and more shapes', async ({ page, isM
 	await x.fill(String(was + 40));
 	await x.press('Enter');
 	await expect.poll(async () => (await find('Start')).box.x).toBe(start.box.x + 40);
-	expect((await find('Approved?')).box.x).toBe(asked.box.x + 40);
+	await expect.poll(async () => (await find('Approved?')).box.x).toBe(asked.box.x + 40);
 	await number(editor, 'See-through').fill('50');
 	await number(editor, 'See-through').press('Enter');
 	await expect

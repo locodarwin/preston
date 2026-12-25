@@ -64,7 +64,8 @@ const ALLOWED: { why: string; in?: RegExp; words: RegExp }[] = [
 	{
 		why: "Playwright's projects",
 		in: /^(?:web\/.+\.config\.ts|web\/e2e\/.+|Makefile|\.github\/workflows\/.+)$/,
-		words: /\bprojects: \[|--project\b|\.project\.(?:use|name)\b|\bThe last project\b/g
+		words:
+			/\bprojects: \[|\bbase\.projects\b|--project\b|\.project\.(?:use|name)\b|\bThe last project\b/g
 	},
 	{
 		why: "TypeScript's and Svelte's projects and libraries",

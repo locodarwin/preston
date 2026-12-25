@@ -427,6 +427,7 @@
 				import('../../docs/markdownCopy'),
 				import('../../docs/readCursor'),
 				import('../../docs/found'),
+				import('../../docs/cursorPlace'),
 				import('../../docs/headingFolds'),
 				import('../../docs/math'),
 				import('../../docs/shownNotes.svelte'),
@@ -458,6 +459,7 @@
 				{ MarkdownCopy, placeIn, takeIn },
 				{ FreshCursor },
 				{ FoundMarks },
+				{ CursorPlace },
 				{ HeadingFolds },
 				{ InlineMath },
 				{ ShownNotes },
@@ -522,6 +524,7 @@
 						// A locked note takes none of these: nothing is typed, dropped or pasted.
 						...(p
 							? [
+									CursorPlace,
 									DiagramEditing,
 									// Pasted and dropped images, and other sites', go to the note's files.
 									ImageInput.configure({ ws, noteId: id, sounds: true }),
