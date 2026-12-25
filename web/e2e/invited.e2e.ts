@@ -2,7 +2,7 @@
 // with it, a passkey, and the notebook that was shared.
 import { expect, test, type Page } from './test';
 import { apiCall, atHome, makeSubnotebook, noteAt, noteText, SIGNED_OUT } from './helpers';
-import { OwnServer } from './ownServer';
+import { OwnServer, overPlainHttp } from './ownServer';
 
 /** A Chromium virtual authenticator stands in for the fingerprint or face. */
 async function withFingerprint(page: Page) {
@@ -64,11 +64,20 @@ test('someone is asked in with a link, on a server that sends no email', async (
 		await ben.goto(noteAt(ws, notes[0]!));
 		await expect(noteText(ben)).toBeVisible();
 
-		// Signed out, the passkey brings Ben back, and the link nobody.
+		// Signed out, the link to another notebook asks for Ben's own sign-in, and the passkey is that.
+		const garden = await apiCall(ada, 'POST', '/notebooks', { name: 'Garden' });
+		const to = { email: 'ben@example.com', role: 'member' };
+		const again = await apiCall(ada, 'POST', `/notebooks/${garden.body.id}/invites`, to);
 		await apiCall(ben, 'POST', '/auth/sign-out');
-		await ben.goto('/login');
+		await ben.goto(again.body.link as string);
+		await ben.getByRole('button', { name: 'Join Garden' }).click();
+		await expect(ben.getByText('has an account here already')).toBeVisible();
+		await ben.getByRole('link', { name: 'Sign in' }).click();
 		await ben.getByRole('button', { name: 'Sign in with a passkey' }).click();
+		await expect(ben.getByText('You will join as Ben')).toBeVisible();
+		await ben.getByRole('button', { name: 'Join Garden' }).click();
 		await atHome(ben);
+		// The first link brings in nobody any more.
 		await ben.goto(link);
 		await expect(ben.getByRole('heading', { name: "This invitation can't be used" })).toBeVisible();
 		await other.close();
@@ -76,4 +85,25 @@ test('someone is asked in with a link, on a server that sends no email', async (
 	} finally {
 		await server.end();
 	}
+});
+
+test('where there are no passkeys, whoever joins is led to an authenticator app', async ({
+	isMobile
+}) => {
+	test.skip(isMobile, 'the same page as on a computer');
+	test.slow();
+	await overPlainHttp(async ({ server, browser, page: ada }) => {
+		const made = await apiCall(ada, 'POST', '/notebooks', { name: 'House' });
+		const to = { email: 'ben@example.com', role: 'member' };
+		const sent = await apiCall(ada, 'POST', `/notebooks/${made.body.id}/invites`, to);
+		const context = await browser.newContext({ ...SIGNED_OUT, baseURL: server.url });
+		const ben = await context.newPage();
+		await ben.goto(sent.body.link as string);
+		await ben.getByLabel('Your name').fill('Ben');
+		await ben.getByRole('button', { name: 'Join House' }).click();
+		await ben.getByRole('button', { name: 'Set up an authenticator app' }).click();
+		await expect(ben).toHaveURL(/\/settings\/security/);
+		await expect(ben.getByLabel(/code/i).first()).toBeVisible();
+		await context.close();
+	}, false);
 });

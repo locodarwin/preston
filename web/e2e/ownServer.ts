@@ -257,10 +257,15 @@ export async function overPlainHttp(
 		browser: Browser;
 		context: BrowserContext;
 		page: Page;
-	}) => Promise<void>
+	}) => Promise<void>,
+	email = true
 ) {
 	const info = test.info();
-	const server = await OwnServer.start(`${info.project.name}-${info.testId}`, 'preston.test');
+	const server = await OwnServer.start(
+		`${info.project.name}-${info.testId}`,
+		'preston.test',
+		email
+	);
 	const args = ['--host-resolver-rules=MAP preston.test 127.0.0.1'];
 	const browser = await chromium.launch({ args });
 	try {

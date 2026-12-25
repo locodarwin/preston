@@ -84,6 +84,11 @@
 		await goto(resolve('/(app)'), { replaceState: true });
 	}
 
+	async function toApp() {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved
+		await goto(`${resolve('/(app)/settings/security')}?add=app`, { replaceState: true });
+	}
+
 	async function addPasskey() {
 		error = '';
 		busy = true;
@@ -140,13 +145,7 @@
 				This Preston sends no email, so set up an authenticator app now, in Settings, Security. It
 				is how you sign in again.
 			</p>
-			<Button
-				variant="primary"
-				onclick={() =>
-					goto(resolve('/(app)/settings/security') + '?add=app', { replaceState: true })}
-			>
-				Set up an authenticator app
-			</Button>
+			<Button variant="primary" onclick={toApp}>Set up an authenticator app</Button>
 		{/if}
 		<Button title="Do it later, in Settings, Security" variant="ghost" onclick={open}>
 			Skip for now
