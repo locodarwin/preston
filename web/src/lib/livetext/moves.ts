@@ -7,14 +7,15 @@
 import type { Node as PNode } from '@tiptap/pm/model';
 import type { Mapping } from '@tiptap/pm/transform';
 import * as Y from 'yjs';
+import { saySeen, seenBy, tidy } from './kept';
 import { hunks } from './ytext';
 
 export interface Letter {
 	client: number;
 	clock: number;
 }
-type Side = 'start' | 'end';
-interface Target extends Letter {
+export type Side = 'start' | 'end';
+export interface Target extends Letter {
 	/** The text it is in now. */
 	type: Letter | null;
 	tname?: string;
@@ -26,10 +27,14 @@ export interface Transfer {
 	/** Null for a letter that the binding took for deleted. */
 	target: Target | null;
 }
-/** What one change moved, and all that had been written by its end. */
+/** What one change moved, and all that had been written by its end (kept.ts). */
 export interface Move extends Letter {
 	version: 1;
 	seen: [client: number, clock: number][];
+	/** What names the clients that `seen` does not, which had written nothing for a while. */
+	base?: string;
+	/** The day it was made, counted from 1970. */
+	at?: number;
 	transfers: Transfer[];
 	/** Every letter in it was there until this change took it away. */
 	live?: true;
@@ -61,8 +66,8 @@ export const isMove = (move: unknown): move is Move => {
 };
 
 /** Whether whoever made a change had this letter by then. */
-export const hasSeen = (move: Move, { client, clock }: Letter) =>
-	move.seen.some(([c, n]) => c === client && n > clock);
+export const hasSeen = (doc: Y.Doc, move: Move, { client, clock }: Letter) =>
+	seenBy(doc, move).get(client) > clock;
 
 interface Noted {
 	from: Letter;
@@ -132,7 +137,7 @@ export class Moves {
 	/** These changes, and those that were made apart from any of them. */
 	besides(some: Move[]): Move[] {
 		return this.#all.filter((x) => {
-			return some.some((y) => x === y || (!hasSeen(x, y) && !hasSeen(y, x)));
+			return some.some((y) => x === y || (!hasSeen(this.#doc, x, y) && !hasSeen(this.#doc, y, x)));
 		});
 	}
 	get size() {
@@ -140,7 +145,6 @@ export class Moves {
 	}
 	/** Takes in what has been noted since the last time, and says what. */
 	read(): Move[] {
-		if (this.#read.size === this.#store.size) return [];
 		const fresh: Move[] = [];
 		this.#store.forEach((move, key) => {
 			if (this.#read.has(key)) return;
@@ -169,7 +173,7 @@ export class Moves {
 	/** Where changes took a letter. More than one if they were made apart; a later one counts for those before. */
 	next(letter: Letter): { to: Letter; move: Move }[] {
 		const all = this.#from.get(letter.client)?.at(letter.clock) ?? [];
-		return latest(all).map(({ from, to, move }) => ({
+		return latest(this.#doc, all).map(({ from, to, move }) => ({
 			to: { client: to.client, clock: to.clock + letter.clock - from.clock },
 			move
 		}));
@@ -200,7 +204,7 @@ export class Moves {
 		for (let at: Letter | undefined = line; at && !seen.has(keyOf(at));) {
 			seen.add(keyOf(at));
 			if (this.isThere(at)) return at;
-			at = latest(this.#edges.get(`${keyOf(at)}:start`) ?? [])[0]?.to ?? undefined;
+			at = latest(this.#doc, this.#edges.get(`${keyOf(at)}:start`) ?? [])[0]?.to ?? undefined;
 		}
 		return null;
 	}
@@ -210,11 +214,12 @@ export class Moves {
 	}
 }
 /** Leaves out what a change that had seen another made anew. */
-function latest(all: Noted[]) {
+function latest(doc: Y.Doc, all: Noted[]) {
 	const some = all.filter((x): x is Noted & { to: Letter } => !!x.to);
 	if (some.length < 2) return some;
 	return some.filter(
-		(x) => !some.some((y) => y.move !== x.move && hasSeen(y.move, x.move) && !same(x.move, y.move))
+		(x) =>
+			!some.some((y) => y.move !== x.move && hasSeen(doc, y.move, x.move) && !same(x.move, y.move))
 	);
 }
 
@@ -337,12 +342,16 @@ export function note(
 				target: to
 			});
 	}
+	const moves = movesOf(frag);
+	tidy(doc, moves);
+	const said = saySeen(doc, moves);
+	// Last, as those write too, and it names the note.
 	const clock = Y.getState(doc.store, doc.clientID);
-	movesOf(frag).set(`${doc.clientID}:${clock}`, {
+	moves.set(`${doc.clientID}:${clock}`, {
 		version: 1,
 		client: doc.clientID,
 		clock,
-		seen: [...Y.decodeStateVector(Y.encodeStateVector(doc))],
+		...said,
 		transfers,
 		live: true,
 		...more
