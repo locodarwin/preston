@@ -380,6 +380,28 @@ describe('the editor and the live document', () => {
 		}
 	});
 
+	it('grow by little with an Undo, however much was ever deleted in the note', () => {
+		const { a, b, pass } = two(0);
+		a.type('Opening words of a note');
+		for (let i = 0; i < 200; i++) {
+			a.undo.stopCapturing();
+			a.editor.commands.setTextSelection(9);
+			a.press(i % 2 ? 'Backspace' : 'Enter');
+			if (i % 2) a.editor.commands.joinBackward();
+		}
+		a.undo.stopCapturing();
+		a.type('x');
+		pass(1);
+		const [was, before] = [a.text(), Y.encodeStateAsUpdate(a.doc).length];
+		a.undo.stopCapturing();
+		a.editor.commands.toggleHeading({ level: 2 });
+		a.press('Mod-z');
+		pass(1);
+		expect(a.text()).toBe(was);
+		expect(b.text()).toBe(was);
+		expect(Y.encodeStateAsUpdate(a.doc).length - before).toBeLessThan(3000);
+	});
+
 	it('give what is typed next a line of its own when somebody took the line away', () => {
 		const { a, b, pass } = two(0);
 		a.editor.commands.setContent({
