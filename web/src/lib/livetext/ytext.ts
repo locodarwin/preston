@@ -5,6 +5,7 @@
 // cannot hold is read as the text it has, where the usual binding deletes it.
 import { Fragment, Mark, Slice, type Node as PNode, type Schema } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
+import { ReplaceStep } from '@tiptap/pm/transform';
 import * as Y from 'yjs';
 
 type Attrs = Record<string, unknown>;
@@ -232,14 +233,16 @@ function editBlock(tr: Transaction, at: number, was: PNode, now: PNode) {
 			const $from = was.resolve(a);
 			const $to = was.resolve(endA);
 			if ($from.depth - slice.openStart === $to.depth - slice.openEnd) {
-				const steps = tr.steps.length;
-				tr.replace(at + 1 + a, at + 1 + endA, slice);
-				const made = tr.steps.length > steps || a === endA;
-				if (made && tr.doc.nodeAt(at)?.eq(now)) return;
-				// It did not come out right (the pieces fit in another way): whole, below.
-				const size = tr.doc.nodeAt(at)?.nodeSize;
-				if (size) tr.replaceWith(at, at + size, now);
-				return;
+				// Just this step: the editor's own replace may look for another way for the pieces to
+				// fit, and then throws, or leaves some of them behind.
+				const size = tr.doc.content.size;
+				const step = new ReplaceStep(at + 1 + a, at + 1 + endA, slice);
+				if (!tr.maybeStep(step).failed) {
+					if (tr.doc.nodeAt(at)?.eq(now)) return;
+					const end = at + was.nodeSize + tr.doc.content.size - size;
+					tr.replaceWith(at, end, now);
+					return;
+				}
 			}
 		}
 	}
