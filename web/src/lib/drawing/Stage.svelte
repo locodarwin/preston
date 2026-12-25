@@ -710,7 +710,13 @@
 	}
 
 	// Words in a shape: a field over it while they are written.
-	let editing = $state<{ id: string; value: string; was: Shape } | null>(null);
+	let editing = $state<{
+		id: string;
+		value: string;
+		was: Shape;
+		/** The words as they were saved last from here. */
+		saved: string;
+	} | null>(null);
 	let field = $state<HTMLTextAreaElement>();
 	let typing: (() => void) | undefined;
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -721,7 +727,7 @@
 		await tick();
 		const s = board.byId.get(id);
 		if (!s || readonly || !takesWords(s.kind)) return;
-		editing = { id, value: s.text, was: s };
+		editing = { id, value: s.text, was: s, saved: s.text };
 		typing = host.typing(stopWriting);
 		await tick();
 		field?.focus();
@@ -741,22 +747,29 @@
 			...s.box,
 			h: text === was.text ? was.box.h : heightFor(now, board.paint.measure)
 		};
-		board.history.keep(changed(s, now));
+		// Whatever someone else put in the shape's words meanwhile is not in these.
+		board.history.keep(changed({ ...s, text: e.saved }, now));
+		e.saved = text;
 		return { was, now };
 	}
 	export function stopWriting() {
 		if (!editing) return;
 		const saved = saveWords();
-		const { id } = editing;
+		const { id, value, was } = editing;
 		editing = null;
 		typing?.();
 		typing = undefined;
+		// Someone else deleted the shape: what was being typed in it is kept elsewhere.
+		if (!saved && value.trim() && value !== was.text) host.lost(value);
 		void tick().then(() => focusOn(id));
 		const step = saved && changed(saved.was, saved.now);
 		if (!step) return;
 		board.history.note([step]);
 		host.announce(`Changed the words of ${board.label(saved.now)}`);
 	}
+	$effect(() => {
+		if (editing && !board.byId.has(editing.id)) stopWriting();
+	});
 	const editBox = $derived.by(() => {
 		const s = editing && board.byId.get(editing.id);
 		if (!s) return null;

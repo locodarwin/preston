@@ -170,6 +170,52 @@ test('two windows draw in one drawing, one without a connection, and nothing is 
 	expect((await rows(page, ws)).find((s) => s.text === 'Approved?')!.style.fill).toBe('green');
 });
 
+test('what two write in one shape is there of both, and in one the other deletes it is kept', async ({
+	page,
+	browser,
+	isMobile
+}) => {
+	test.skip(isMobile, 'drawn with a mouse at the desktop width');
+	const { ws, note, stage } = await drawing(page);
+	const other = await (await browser.newContext({ storageState: OWNER })).newPage();
+	await other.goto(noteAt(ws, note));
+	const embed = other.getByLabel('Note', { exact: true }).locator('.drawing-embed');
+	await embed.hover();
+	await embed.getByRole('button', { name: 'Edit' }).click();
+	const theirStage = other.getByRole('dialog', { name: 'Edit Flowchart' }).getByRole('application');
+	const start = (s: Locator) => s.getByRole('button', { name: /^Box: .*Start/ });
+	const words = async () => (await rows(page, ws)).find((s) => /Start/.test(s.text))?.text;
+	const write = async (p: Page, s: Locator, key: string) => {
+		await start(s).dblclick();
+		await expect(p.getByLabel('Words in the shape')).toBeFocused();
+		await p.keyboard.press(key);
+	};
+	await write(page, stage, 'End');
+	await write(other, theirStage, 'Home');
+	await Promise.all([
+		page.keyboard.type(' at the harbor', { delay: 60 }),
+		other.keyboard.type('Now: ', { delay: 150 })
+	]);
+	await expect.poll(words).toBe('Now: Start at the harbor');
+	await page.keyboard.press('Enter');
+	await other.keyboard.press('Enter');
+	await expect(start(stage)).toHaveAccessibleName('Box: Now: Start at the harbor');
+	// Undo takes back only one's own.
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect.poll(words).toBe('Now: Start');
+
+	await write(page, stage, 'End');
+	await page.keyboard.type(' with the ropes');
+	await start(theirStage).click();
+	await other.keyboard.press('Delete');
+	await expect(start(stage)).toBeHidden();
+	await expect(page.getByText(/kept in Recovered text/).first()).toBeAttached();
+	await page.goto('/recovered');
+	await expect(page.locator('#main')).toContainText('Now: Start with the ropes');
+	await expect(page.locator('#main')).toContainText('The shape it was in was deleted');
+	await other.context().close();
+});
+
 test('on a phone: a drawing is looked at, and a shape moved', async ({ page, isMobile }) => {
 	test.skip(!isMobile, 'the phone');
 	const { ws, editor, stage } = await drawing(page);

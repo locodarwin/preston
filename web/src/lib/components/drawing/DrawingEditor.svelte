@@ -12,6 +12,7 @@
 	import { drawingOf } from '../../drawingRows';
 	import { part } from '../../part';
 	import { saveBlob } from '../../pictureAddress';
+	import { loseWords } from '../../recovered/lose';
 	import {
 		opened,
 		renameDrawing,
@@ -104,6 +105,7 @@
 			const put = await uploadImages(ws, noteId, files, true);
 			return put.length === files.length ? put.map((p) => p.id) : null;
 		},
+		lost: (text) => loseWords({ ws, note: noteId, key: uuid(), text, why: 'shape-removed' }),
 		saveFile: (name, blob) => saveBlob(blob, name),
 		announce,
 		fail: (words) => void toasts.error(words),

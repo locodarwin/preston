@@ -6835,7 +6835,7 @@ components:
             each change while apart. The lists are aliases and tags of a note,
             and fields and tags of a template. The words are title of a note,
             name and description of a subnotebook, name and body of a
-            note_template, name of a note_drawing, and value of a note_field
+            note_template, name of a note_drawing, text of a drawing_shape, and value of a note_field
             whose kind is short_text or long_text. What the operation took out,
             put in or changed is then done to the field as it is, so that two
             people who each add something both keep theirs. Of two that set the
