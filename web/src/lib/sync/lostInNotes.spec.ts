@@ -41,6 +41,10 @@ const { local, wipeLocal } = await import('./db');
 const { LiveDoc, toBase64, fromBase64 } = await import('./docs');
 const { notesIn, watchNote } = await import('./lostInNotes.svelte');
 const { noteUndo } = await import('../docs/undo');
+const { getSchema } = await import('@tiptap/core');
+const { docExtensions } = await import('../docs/extensions');
+const { readText } = await import('../livetext/ytext');
+const { writeText } = await import('../livetext/write');
 const { ySyncPluginKey } = await import('@tiptap/y-tiptap');
 const { recoveredDB, recoveredFor, textOf } = await import('../recovered/store');
 await import('../recovered/notice');
@@ -96,6 +100,11 @@ function elsewhere(change: (doc: Y.Doc) => void): Uint8Array {
 	change(doc);
 	return Y.encodeStateAsUpdate(doc, had);
 }
+const startAgain = (d: Y.Doc) => {
+	d.getXmlFragment('default').delete(0, 2);
+	addLine(d, 'Low tide.');
+	addLine(d, 'Two piers.');
+};
 const deleteFirst = (d: Y.Doc) => d.getXmlFragment('default').delete(0, 1);
 
 /** What is in Recovered text, once anything on its way is there. */
@@ -133,6 +142,65 @@ beforeEach(async () => {
 afterEach(() => {
 	engine.stop();
 	vi.unstubAllGlobals();
+});
+
+/** The first line made a heading, as an editor does it. */
+const headFirst = (d: Y.Doc) => {
+	const schema = getSchema(docExtensions());
+	const [first, ...rest] = readText(d.getXmlFragment('default'), schema);
+	const head = schema.nodes.heading.create({ level: 2 }, first.content);
+	writeText(d.getXmlFragment('default'), schema.nodes.doc.create(null, [head, ...rest]));
+};
+const said = () => {
+	const doc = new Y.Doc();
+	for (const r of rows()) Y.applyUpdate(doc, fromBase64(String(r.values.data)));
+	return doc.getXmlFragment('default').toString();
+};
+
+describe('words typed in a line that someone else wrote again elsewhere', () => {
+	// In a place where this person may write.
+	beforeEach(() => arrive('note', note, { subnotebook_id: null }));
+	const HEAD = '<heading level="2">Low tide. Typed.</heading><paragraph>Two piers.</paragraph>';
+	it('go along while the note is open, and are sent', async () => {
+		const { doc, sync, close } = await openNote();
+		const change = elsewhere(headFirst);
+		text(doc.ydoc).insert(9, ' Typed.');
+		await doc.flush();
+		await arriveTyped(change);
+		sync();
+		expect(doc.fragment.toString()).toBe(HEAD);
+		await close();
+		expect(said()).toBe(HEAD);
+		expect(await kept()).toEqual([]);
+	});
+	it('go along when it is closed, once, and when it opens after', async () => {
+		for (const opens of [false, true]) {
+			const { doc, close } = await openNote();
+			const change = elsewhere(headFirst);
+			text(doc.ydoc).insert(9, ' Typed.');
+			await close();
+			await arriveTyped(change);
+			if (opens) await (await openNote()).close();
+			notesIn(ws).follow();
+			notesIn(ws).follow();
+			await (await openNote()).close();
+			expect(said()).toBe(HEAD);
+			expect(await kept()).toEqual([]);
+			await arriveTyped(elsewhere(startAgain));
+		}
+	});
+	it('are kept in Recovered text when the note is locked by then', async () => {
+		const { doc, close } = await openNote();
+		const change = elsewhere(headFirst);
+		text(doc.ydoc).insert(9, ' Typed.');
+		await close();
+		await arrive('note', note, { locked_at: new Date().toISOString(), locked_by: 'ben' });
+		await arriveTyped(change);
+		const had = rows().length;
+		notesIn(ws).follow();
+		await vi.waitFor(async () => expect((await kept()).map((k) => k[1])).toEqual([' Typed.']));
+		expect(rows()).toHaveLength(had);
+	});
 });
 
 describe('words on a note that lose their place', () => {

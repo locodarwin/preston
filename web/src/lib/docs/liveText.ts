@@ -26,9 +26,10 @@
 //
 // And a block that breaks the editor's rules would be deleted with its words (fitting.ts).
 import Collaboration from '@tiptap/extension-collaboration';
-import { ySyncPluginKey } from '@tiptap/y-tiptap';
+import { ySyncPluginKey, type ProsemirrorBinding } from '@tiptap/y-tiptap';
 import { Plugin } from '@tiptap/pm/state';
 import * as Y from 'yjs';
+import { recordMoves } from '../livetext/moves';
 import { keepFitting } from './fitting';
 import { writingBy } from './undo';
 
@@ -53,6 +54,13 @@ export const LiveText = Collaboration.extend({
 			const frag = ySyncPluginKey.getState(view.state)!.type as Y.XmlFragment;
 			// Before the editor looks, at first and at each change.
 			const stop = keepFitting(frag, view.state.schema, (origin) => origin === ySyncPluginKey);
+			const { binding } = ySyncPluginKey.getState(view.state) as { binding: ProsemirrorBinding };
+			const write = binding._prosemirrorChanged.bind(binding);
+			binding._prosemirrorChanged = (...now) =>
+				binding.doc.transact((tr) => {
+					write(...now);
+					recordMoves(frag, tr);
+				}, ySyncPluginKey);
 			const own = made.call(sync, view);
 			return {
 				...own,

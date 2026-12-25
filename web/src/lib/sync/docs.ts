@@ -17,8 +17,9 @@ import { engine } from './engine.svelte';
 import { keepTyping } from '../recovered/keep';
 import { docRows, fromBase64, merged, putIn, toBase64, type DocRow } from './docRows';
 import { docKey, FRAGMENT } from './liveBody';
-import { receive, type Dropped } from './lost';
+import { receive, type Dropped, type Ours } from './lost';
 import { Steady } from './openTexts';
+import { seeTo, type Left } from '../livetext/follow';
 import type { Row } from './replica.svelte';
 
 export { editable, FRAGMENT } from './liveBody';
@@ -26,6 +27,11 @@ export { fromBase64, toBase64 } from './docRows';
 
 /** Marks updates that came from rows, so they are not sent back. */
 export const FROM_ROWS = Symbol('rows');
+
+/** Marks what is written to keep words with their line, which is nobody's typing. */
+const MOVED = Symbol('moved');
+/** How long somebody has to see to their own words before another device does, in milliseconds. */
+const OTHERS_AFTER = 20_000;
 
 export class LiveDoc {
 	readonly ydoc = new Y.Doc();
@@ -70,7 +76,7 @@ export class LiveDoc {
 			this.#pending.push(update);
 			// The Markdown view writes through a copy, which has a client of its own.
 			for (const { id } of Y.decodeUpdate(update).structs) this.clients.add(id.client);
-			this.onchange?.(true);
+			this.onchange?.(origin !== MOVED);
 			this.#saving.typed();
 		});
 		if (typeof window !== 'undefined') {
@@ -102,10 +108,43 @@ export class LiveDoc {
 		const ours = dropped.filter((d) => this.clients.has(d.client));
 		if (ours.length) this.onlost?.(ours);
 	}
+	/** What moves with a line that someone else has written again is sent, and is nobody's typing. */
+	#ours: Ours = {
+		is: (client) => this.clients.has(client),
+		send: (update) => {
+			for (const { id } of Y.decodeUpdate(update).structs) this.clients.add(id.client);
+			this.#pending.push(update);
+			this.#saving.typed();
+		},
+		leave: (left) => {
+			if (!this.tends || (!left.fresh.length && !left.strays.length)) return;
+			this.#left.push(left);
+			this.#seeing ??= setTimeout(
+				() => this.seeToOthers(),
+				OTHERS_AFTER + Math.random() * OTHERS_AFTER
+			);
+		}
+	};
+	/** Whether words of people who are away are seen to here: in an editor that may write. */
+	tends = false;
+	#left: Left[] = [];
+	#seeing: ReturnType<typeof setTimeout> | undefined;
+	/** Keeps the words of others with their line where they haven't themselves (livetext/follow.ts). */
+	seeToOthers() {
+		clearTimeout(this.#seeing);
+		this.#seeing = undefined;
+		const left = this.#left;
+		this.#left = [];
+		if (left.length && !this.#closed) this.ydoc.transact(() => seeTo(this.fragment, left), MOVED);
+	}
+	/** Puts in what kept our words with their line while the note was closed. */
+	moved(update: Uint8Array) {
+		Y.applyUpdate(this.ydoc, update, MOVED);
+	}
 	#receive(rows: DocRow[]): Dropped[] {
 		const update = merged(rows);
 		try {
-			return update ? receive(this.ydoc, update, FROM_ROWS) : [];
+			return update ? receive(this.ydoc, update, FROM_ROWS, this.#ours) : [];
 		} catch (err) {
 			console.warn('Preston: the rows of a document could not be read together:', err);
 			putIn(this.ydoc, rows, FROM_ROWS);
@@ -182,6 +221,7 @@ export class LiveDoc {
 			window.removeEventListener('pagehide', this.#leaving);
 			document.removeEventListener('visibilitychange', this.#leaving);
 		}
+		clearTimeout(this.#seeing);
 		await this.flush();
 		this.#closed = true;
 		this.ydoc.destroy();

@@ -14,6 +14,7 @@
 import * as Y from 'yjs';
 import { tryWaiting } from './docRows';
 import { FRAGMENT } from './liveBody';
+import { following, type Followed, type Left } from '../livetext/follow';
 
 export interface Dropped {
 	/** Names the words by their first character, the same on every device. */
@@ -140,17 +141,64 @@ function gone(doc: Y.Doc, client: number, clock: number): boolean {
 	return structs[Y.findIndexSS(structs, clock)].deleted;
 }
 
+/** Whose letters go along when the lines they are in are written again elsewhere, and where that is sent. */
+export interface Ours {
+	is: (client: number) => boolean;
+	/** Takes the edits that moved them, to be sent as any other. */
+	send: (update: Uint8Array) => void;
+	/** Takes what other people have to see to. */
+	leave?: (left: Left) => void;
+}
+
+/** Puts an update in, and has our letters in it follow what it moved (livetext/follow.ts). */
+function putIn(doc: Y.Doc, update: Uint8Array, origin: unknown, ours?: Ours) {
+	if (!ours) {
+		Y.applyUpdate(doc, update, origin);
+		return null;
+	}
+	const out: { followed: Followed | null } = { followed: null };
+	let theirs: Uint8Array | undefined;
+	const send = (all: Uint8Array) => {
+		if (out.followed?.isAny && theirs) ours.send(Y.diffUpdate(all, theirs));
+	};
+	doc.on('update', send);
+	try {
+		// In one, so that no one sees the words gone in between, and what they were is still known.
+		doc.transact((tr) => {
+			const follow = following(doc.getXmlFragment(FRAGMENT), ours.is);
+			Y.applyUpdate(doc, update, origin);
+			theirs = Y.encodeStateVector(doc);
+			// Yjs remembers places in a text, and forgets them only once all is over.
+			for (const type of tr.changed.keys())
+				(type as unknown as { _searchMarker: unknown[] | null })._searchMarker?.splice(0);
+			try {
+				out.followed = follow(tr, Y.decodeUpdate(update));
+			} catch (err) {
+				console.warn('Preston: words could not go along with their line:', err);
+				// What was written by then is to go out all the same.
+				out.followed = { isMoved: () => false, isAny: true, left: { fresh: [], strays: [] } };
+			}
+			// It takes a new name for this document if what came seems to be written by it.
+			if (out.followed?.isAny) tr.local = true;
+		}, origin);
+	} finally {
+		doc.off('update', send);
+	}
+	if (out.followed) ours.leave?.(out.followed.left);
+	return out.followed;
+}
+
 /**
  * Applies an update from elsewhere to a note's document, under the
  * source's own origin, and returns the words that were dropped by it.
  */
-export function receive(doc: Y.Doc, update: Uint8Array, origin: unknown): Dropped[] {
+export function receive(doc: Y.Doc, update: Uint8Array, origin: unknown, ours?: Ours): Dropped[] {
 	const known = Y.decodeStateVector(Y.encodeStateVector(doc));
 	const { structs, ds } = Y.decodeUpdate(update);
 	const says = ds.clients as unknown as Named;
 
 	// Already here, inside something the update deletes, and not named by it.
-	const here: Dropped[] = [];
+	const here: ((isGone: (l: Letter) => boolean) => Dropped[])[] = [];
 	let typist: ReturnType<typeof typists> | undefined;
 	const seen = new Set<string>();
 	for (const [client, ranges] of says) {
@@ -169,14 +217,18 @@ export function receive(doc: Y.Doc, update: Uint8Array, origin: unknown): Droppe
 					if (seen.has(name)) continue;
 					seen.add(name);
 					typist ??= typists(doc);
-					here.push(...passages(text, (l) => !isNamed(says, l.client, l.clock), false, typist));
+					const by = typist;
+					here.push((isGone) =>
+						passages(text, (l) => !isNamed(says, l.client, l.clock) && isGone(l), false, by)
+					);
 				}
 			}
 		}
 	}
 
 	tryWaiting(doc);
-	Y.applyUpdate(doc, update, origin);
+	const followed = putIn(doc, update, origin, ours);
+	const isGone = (l: { client: number; clock: number }) => !followed?.isMoved(l);
 
 	// New here, and deleted as it landed. Whoever typed it and then deleted it
 	// themselves meant to, and the update names it.
@@ -188,10 +240,11 @@ export function receive(doc: Y.Doc, update: Uint8Array, origin: unknown): Droppe
 		for (let i = 0; i < s.content.str.length; i++) {
 			const at = clock + i;
 			if (at < from || isNamed(says, client, at) || !gone(doc, client, at)) continue;
+			if (!isGone({ client, clock: at })) continue;
 			arrived.add({ client, clock: at, char: s.content.str[i] });
 		}
 	}
-	return [...here, ...arrived.passages()].filter((d) => d.text.trim());
+	return [...here.flatMap((of) => of(isGone)), ...arrived.passages()].filter((d) => d.text.trim());
 }
 
 /**

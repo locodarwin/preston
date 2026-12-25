@@ -9,6 +9,7 @@
 // share whole words or nothing, and typing is written where it was typed.
 import { Mark, type Node as PNode } from '@tiptap/pm/model';
 import * as Y from 'yjs';
+import { recordMoves } from './moves';
 import { hunks, marksOf, readBlock, readNodes, type Drawn, type Hunk } from './ytext';
 
 /** Where a change put its text, as places in what holds it now. */
@@ -34,6 +35,17 @@ export function writeText(
 	now: PNode,
 	drawn: ReadonlyMap<Y.XmlElement, PNode[]> = new Map(),
 	change: Change | null = null
+) {
+	frag.doc!.transact((tr) => {
+		write(frag, now, drawn, change);
+		recordMoves(frag, tr);
+	});
+}
+function write(
+	frag: Y.XmlFragment,
+	now: PNode,
+	drawn: ReadonlyMap<Y.XmlElement, PNode[]>,
+	change: Change | null
 ) {
 	const parts = partsOf(frag);
 	const { schema } = now.type;

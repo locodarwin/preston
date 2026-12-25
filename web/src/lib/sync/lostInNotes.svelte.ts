@@ -18,7 +18,10 @@ import {
 } from './written';
 import { local, type Written } from './db';
 import { isFrom } from './deviceClock';
-import { docRows, putIn, type DocRow } from './docRows';
+import { isLocked } from '../noteLock';
+import { mayEdit } from '../subnotebookRole';
+import { uuid } from '../uuid';
+import { docRows, putIn, toBase64, type DocRow } from './docRows';
 import type { LiveDoc } from './docs';
 import { engine } from './engine.svelte';
 import type { Dropped } from './lost';
@@ -94,11 +97,24 @@ class NotesIn {
 		const rows = this.#rows(note);
 		const seen = new Set(record.rows);
 		if (rows.every((r) => seen.has(r.id))) return;
-		const dropped = lostSince(record, rows);
 		const doc = this.open.get(note);
+		const send = (update: Uint8Array) => {
+			if (doc) return doc.moved(update);
+			const id = uuid();
+			for (const { id } of Y.decodeUpdate(update).structs) record.clients.push(id.client);
+			this.sent(note, id);
+			const fields = { note_id: note, data: toBase64(update), deleted_at: null };
+			void engine.mutate(this.ws, 'note_update', id, fields, { undoable: false });
+		};
+		const dropped = lostSince(record, rows, doc || this.#mayWrite(note) ? send : undefined);
 		if (doc) this.record(doc);
-		else this.recordRows(note, rows);
+		else this.recordRows(note);
 		lose(this.ws, note, dropped, 'text-removed');
+	}
+
+	#mayWrite(id: string): boolean {
+		const note = engine.replica(this.ws)?.note(id);
+		return !!note && !note.deletedAt && !isLocked(note) && mayEdit(this.ws, note.subnotebookId);
 	}
 
 	/** Records a note that is open as it is now, unless it is no longer here. */
@@ -201,6 +217,7 @@ export function watchNote(ws: string, doc: LiveDoc): (refused?: boolean) => void
 	let ready = false;
 	let closed = false;
 	notes.open.set(id, doc);
+	doc.tends = true;
 	const record = () => {
 		clearTimeout(timer);
 		timer = undefined;

@@ -10,6 +10,7 @@ import type { JSONContent } from '@tiptap/core';
 import { Fragment, type Node, type Schema } from '@tiptap/pm/model';
 import { Transform } from '@tiptap/pm/transform';
 import * as Y from 'yjs';
+import { gainedBy } from '../livetext/follow';
 import { writeText } from '../livetext/write';
 import { placeIn as byWords } from '../mergeWords';
 import { FRAGMENT } from '../sync/liveBody';
@@ -58,7 +59,8 @@ export class MarkdownCopy {
 			}
 		});
 		// The origin the editor's own typing has, so that Undo takes it back.
-		Y.applyUpdate(this.note, Y.encodeStateAsUpdate(this.#copy, before), ySyncPluginKey);
+		const update = gainedBy(note, before, this.note.getXmlFragment(FRAGMENT));
+		Y.applyUpdate(this.note, update, ySyncPluginKey);
 	}
 
 	destroy() {

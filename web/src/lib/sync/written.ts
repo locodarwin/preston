@@ -19,14 +19,22 @@ function documentOf(update: Uint8Array | null): Y.Doc {
 	return doc;
 }
 
-/** The words of ours that the rows since a record was made took away. */
-export function lostSince(record: Written, rows: DocRow[]): Dropped[] {
+/**
+ * The words of ours that the rows since a record was made took away. Those whose line was
+ * written again elsewhere go along, if `send` is there to take the edit that does it.
+ */
+export function lostSince(
+	record: Written,
+	rows: DocRow[],
+	send?: (update: Uint8Array) => void
+): Dropped[] {
 	const seen = new Set(record.rows);
 	const update = merged(rows.filter((r) => !seen.has(r.id)));
 	if (!update) return [];
 	const doc = documentOf(record.state);
 	const ours = new Set(record.clients);
-	const lost = receive(doc, update, null).filter((d) => ours.has(d.client));
+	const follow = send && { is: (client: number) => ours.has(client), send };
+	const lost = receive(doc, update, null, follow).filter((d) => ours.has(d.client));
 	doc.destroy();
 	return lost;
 }

@@ -6,6 +6,7 @@ import * as Y from 'yjs';
 import { docExtensions } from '../docs/extensions';
 import { random } from '../random';
 import { FRAGMENT } from '../sync/liveBody';
+import { movesOf } from './moves';
 import { lineEdits, writeText } from './write';
 import { readText } from './ytext';
 
@@ -51,6 +52,14 @@ const says = (doc: Y.Doc) => {
 	const s = read(doc);
 	return s.textBetween(0, s.content.size, '|', '\n');
 };
+
+/** What a document has noted of its letters, alone. */
+function notesOf(doc: Y.Doc): Y.Doc {
+	const out = new Y.Doc();
+	const all = out.getMap('notes');
+	movesOf(fragOf(doc)).forEach((move, key) => out.transact(() => void all.set(key, move)));
+	return out;
+}
 
 describe('writing a text', () => {
 	/** A text of anything the editor holds, by chance. */
@@ -181,6 +190,7 @@ describe('writing a text', () => {
 		];
 		const docs = ways.map(() => docOf(of(p('Start.'))));
 		docs.forEach((d, i) => d.on('update', (u: Uint8Array) => (sizes[i] += u.length)));
+		let cuts = 0;
 		const lines = ['Start.'];
 		// Mostly words put in and lines cut in two, now and then joined or taken out.
 		for (let i = 0; i < 1500; i++) {
@@ -191,6 +201,7 @@ describe('writing a text', () => {
 			if (what < 0.8)
 				words.splice(w, 0, ['the', 'tide', 'went', 'over', 'there'][Math.floor(r() * 5)]);
 			lines[at] = words.join(' ');
+			if (what > 0.8 && what < 0.95) cuts++;
 			if (what > 0.8 && what < 0.9)
 				lines.splice(at, 1, words.slice(0, w).join(' '), words.slice(w).join(' '));
 			else if (what > 0.9 && what < 0.95 && at) lines.splice(at - 1, 2, lines[at - 1] + lines[at]);
@@ -200,6 +211,11 @@ describe('writing a text', () => {
 		}
 		expect(says(docs[0])).toBe(says(docs[1]));
 		const whole = docs.map((d) => Y.encodeStateAsUpdate(d).length);
+		// Which letter went where, that the usual binding notes only from an editor (moves.ts).
+		const notes = Y.encodeStateAsUpdate(notesOf(docs[0])).length;
+		expect(notes / cuts).toBeLessThan(600);
+		sizes[0] -= notes;
+		whole[0] -= notes;
 		console.info('updates in bytes, ours and the usual:', sizes, 'whole:', whole);
 		expect(sizes[0]).toBeLessThan(sizes[1] * 1.15);
 		expect(whole[0]).toBeLessThan(whole[1] * 1.15);
