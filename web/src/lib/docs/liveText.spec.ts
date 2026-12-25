@@ -6,7 +6,7 @@
 // by copying. Letters of that line can then be there twice, or in another order. None may
 // be gone, nowhere else in the note may change, and both must see the same. An Enter
 // anywhere while the two texts are still there writes that line again, and can double it too.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { writeText } from '../livetext/write';
 import { receive, type Ours } from '../sync/lost';
@@ -272,6 +272,7 @@ describe.each(ATOMS)('as one puts %s in a line', (_, content) => {
 });
 
 describe('the editor and the live document', () => {
+	afterEach(() => void vi.restoreAllMocks());
 	it('put what comes from elsewhere where it is, with a table in the note whose rows are not even', () => {
 		const { a, b, pass } = two(0);
 		const cell = (text: string) => ({ type: 'tableCell', content: [p(text)] });
@@ -294,6 +295,38 @@ describe('the editor and the live document', () => {
 		pass(1);
 		expect(a.text()).toMatch(/^xHarbor at low tide\none\ntwo\nthree\n\nEnd$/);
 		expect(b.editor.getJSON()).toEqual(a.editor.getJSON());
+	});
+
+	it('agree though a note on where letters went is damaged', () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const letter = { client: 1, clock: 5 };
+		const to = { ...letter, type: null };
+		for (const damaged of [
+			null,
+			'x',
+			{ seen: [] },
+			{ seen: [], transfers: [null] },
+			{ seen: [], transfers: [{ target: to }] },
+			{ seen: [null], transfers: [{ source: { ...letter, length: 1 }, target: to }] },
+			{ seen: [[1, 9]], transfers: [{ source: { ...letter, length: 1e12 }, target: to }] }
+		]) {
+			const { a, b, pass } = two(0);
+			a.type('Low tide');
+			pass(1);
+			// Where movesOf in livetext/moves.ts has them.
+			a.doc.getMap('__tiptap_position_migrations:root:default').set('7:0', damaged);
+			pass(1);
+			b.editor.commands.setTextSelection(4);
+			b.press('Enter');
+			pass(1);
+			a.editor.commands.setTextSelection(1);
+			a.type('x');
+			pass(1);
+			for (const h of [a, b]) expect(h.text(), JSON.stringify(damaged)).toBe('xLow\n tide');
+			b.undo.undo();
+			pass(1);
+			for (const h of [a, b]) expect(h.text().replace(/\n/g, '')).toBe('xLow tide');
+		}
 	});
 
 	it('agree on an empty note, where each begins a line of their own', () => {

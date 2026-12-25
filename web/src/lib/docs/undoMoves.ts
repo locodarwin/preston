@@ -1,6 +1,7 @@
 // Which letters are one and the same, for undo. The editor does not move a line it makes a
 // list or cuts in two: it writes its words again elsewhere and deletes the old ones.
 import * as Y from 'yjs';
+import { isMove } from '../livetext/moves';
 import { cutOf } from './letters';
 
 export type Step = Y.UndoManager['undoStack'][number];
@@ -19,6 +20,13 @@ interface Move {
 	seen: [client: number, clock: number][];
 	transfers: Transfer[];
 }
+const notedAt = (moves: Y.Map<Move>, key: string): Transfer[] => {
+	const move: unknown = moves.get(key);
+	return isMove(move) ? move.transfers : [];
+};
+/** How many letters a note is about: never more than there are. */
+const lengthOf = (store: Y.Doc['store'], { client, clock, length }: Transfer['source']) =>
+	Math.min(length, Y.getState(store, client) - clock);
 export interface Letter {
 	client: number;
 	clock: number;
@@ -61,10 +69,12 @@ export class Copies {
 			}
 			if (to) this.#join(from, to, length);
 		};
-		movesOf(frag).forEach(({ transfers, seen }) => {
-			const written = new Map(seen);
-			for (const { source, target } of transfers)
-				if (!source.boundary) move(source, target, source.length, written);
+		const { store } = frag.doc!;
+		movesOf(frag).forEach((noted) => {
+			if (!isMove(noted)) return;
+			const written = new Map(noted.seen);
+			for (const { source, target } of noted.transfers)
+				if (!source.boundary) move(source, target, lengthOf(store, source), written);
 		});
 		for (const x of unnoted.get(frag) ?? []) move(x.from, x.to, x.length, x.seen);
 		for (const structs of frag.doc!.store.clients.values())
@@ -312,9 +322,9 @@ export function noteMoves(frag: Y.XmlFragment, tr: Y.Transaction, isOwn: boolean
 	const known = new Set<string>();
 	const moves = movesOf(frag);
 	for (const key of tr.changed.get(moves as never) ?? [])
-		for (const { source, target } of (key !== null && moves.get(key)?.transfers) || [])
+		for (const { source, target } of (key !== null && notedAt(moves, key)) || [])
 			if (target && !source.boundary)
-				for (let i = 0; i < source.length; i++) {
+				for (let i = 0, n = lengthOf(tr.doc.store, source); i < n; i++) {
 					known.add(`${source.client}:${source.clock + i}`);
 					known.add(`${target.client}:${target.clock + i}`);
 				}

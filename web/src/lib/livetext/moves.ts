@@ -45,6 +45,21 @@ export const movesOf = (frag: Y.XmlFragment): Y.Map<Move> =>
 		`__tiptap_position_migrations:${frag._item ? `item:${frag._item.id.client}:${frag._item.id.clock}` : `root:${Y.findRootTypeKey(frag)}`}`
 	);
 
+const isPlace = (x: unknown): x is Letter =>
+	[(x as Letter)?.client, (x as Letter)?.clock].every((n) => Number.isSafeInteger(n) && n >= 0);
+const isTransfer = ({ source, target }: Transfer) =>
+	isPlace(source) && Number.isSafeInteger(source.length) && (!target || isPlace(target));
+/** Whether a note can be read. A damaged one, or one from elsewhere, may say anything. */
+export const isMove = (move: unknown): move is Move => {
+	const { transfers, seen } = (move ?? {}) as Partial<Move>;
+	return (
+		Array.isArray(transfers) &&
+		Array.isArray(seen) &&
+		seen.every((x) => Array.isArray(x)) &&
+		transfers.every((x) => !!x && isTransfer(x))
+	);
+};
+
 /** Whether whoever made a change had this letter by then. */
 export const hasSeen = (move: Move, { client, clock }: Letter) =>
 	move.seen.some(([c, n]) => c === client && n > clock);
@@ -130,7 +145,7 @@ export class Moves {
 		this.#store.forEach((move, key) => {
 			if (this.#read.has(key)) return;
 			this.#read.add(key);
-			if (!Array.isArray(move?.transfers) || !Array.isArray(move.seen)) return;
+			if (!isMove(move)) return;
 			fresh.push(move);
 			this.#all.push(move);
 			for (const { source, target } of move.transfers) {

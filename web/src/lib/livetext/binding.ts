@@ -183,7 +183,12 @@ export function takeOver(of: ProsemirrorBinding, view: EditorView): Ties {
 			else if (selection.empty && !then && !isUndoRedoOperation && selection.$from.depth)
 				if (isGone(binding.beforeTransactionSelection))
 					at = tr.mapping.map(selection.$from.after(1));
-			select(tr, then ?? binding.beforeTransactionSelection);
+			try {
+				select(tr, then ?? binding.beforeTransactionSelection);
+			} catch (err) {
+				// It reads the notes on where letters went, and one of those may be damaged.
+				console.warn('Preston: the cursor could not be put where it was:', err);
+			}
 			tr.setMeta(ySyncPluginKey, { isChangeOrigin: true, isUndoRedoOperation });
 			if (binding.beforeTransactionSelection !== null && binding._isLocalCursorInView())
 				tr.scrollIntoView();
