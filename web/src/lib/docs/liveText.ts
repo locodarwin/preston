@@ -23,7 +23,7 @@ import { takeOver, type Ties } from '../livetext/binding';
 import { keepFitting } from './fitting';
 import { writingBy } from './undo';
 
-/** Undo itself, which notes where letters went (undo.ts): the library would note all the note ever lost. */
+/** Undo itself, which notes where letters went (undo.ts): Tiptap would note all the note ever lost. */
 const take =
 	(way: 'undo' | 'redo') =>
 	() =>

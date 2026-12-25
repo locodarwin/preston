@@ -7,7 +7,7 @@
 // be gone, nowhere else in the note may change, and both must see the same. An Enter
 // anywhere while the two texts are still there writes that line again, and can double it too.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { undo as libraryUndo } from '@tiptap/y-tiptap';
+import { undo as tiptapUndo } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
 import { writeText } from '../livetext/write';
 import { receive, type Ours } from '../sync/lost';
@@ -384,7 +384,7 @@ describe('the editor and the live document', () => {
 
 	it.each([
 		['this version', (h: Headless) => h.press('Mod-z')],
-		['one from before it', (h: Headless) => libraryUndo(h.editor.state)]
+		['one from before it', (h: Headless) => tiptapUndo(h.editor.state)]
 	])(
 		'lose no line to an Undo in %s while someone else writes, in a note with a history',
 		(_, undo) => {

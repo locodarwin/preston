@@ -179,7 +179,7 @@ export class Moves {
 		return fresh;
 	}
 	/**
-	 * Whether a note tells again what others had told by then. The library's Undo, in older
+	 * Whether a note tells again what others had told by then. Tiptap's Undo, in older
 	 * versions, says of every letter that ever went that it went just now: whoever writes at
 	 * the same time would have whole lines follow.
 	 */
