@@ -9,6 +9,7 @@
 // share whole words or nothing, and typing is written where it was typed.
 import { Mark, type Node as PNode } from '@tiptap/pm/model';
 import * as Y from 'yjs';
+import { isHalved, isInside } from '../docs/letters';
 import { recordMoves, type Went } from './moves';
 import { hunks, marksOf, readBlock, readNodes, type Drawn, type Hunk } from './ytext';
 
@@ -504,6 +505,9 @@ const CLOSES = /[\p{Pe}\p{Pf}>.,;:!?]/u;
 /** How likely it is that words were put in, or taken out, at a place in a text. */
 function breakAt(text: string, at: number): number {
 	if (at === 0 || at === text.length) return 4;
+	// Never inside an emoji, or between a letter and its accent.
+	if (isHalved(text, at)) return -2;
+	if (isInside(text, at)) return -1;
 	const [before, after] = [text[at - 1], text[at]];
 	if (/\s/.test(before + after)) return 3;
 	if (LETTER.test(before) && LETTER.test(after)) return 0;

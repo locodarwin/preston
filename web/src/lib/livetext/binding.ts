@@ -23,7 +23,7 @@ import {
 	type RelativeSelection
 } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
-import type { Went } from './moves';
+import { Moves, type Went } from './moves';
 import { knownOf, writeText, type Change } from './write';
 import { blocksOf, editText, readBlock, type Drawn } from './ytext';
 
@@ -38,8 +38,14 @@ type Binding = Omit<
 	_forceRerender: () => void;
 };
 
-/** Takes over from a binding before it has a view. Returns what hears of each change in the editor. */
-export function takeOver(of: ProsemirrorBinding, view: EditorView): (tr: Transaction) => void {
+export interface Ties {
+	/** Hears of each change in the editor. */
+	heard: (tr: Transaction) => void;
+	/** Gives the cursor a line of its own again, before it is typed in, if somebody took that away. */
+	settle: (text?: string) => boolean;
+}
+/** Takes over from a binding before it has a view. */
+export function takeOver(of: ProsemirrorBinding, view: EditorView): Ties {
 	const binding = of as unknown as Binding;
 	const { type: frag, doc, mapping } = binding;
 	const { schema } = view.state;
@@ -48,6 +54,27 @@ export function takeOver(of: ProsemirrorBinding, view: EditorView): (tr: Transac
 	/** Where was typed since the document was last written. */
 	let change: Change | null = null;
 	let went: Went | undefined;
+
+	/**
+	 * Where the line was that the cursor stood in, when somebody took it away whole. The cursor
+	 * is at the end of what is beside it since, and what is typed next is no part of that.
+	 */
+	let lost: { at: number; selection: Selection } | null = null;
+	/** Whether the line a cursor is in has gone, and nothing says where to. */
+	const isGone = (was: RelativeSelection | null): boolean => {
+		const id = was?.type === 'text' ? (was.anchor?.item ?? was.anchor?.type) : null;
+		if (!id || id.clock >= Y.getState(doc.store, id.client)) return false;
+		let item: Y.Item | null = Y.getItem(doc.store, id);
+		if (!(item instanceof Y.Item)) return true;
+		const moves = Moves.of(frag);
+		if (moves.home(id)) return false;
+		for (; item; item = (item.parent as Y.AbstractType<unknown>)._item) {
+			if (!(item.content instanceof Y.ContentType)) continue;
+			if (moves.lineHome(item.id)) return false;
+			if (item.content.type instanceof Y.XmlElement) return item.deleted;
+		}
+		return false;
+	};
 
 	/** Tells where each block is, for cursors. */
 	const map = (el: Y.XmlElement, node: PNode) => {
@@ -125,6 +152,7 @@ export function takeOver(of: ProsemirrorBinding, view: EditorView): (tr: Transac
 		const { snapshot, prevSnapshot } = ySyncPluginKey.getState(view.state)!;
 		if (!events.length || snapshot != null || prevSnapshot != null)
 			return binding.renderSnapshot(snapshot, prevSnapshot);
+		const { selection } = view.state;
 		const { origin } = transaction;
 		const isUndoRedoOperation = origin instanceof Y.UndoManager;
 		const then = isUndoRedoOperation
@@ -141,11 +169,17 @@ export function takeOver(of: ProsemirrorBinding, view: EditorView): (tr: Transac
 				mapping.delete(type as unknown as Y.XmlElement);
 			}
 			const tr = draw((el) => dirty.has(el));
+			let at: number | null = null;
+			if (lost?.selection.eq(selection)) at = tr.mapping.map(lost.at);
+			else if (selection.empty && !then && !isUndoRedoOperation && selection.$from.depth)
+				if (isGone(binding.beforeTransactionSelection))
+					at = tr.mapping.map(selection.$from.after(1));
 			select(tr, then ?? binding.beforeTransactionSelection);
 			tr.setMeta(ySyncPluginKey, { isChangeOrigin: true, isUndoRedoOperation });
 			if (binding.beforeTransactionSelection !== null && binding._isLocalCursorInView())
 				tr.scrollIntoView();
 			view.dispatch(tr);
+			lost = at === null ? null : { at, selection: view.state.selection };
 		});
 	};
 	binding._observeFunction = (events, tr) =>
@@ -181,7 +215,19 @@ export function takeOver(of: ProsemirrorBinding, view: EditorView): (tr: Transac
 		tr.setSelection(TextSelection.between(tr.doc.resolve(from), tr.doc.resolve(to)));
 	}
 
-	return (tr) => {
+	const settle = (text = '') => {
+		const { state } = view;
+		const at = lost;
+		lost = null;
+		if (!at || !state.selection.eq(at.selection) || at.at > state.doc.content.size) return false;
+		const line = schema.nodes.paragraph.create(null, text ? schema.text(text) : null);
+		if (state.doc.resolve(at.at).depth) return false;
+		const tr = state.tr.insert(at.at, line);
+		tr.setSelection(TextSelection.create(tr.doc, at.at + 1 + text.length));
+		view.dispatch(tr.scrollIntoView());
+		return true;
+	};
+	const heard = (tr: Transaction) => {
 		went ??= { before: tr.before, mapping: new Mapping() };
 		went.mapping.appendMapping(tr.mapping);
 		for (const map of tr.mapping.maps) {
@@ -193,4 +239,5 @@ export function takeOver(of: ProsemirrorBinding, view: EditorView): (tr: Transac
 			});
 		}
 	};
+	return { heard, settle };
 }

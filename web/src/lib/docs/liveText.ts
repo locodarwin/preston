@@ -17,9 +17,9 @@
 // And a block that breaks the editor's rules would be deleted with its words (fitting.ts).
 import Collaboration from '@tiptap/extension-collaboration';
 import { ySyncPluginKey, type ProsemirrorBinding } from '@tiptap/y-tiptap';
-import { Plugin, type Transaction } from '@tiptap/pm/state';
+import { Plugin } from '@tiptap/pm/state';
 import * as Y from 'yjs';
-import { takeOver } from '../livetext/binding';
+import { takeOver, type Ties } from '../livetext/binding';
 import { keepFitting } from './fitting';
 import { writingBy } from './undo';
 
@@ -30,13 +30,13 @@ export const LiveText = Collaboration.extend({
 		const made = sync.spec.view!;
 		const undo = (this.options.yUndoOptions as { undoManager?: Y.UndoManager } | undefined)
 			?.undoManager;
-		let typedIn: ((tr: Transaction) => void) | undefined;
+		let ties: Ties | undefined;
 		sync.spec.view = (view) => {
 			const frag = ySyncPluginKey.getState(view.state)!.type as Y.XmlFragment;
 			// Before the editor looks, at first and at each change.
 			const stop = keepFitting(frag, view.state.schema, (origin) => origin === ySyncPluginKey);
 			const { binding } = ySyncPluginKey.getState(view.state) as { binding: ProsemirrorBinding };
-			typedIn = takeOver(binding, view);
+			ties = takeOver(binding, view);
 			const own = made.call(sync, view);
 			return {
 				...own,
@@ -56,7 +56,7 @@ export const LiveText = Collaboration.extend({
 		state.apply = (tr, was, before, now) => {
 			const next = () => apply.call(sync, tr, was, before, now);
 			if (!tr.docChanged || tr.getMeta(ySyncPluginKey)) return next();
-			typedIn?.(tr);
+			ties?.heard(tr);
 			const { binding } = was as { binding: { prosemirrorView: unknown } };
 			// With no view to look after it notes nothing of its own: that is done as the line is
 			// written (livetext/moves.ts).
@@ -69,12 +69,19 @@ export const LiveText = Collaboration.extend({
 			}
 		};
 		const shown = new Plugin({
+			props: {
+				handleTextInput: (_view, _from, _to, text) => !!ties?.settle(text),
+				handlePaste: () => {
+					ties?.settle();
+					return false;
+				}
+			},
 			// Not to refuse any: the one place where every change is seen before Tiptap acts on it.
 			filterTransaction: (tr) => {
 				if (tr.getMeta(ySyncPluginKey)) tr.setMeta('preventClearDocument', true);
 				return true;
 			}
 		});
-		return [...plugins, shown];
+		return [shown, ...plugins];
 	}
 });

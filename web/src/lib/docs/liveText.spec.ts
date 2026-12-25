@@ -300,4 +300,46 @@ describe('the editor and the live document', () => {
 		expect(b.editor.getJSON()).toEqual(a.editor.getJSON());
 		expect(b.editor.getJSON().content![0].type).toBe('bulletList');
 	});
+
+	it('give what is typed next a line of its own when somebody took the line away', () => {
+		const { a, b, pass } = two(0);
+		a.editor.commands.setContent({
+			type: 'doc',
+			content: [p('Opening words'), p('four'), p('End')]
+		});
+		pass(1);
+		b.editor.commands.setTextSelection(20);
+		b.type(' five');
+		pass(1);
+		a.editor.view.dispatch(a.editor.state.tr.delete(15, 26));
+		pass(1);
+		expect(b.text()).toBe('Opening words\nEnd');
+		b.type('5 six');
+		pass(1);
+		expect(b.text()).toBe('Opening words\n5 six\nEnd');
+		expect(a.text()).toBe(b.text());
+	});
+
+	it('leave the cursor in the line it is in when that becomes another, or it was put elsewhere', () => {
+		const { a, b, pass } = two(0);
+		a.editor.commands.setContent({
+			type: 'doc',
+			content: [p('Opening words'), p('four'), p('End')]
+		});
+		pass(1);
+		b.editor.commands.setTextSelection(20);
+		a.editor.commands.setTextSelection(17);
+		a.editor.commands.toggleHeading({ level: 2 });
+		pass(1);
+		b.type('teen');
+		pass(1);
+		expect(b.text()).toBe('Opening words\nfourteen\nEnd');
+		a.editor.view.dispatch(a.editor.state.tr.delete(15, 25));
+		pass(1);
+		b.editor.commands.setTextSelection(1);
+		b.type('My ');
+		pass(1);
+		expect(b.text()).toBe('My Opening words\nEnd');
+		expect(a.text()).toBe(b.text());
+	});
 });
