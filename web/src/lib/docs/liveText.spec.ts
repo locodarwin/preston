@@ -272,6 +272,30 @@ describe.each(ATOMS)('as one puts %s in a line', (_, content) => {
 });
 
 describe('the editor and the live document', () => {
+	it('put what comes from elsewhere where it is, with a table in the note whose rows are not even', () => {
+		const { a, b, pass } = two(0);
+		const cell = (text: string) => ({ type: 'tableCell', content: [p(text)] });
+		const rows = [[cell('one'), cell('two')], [cell('three')]];
+		const table = {
+			type: 'table',
+			content: rows.map((content) => ({ type: 'tableRow', content }))
+		};
+		const note = { type: 'doc', content: [p('Harbor'), table, p('End')] };
+		const frag = a.doc.getXmlFragment('default');
+		// Two who add a row and a column at once leave one like it.
+		a.doc.transact(() => writeText(frag, a.editor.schema.nodeFromJSON(note)), 'server');
+		pass(1);
+		const text = (frag.get(0) as Y.XmlElement).get(0) as Y.XmlText;
+		a.doc.transact(() => text.insert(6, ' at low tide'), 'server');
+		pass(1);
+		for (const h of [a, b]) expect(h.text()).toMatch(/^Harbor at low tide\none\n/);
+		b.editor.commands.setTextSelection(1);
+		b.type('x');
+		pass(1);
+		expect(a.text()).toMatch(/^xHarbor at low tide\none\ntwo\nthree\n\nEnd$/);
+		expect(b.editor.getJSON()).toEqual(a.editor.getJSON());
+	});
+
 	it('agree on an empty note, where each begins a line of their own', () => {
 		for (const lag of [0, 1, 3, 100]) {
 			const { a, b, pass } = two(lag);

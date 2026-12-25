@@ -131,8 +131,17 @@ export function takeOver(of: ProsemirrorBinding, view: EditorView): Ties {
 
 	const draw = (dirty: (el: Y.XmlElement) => boolean) => {
 		const tr = binding._tr;
-		const next = editText(tr, 0, tr.doc, drawn, frag, dirty, schema);
-		show(next.drawn);
+		// The editor may have changed what was drawn in it: it fills a table's short row, and says
+		// so only with the next key. The places are those of what it has now.
+		let at = 0;
+		const has = drawn.map((d) => ({
+			el: d.el,
+			nodes: d.nodes.map((n) => tr.doc.maybeChild(at++) ?? n)
+		}));
+		const next = editText(tr, 0, tr.doc, has, frag, dirty, schema);
+		// Of what it did itself, the document knows nothing yet.
+		const was = new Map(has.map((d, i) => [d, drawn[i]]));
+		show(next.drawn.map((d) => was.get(d) ?? d));
 		change = null;
 		went = undefined;
 		return tr;
