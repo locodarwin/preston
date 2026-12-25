@@ -651,7 +651,7 @@ func (c *runChange) without(e *entity, f *field, r *row) (json.RawMessage, bool,
 		if err != nil {
 			return nil, false, err
 		}
-		out, _, err := mergedList(f, now, mine, c.became[f.name], 0)
+		out, _, err := mergedList(f, now, mine, c.became[f.name], 0, nil, Op{}, time.Time{})
 		return rawOf(out), err == nil, nil
 	}
 	if e.name != "note" || f.name != "body" {

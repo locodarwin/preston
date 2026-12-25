@@ -47,7 +47,12 @@ export function changed(before: Shape, after: Shape): Change | null {
 			((now.style ??= {}) as Record<string, unknown>)[k] = style1[k] ?? null;
 		}
 	if (!Object.keys(now).length) return null;
-	return { before: { id: after.id, set: was }, after: { id: after.id, set: now } };
+	const { id } = after;
+	if (now.text === undefined) return { before: { id, set: was }, after: { id, set: now } };
+	return {
+		before: { id, set: was, from: after.text },
+		after: { id, set: now, from: before.text }
+	};
 }
 
 /** A style with a change made to it. What the change doesn't name stays, known here or not. */

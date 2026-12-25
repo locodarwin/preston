@@ -47,7 +47,10 @@ export const LISTS: Partial<Record<Entity, string[]>> = {
 /** Fields with words of which two people may each write their own (Op.was): `words` in entities.go. */
 const WORDS: Partial<Record<Entity, string[]>> = {
 	subnotebook: ['name', 'description'],
-	note: ['title']
+	note: ['title'],
+	note_template: ['name', 'body'],
+	note_drawing: ['name'],
+	drawing_shape: ['text']
 };
 /** Whether a field of a row is one: of a note's fields, those with text. */
 export const isWords = (entity: Entity, name: string, values: Values): boolean =>

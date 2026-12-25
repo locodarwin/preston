@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { madeFrom, mergeWords, placeIn, showIn } from './mergeWords';
+import { madeFrom, mergeWords, placeIn, showIn, type Stretch } from './mergeWords';
 
 it.each([
 	['Harbor', 'Harbor plans', 'Harbor', 'Harbor plans'],
@@ -17,6 +17,27 @@ it.each([
 ])('of %j, %j here and %j elsewhere make %j', (before, mine, theirs, both) => {
 	expect(mergeWords(before, mine, theirs)).toBe(both);
 });
+
+it.each([
+	['Harbor tall', 'Harbor tall ships', 'Harbor tall deep', [6, 11], 'Harbor tall ships deep'],
+	['Harbor tall', 'Harbor tall ships', 'Harbor tall deep', undefined, 'Harbor tall deep ships'],
+	[
+		'Harbor in plans',
+		'Harbor in tplans',
+		'Harbor in tall plans',
+		[7, 10],
+		'Harbor in t tall plans'
+	],
+	['Harbor plans', 'Harbor tplans', 'Harbor dplans', [0, 0], 'Harbor d tplans'],
+	['mud', 'muddy', '', undefined, 'muddy'],
+	['Dry.', 'Dry, sandy.', 'Dry. Sun.', undefined, 'Dry, sandy. Sun.'],
+	['red reds', 'red', 'red 🙂s', [0, 3], 'red 🙂s']
+] as [string, string, string, Stretch | undefined, string][])(
+	'of %j, %j here and %j elsewhere, with %j typed here, make %j',
+	(before, mine, theirs, own, both) => {
+		expect(mergeWords(before, mine, theirs, own)).toBe(both);
+	}
+);
 
 it('has every word that either wrote, once', () => {
 	let seed = 7;

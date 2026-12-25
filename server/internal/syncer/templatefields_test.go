@@ -12,6 +12,49 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
+// Of two who give a field of a template other names while apart the newest stays, whichever
+// the server hears of last, and who removes the older one does not take the newer along.
+func TestTheNewestNameOfATemplatesFieldStays(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		at := func(s int) string { return hlcAt(time.Now().Add(time.Duration(s)*time.Second), "a") }
+		id := uuid.NewString()
+		w.all("owner", op("note_template", id, at(-59), map[string]any{"name": "Plant", "sort_key": "a0", "fields": list{tf("f", "Soil"), tf("g", "Sun")}}))
+		change := func(s int, was, is list) {
+			t.Helper()
+			o := op("note_template", id, at(s), map[string]any{"fields": is})
+			o.Was = fields(map[string]any{"fields": was})
+			w.all("owner", o)
+		}
+		has := func(what string, want list) {
+			t.Helper()
+			if got := w.sees("owner")[id]["fields"]; string(mustJSON(t, got)) != string(mustJSON(t, want)) {
+				t.Errorf("%s: %s, want %s", what, mustJSON(t, got), mustJSON(t, want))
+			}
+		}
+		f, g := tf("f", "Soil"), tf("g", "Sun")
+		change(-10, list{f, g}, list{tf("f", "Ground"), g})
+		change(-5, list{f, g}, list{f, tf("g", "Light")})
+		change(-20, list{f, g}, list{tf("f", "Earth"), g})
+		has("an older name heard of later", list{tf("f", "Ground"), tf("g", "Light")})
+		change(-19, list{tf("f", "Earth"), g}, list{g})
+		has("the older one removed", list{tf("f", "Ground"), tf("g", "Light")})
+		change(-8, list{f, g}, list{tf("f", "Dirt"), g})
+		has("a newer name heard of later, while another field was changed since", list{tf("f", "Dirt"), tf("g", "Light")})
+		change(-4, list{tf("f", "Dirt"), g}, list{tf("f", "Dirt and stones"), g})
+		change(-3, list{tf("f", "Dirt"), g}, list{tf("f", "Old Dirt"), g})
+		has("words of two in one name", list{tf("f", "Old Dirt and stones"), tf("g", "Light")})
+		row, _ := w.snapshotOf("owner", "note_template", id)
+		for name := range row.Clocks {
+			if strings.Contains(name, "/") {
+				t.Errorf("a device hears of the clock %s", name)
+			}
+		}
+		change(-2, list{tf("f", "Old Dirt and stones"), tf("g", "Light")}, list{tf("g", "Light")})
+		has("removed as it is called now", list{tf("g", "Light")})
+	})
+}
+
 // Two devices give a note the same template while apart, so both make its fields, with
 // nothing in them. What one of them has typed there stays, whichever is heard of first.
 // Here a is the device that writes, and b the one that makes the field last.

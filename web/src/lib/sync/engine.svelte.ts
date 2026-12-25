@@ -22,7 +22,7 @@ import { DEFAULTS, LISTS, SYNC_SCHEMA, type Entity, type Values } from './entiti
 import { deviceClock, instead, rightNow } from './deviceClock';
 import type { Made } from './hlc';
 import { sayNoRoom } from './noRoom';
-import { goesFor, onePush, PUSH_BATCH, upgrade, wholeWords } from './outbox';
+import { goesFor, goesOnFrom, onePush, PUSH_BATCH, upgrade, wholeWords } from './outbox';
 import { settled as allSettled } from './settled';
 import { follow } from './follow';
 import { forgetFiles, forgetFilesBut, forgetNoteFiles } from '../fileCache';
@@ -95,6 +95,8 @@ export interface EditOptions {
 	starts?: boolean;
 	/** What this is a change to, where that is not what the field holds now (Op.was). */
 	from?: Values;
+	/** What of those words was typed here last (Op.own), by where it is in `from`. */
+	own?: Op['own'];
 }
 
 type Staged = ReturnType<Replica['prepare']>;
@@ -132,6 +134,16 @@ const LOOKS_AGAIN = 1000;
 
 /** Whether something was done. */
 const SAID = [() => true, () => false] as const;
+
+/** A stretch of a text as the server counts it, in whole letters, where it is stored as `now`. */
+export function lettersIn(
+	from: string,
+	own: [number, number],
+	now = from.trim()
+): [number, number] {
+	const lead = from === now ? 0 : from.length - from.trimStart().length;
+	return own.map((at) => [...now.slice(0, Math.max(0, at - lead))].length) as [number, number];
+}
 
 /** What this page has taken in and IndexedDB has not. */
 interface Owed {
@@ -1109,11 +1121,11 @@ class SyncEngine {
 		const waits = over ? this.#queue.find((w) => w.ops.some((op) => op.opId === over)) : undefined;
 		const before = waits?.ops.find((op) => op.opId === over);
 		const later = staged[0].op;
-		const own = later.was;
+		const own = later.was && { was: later.was, own: later.own };
 		const isOnItsWay =
 			!!before && (this.#going.has(before.opId) || this.#beingPut.has(before.opId));
 		const isGone = !own || (!!before && !isOnItsWay && goesFor(later, before));
-		if (isGone && own) later.was = before!.was;
+		if (isGone && own) goesOnFrom(later, before!);
 		const entry: Writing & { by: string } = {
 			key: staged[0].op.opId,
 			ws,
@@ -1132,7 +1144,7 @@ class SyncEngine {
 		const isBeforeKept = !journal.onPage().some((e) => e.key === waits?.key);
 		const takesOver = isGone && (kept || (!!own && !isBeforeKept));
 		if (over && takesOver) this.#unqueue(ws, [over]);
-		else if (isGone && own) later.was = own;
+		else if (isGone && own) goesOnFrom(later, own);
 		// And for what that one went for, which may be in the outbox by now.
 		if (own && takesOver && waits?.over) entry.over = waits.over;
 		const written = this.#writeQueue();
@@ -1183,7 +1195,14 @@ class SyncEngine {
 				const isNow =
 					typeof from === 'string' && typeof now === 'string' && from.trim() === now.trim();
 				if (from != null && !isNow) staged.op.was![k] = from;
+				const own = opts.own?.[k];
+				if (own && typeof from === 'string')
+					(staged.op.own ??= {})[k] = lettersIn(from, own, isNow ? (now as string) : from);
 			}
+			// Of a part of a list, as the server counts them already.
+			const parts = Object.entries(opts.own ?? {}).filter(([k]) => k.includes('/'));
+			if (staged.op.was && parts.length)
+				staged.op.own = { ...staged.op.own, ...Object.fromEntries(parts) };
 			const together = this.#gathering?.ws === ws ? this.#gathering : null;
 			if (opts.undoable !== false && together?.undoable !== false) {
 				// A field that came after this device's copy was made is as every row has it at
@@ -1368,7 +1387,7 @@ class SyncEngine {
 		const isSent = before.sent || this.#going.has(over);
 		if (later.was && (isSent || !goesFor(later, before.op))) return 0;
 		await local.outbox.delete(before.n!);
-		if (later.was) later.was = before.op.was;
+		if (later.was) goesOnFrom(later, before.op);
 		return 1;
 	}
 
@@ -1626,6 +1645,8 @@ class SyncEngine {
 		// Edits on their way into IndexedDB go too.
 		await this.#edits;
 		const run = async () => {
+			// Another window may have sent what was made here just before.
+			noteSent();
 			// What a write that failed left out.
 			for (const [ws, owed] of [...this.#owed]) if (!owed.whole) await this.#storeOrLater(ws);
 			// The window that sent them until now may have closed before it told of these.
@@ -1796,6 +1817,7 @@ class SyncEngine {
 		}
 		const made = ops as Op[];
 		const sent = made.map((op) => this.#clock.asSent(op));
+		noteSent();
 		const { results } = await this.#send(ws, sent);
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this push
 		const redated = new Map<string, string>();
@@ -2687,4 +2709,7 @@ function clocksOf(op: Op): Record<string, string> {
 }
 
 export const engine = new SyncEngine();
+/** Notes that all that was made here until now is on its way. */
+const noteSent = () => (allSettled.sent = [...(allSettled.sent ?? []).slice(-31), Date.now()]);
 allSettled.wait = () => engine.settled();
+allSettled.sent = [];

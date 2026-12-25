@@ -12,6 +12,7 @@
 	import { drawingOf } from '../../drawingRows';
 	import { part } from '../../part';
 	import { saveBlob } from '../../pictureAddress';
+	import { loseWords } from '../../recovered/lose';
 	import {
 		opened,
 		renameDrawing,
@@ -104,6 +105,7 @@
 			const put = await uploadImages(ws, noteId, files, true);
 			return put.length === files.length ? put.map((p) => p.id) : null;
 		},
+		lost: (text) => loseWords({ ws, note: noteId, key: uuid(), text, why: 'shape-removed' }),
 		saveFile: (name, blob) => saveBlob(blob, name),
 		announce,
 		fail: (words) => void toasts.error(words),
@@ -113,7 +115,11 @@
 	onMount(() => dialog?.showModal());
 
 	const name = $derived(drawing?.name ?? '');
-	const nameDraft = new Draft((typed) => void renameDrawing(ws, id, typed, { typing: true }));
+	const nameDraft = new Draft(
+		(name, from, own) =>
+			void renameDrawing(ws, id, name, { typing: true, from: { name: from }, own: { name: own } }),
+		{ short: true }
+	);
 	$effect(() => {
 		const stored = name;
 		untrack(() => nameDraft.follow(stored));

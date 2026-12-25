@@ -64,6 +64,9 @@ type Op struct {
 	// Was is what the lists and the words among Fields were where the op was made (lists.go,
 	// words.go).
 	Was map[string]json.RawMessage `json:"was,omitempty"`
+	// Own is, of each of those words, where what was typed there last begins and
+	// ends, in letters.
+	Own map[string][2]int `json:"own,omitempty"`
 	// Restore says this row of a document puts back what a text said before,
 	// and is not typing: it does not join the version that someone's typing is
 	// making in the history, which stays as the text was until now.
@@ -991,7 +994,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			if e.name == "note" && name == "tags" && op.Fields["template_id"] != nil {
 				most = maxTags // the template is taken whether or not all of its tags fit
 			}
-			merged, left, err := mergedList(f, r.values[name], val, was, most)
+			merged, left, err := mergedList(f, r.values[name], val, was, most, r.clocks, op, now)
 			if err != nil {
 				return refuse(apperr.Invalid, name, "%s: %v", name, err)
 			}
@@ -1005,13 +1008,18 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			// As the op has it, it is set as any field is, below. Else the device that sent
 			// it is to take what came of it.
 			if !newer || !sameList(merged, val) {
+				setParts(r.clocks, name, r.values[name], merged, op.HLC)
 				r.clocks[name] = max(clock, r.clocks[name])
 				correct(r, previous, op, name, merged, &accepted, &news)
 				continue
 			}
 		}
 		if was, given := op.Was[name]; given && r.exists {
-			merged, ok := mergedWords(wordsIn(e, f, r), f, r.values[name], val, was)
+			var own *[2]int
+			if at, typed := op.Own[name]; typed {
+				own = &at
+			}
+			merged, ok := mergedWords(wordsIn(e, f, r), f, r.values[name], val, was, own)
 			newer := isNewer(op.HLC, r.clocks[name], now)
 			switch {
 			case ok && merged == r.values[name] && !newer:
@@ -1032,6 +1040,9 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			return refuse(apperr.Invalid, name, "%s cannot be changed after it is set.", name)
 		case !isNewer(hlc, r.clocks[name], now):
 			continue
+		}
+		if f.list {
+			setParts(r.clocks, name, r.values[name], val, clock)
 		}
 		r.values[name] = val
 		r.clocks[name] = clock
