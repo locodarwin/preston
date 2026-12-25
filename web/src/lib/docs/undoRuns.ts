@@ -300,10 +300,24 @@ interface Person {
 	/** What each step they can undo, and do again, put in and took out. */
 	undo: Change[];
 	redo: Change[];
+	/** The texts and boxes changed by what they do now. */
+	changes: Set<Y.AbstractType<unknown>>;
+	/** When somebody else last changed each, and when a step of their own was last passed over. */
+	heard: WeakMap<Y.AbstractType<unknown>, number>;
+	passed: number;
 }
 interface Change {
 	in: Set<string>;
 	out: Set<string>;
+	/** The lines it changed, when it changed nothing but words in them, and when it was made. */
+	lines?: Y.AbstractType<unknown>[];
+	at?: number;
+	/**
+	 * All there was when what it took out last went, and when what it put in did. Nothing
+	 * is known of what the editor tidies up.
+	 */
+	was?: string;
+	is?: string;
 }
 const lettersOf = (h: Headless) => Letters.in(h.editor.state.doc.textContent);
 const said = (h: Headless) => h.doc.getXmlFragment('default').toString();
@@ -313,34 +327,80 @@ const less = (a: Iterable<string>, b: Iterable<string>) => {
 };
 
 /**
- * Two people in one note, who each hear at once of what the other does. Nobody's undo
+ * People in one note, who each hear at once of what the others do. Nobody's undo
  * may take or bring back anything but what their own step put in or took out; letters
- * keep their order; and both see the same.
+ * keep their order, and what comes back is where it was among them; all see the same; and
+ * a step is only passed over when somebody else has changed its lines since.
  */
 export function together(
 	seed: number,
 	steps: number,
 	/** Which of the things done to leave out, to find the least that goes wrong. */
 	without: ReadonlySet<number> = new Set(),
+	many = 2,
+	/**
+	 * Whether what comes back is to be where it was, among all that is there still. Not in
+	 * the few runs where words of both have gone and come back by turns, and nothing says which
+	 * of them was first.
+	 */
+	order = true,
 	withMore = false
 ): number {
 	let d = dice(seed);
 	const letters = new Letters();
 	const story: string[] = [];
-	const people: Person[] = [0, 1].map((i) => {
+	const people: Person[] = Array.from({ length: many }, (_, i) => {
 		const doc = new Y.Doc();
 		doc.clientID = 1 + i * 1000 + d.upTo(1000);
-		return { h: headless(doc), undo: [], redo: [] };
+		return {
+			h: headless(doc),
+			undo: [],
+			redo: [],
+			changes: new Set(),
+			heard: new WeakMap(),
+			passed: 0
+		};
 	});
-	const [a, b] = people.map((p) => p.h);
-	for (const [from, to] of [
-		[a, b],
-		[b, a]
-	])
-		from.doc.on('update', (u: Uint8Array, origin: unknown) => {
-			if (origin !== 'heard') Y.applyUpdate(to.doc, u, 'heard');
+	/** Counts all that happens, to know what came after what. */
+	let at = 0;
+	for (const p of people)
+		p.h.doc.on('afterTransaction', (tr: Y.Transaction) => {
+			at++;
+			for (const type of tr.changed.keys())
+				if (tr.origin === 'heard') p.heard.set(type as Y.AbstractType<unknown>, at);
+				else p.changes.add(type as Y.AbstractType<unknown>);
 		});
-	const broken = (what: string) => new Broken(seed, story, what);
+	/** The lines changed by what was just done, when nothing but words in them was. */
+	const wordsAlone = ({ changes }: Person) =>
+		[...changes].every((x) => x instanceof Y.XmlText) ? [...changes] : undefined;
+	/** Whether nobody else has been in the lines of a step, so that it has to go back. */
+	const isFree = (p: Person, step: Change, there: string, way: 'undo' | 'redo') => {
+		if (!step.lines || p.passed > step.at!) return false;
+		if (step.lines.some((x) => x._item!.deleted || (p.heard.get(x) ?? 0) > step.at!)) return false;
+		const [came, went] = way === 'undo' ? [step.out, step.in] : [step.in, step.out];
+		return [...came].some((x) => !there.includes(x)) || [...went].some((x) => there.includes(x));
+	};
+	const [a, ...others] = people.map((p) => p.h);
+	for (const { h: from } of people)
+		from.doc.on('update', (u: Uint8Array, origin: unknown) => {
+			if (origin === 'heard') return;
+			for (const { h: to } of people) if (to !== from) Y.applyUpdate(to.doc, u, 'heard');
+		});
+	// Two people who begin in one empty line at once each make a text in it, and the editor
+	// makes one of the two by copying: letters are there twice then, and undo has no part in it.
+	let copied = false;
+	const holdsTwo = (parent: Y.XmlFragment): boolean =>
+		parent
+			.toArray()
+			.some(
+				(x, i, all) =>
+					(x instanceof Y.XmlText && all[i + 1] instanceof Y.XmlText) ||
+					(x instanceof Y.XmlElement && holdsTwo(x))
+			);
+	for (const { h } of people)
+		h.doc.on('beforeObserverCalls', () => (copied ||= holdsTwo(h.doc.getXmlFragment('default'))));
+	const broken = (what: string) =>
+		new Broken(seed, story, copied ? `(a line held two texts) ${what}` : what);
 	let before = '';
 	let there = new Set<string>();
 	const check = () => {
@@ -352,8 +412,9 @@ export function together(
 			story.push(`${story.pop()!.split('  ')[0]}  ${a.doc.getXmlFragment('default')}`);
 		if (there.size !== text.length) throw broken(`a letter is there twice: ${text}`);
 		// An empty heading may show as an empty line on one side: the words are what counts.
-		if (a.text() !== b.text() || said(a) !== said(b))
-			throw broken(`they see two notes:\n${json(a)}\n${json(b)}`);
+		for (const b of others)
+			if (a.text() !== b.text() || said(a) !== said(b))
+				throw broken(`they see two notes:\n${json(a)}\n${json(b)}`);
 		if (!a.editor.state.doc.textContent.isWellFormed() || said(a).includes('\ufffd'))
 			throw broken('an emoji is broken');
 		if (Letters.in(said(a)) !== text) throw broken(`shown is not what is written: ${text}`);
@@ -370,20 +431,38 @@ export function together(
 		const steps = p.h.undo[`${way}Stack`].length;
 		while (from.length < steps) from.push({ in: new Set(), out: new Set() });
 		from.length = steps;
+		p.changes.clear();
 		p.h.press(way === 'undo' ? 'Mod-z' : 'Mod-y');
 		const now = check();
 		const left = p.h.undo[`${way}Stack`].length;
 		const taken = from.splice(left);
+		const isDone = p.h.undo[way === 'undo' ? 'redoStack' : 'undoStack'].length > to.length;
+		// The first of them alone: those under it were made before it, and count on it.
+		const passed = taken.length > (isDone ? 1 : 0) ? taken.at(-1) : undefined;
+		if (passed && isFree(p, passed, before, way))
+			throw broken(`${way} passed a step over that nobody had touched`);
+		if (passed) p.passed = ++at;
 		const change = {
 			in: new Set(taken.flatMap((s) => [...s[way === 'undo' ? 'out' : 'in']])),
 			out: new Set(taken.flatMap((s) => [...s[way === 'undo' ? 'in' : 'out']]))
 		};
 		const lost = less(less(before, now), change.out);
 		const come = less(less(now, before), change.in);
+		// What comes back is on the same side of all the others as it was. Where those have gone
+		// away and come back since, by turns, there is not always a way to tell.
+		const then = taken[0]?.[way === 'undo' ? 'was' : 'is'] ?? '';
+		const [had, has] = [new Set(then), new Set(now)];
+		const stood = [...then].filter((x) => has.has(x)).join('');
+		const stand = [...now].filter((x) => had.has(x)).join('');
 		if (lost.length) throw broken(`${way} took ${lost} too:\n${before}\n${now}`);
 		if (come.length) throw broken(`${way} brought ${come} too:\n${before}\n${now}`);
+		if (order && stood !== stand) throw broken(`${way} put it elsewhere:\n${stood}\n${stand}`);
 		// Those that came to nothing are gone: the one that did something can be turned back.
-		if (p.h.undo[way === 'undo' ? 'redoStack' : 'undoStack'].length > to.length) {
+		if (isDone) {
+			// It may be in another line than it was.
+			taken[0].lines = wordsAlone(p);
+			taken[0].at = at;
+			taken[0][way === 'undo' ? 'is' : 'was'] = before;
 			to.push(taken[0]);
 			// The editor tidies a table left without a cell, in a step of its own.
 			while (p.h.undo[way === 'undo' ? 'redoStack' : 'undoStack'].length > to.length)
@@ -394,7 +473,7 @@ export function together(
 		// Each from dice of its own, so that leaving one out leaves the others as they are.
 		d = dice(seed * 1000 + i);
 		if (without.has(i)) continue;
-		const who = d.upTo(2);
+		const who = d.upTo(many);
 		const p = people[who];
 		const what = d.upTo(100);
 		if (what < 14 && p.undo.length) {
@@ -406,17 +485,21 @@ export function together(
 		} else {
 			p.h.undo.stopCapturing();
 			const before = check();
+			p.changes.clear();
 			story.push(`${who} ${act(p.h, d, letters, withMore)}`);
 			const now = check();
 			if (p.h.undo.redoStack.length) continue;
 			p.redo = [];
 			const last = { in: new Set(less(now, before)), out: new Set(less(before, now)) };
 			const n = p.h.undo.undoStack.length;
+			const isOne = n === p.undo.length + 1;
 			while (p.undo.length < n) p.undo.push({ in: new Set(), out: new Set() });
+			if (isOne) [p.undo[n - 1].lines, p.undo[n - 1].at] = [wordsAlone(p), at];
 			// Which of two steps in one key did it is not told apart: either may.
 			for (const s of p.undo.slice(-2)) {
 				for (const x of last.in) s.in.add(x);
 				for (const x of last.out) s.out.add(x);
+				[s.was, s.is] = [s.was ?? before, now];
 			}
 		}
 	}

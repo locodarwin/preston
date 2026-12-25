@@ -139,7 +139,8 @@ func (s *Service) DuplicateNote(ctx context.Context, userID, notebookID, noteID,
 		if sortKey == "" {
 			var last string
 			if err := tx.QueryRowContext(ctx, rebind(d.Dialect, "SELECT COALESCE(MAX(sort_key), '') FROM notes WHERE notebook_id = ? AND deleted_at IS NULL"+
-				" AND COALESCE(subnotebook_id, '') = COALESCE(?, '') AND COALESCE(parent_id, '') = COALESCE(?, '')"), notebookID, top.values["subnotebook_id"], top.values["parent_id"]).Scan(&last); err != nil {
+				" AND COALESCE(subnotebook_id, '') = COALESCE(?, '') AND COALESCE(unfiled_by, '') = COALESCE(?, '') AND COALESCE(parent_id, '') = COALESCE(?, '')"),
+				notebookID, top.values["subnotebook_id"], top.values["unfiled_by"], top.values["parent_id"]).Scan(&last); err != nil {
 				return err
 			}
 			if sortKey, err = keyAfter(last); err != nil {

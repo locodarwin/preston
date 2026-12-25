@@ -77,7 +77,9 @@
 </p>
 <p>
 	To invite someone to a notebook, open Settings, People, enter their email address and choose a
-	role. My Notebook can't be shared.
+	role. It says there what they will see. They get the link by email. If this Preston sends no
+	email, you get the link there instead, to give to them yourself: they make their account with it.
+	My Notebook can't be shared, nor can a subnotebook in it.
 </p>
 
 <h2 id="archiving" tabindex="-1">Archiving a subnotebook</h2>

@@ -88,8 +88,11 @@ export function writeShapes(
 	drawingId: string,
 	edits: Edit[]
 ): Promise<void> {
-	const set = (id: string, values: Values) =>
-		void engine.mutate(ws, 'drawing_shape', id, values, { undoable: false });
+	const set = (id: string, values: Values, from?: string) =>
+		void engine.mutate(ws, 'drawing_shape', id, values, {
+			undoable: false,
+			from: from === undefined ? undefined : { text: from }
+		});
 	const styleNow = (id: string) => {
 		const style = engine.replica(ws)?.get('drawing_shape', id)?.values.style;
 		return style && typeof style === 'object' && !Array.isArray(style)
@@ -107,7 +110,7 @@ export function writeShapes(
 					const values = columnsOf(rest);
 					// Of its style only what changed: the rest may be someone else's, or a newer app's.
 					if (style) values.style = restyled(styleNow(e.id), style as StyleChange);
-					set(e.id, values);
+					set(e.id, values, e.from);
 				} else set(e.id, { deleted_at: e.gone ? rightNow() : null });
 			}
 		},

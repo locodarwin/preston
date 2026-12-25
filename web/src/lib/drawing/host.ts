@@ -15,7 +15,13 @@ export type Fields = Partial<Omit<Shape, 'id' | 'kind' | 'style'>> & { style?: S
  */
 export type Edit = { id: string } & (
 	| { shape: Shape; set?: undefined; gone?: undefined }
-	| { set: Fields; shape?: undefined; gone?: undefined }
+	| {
+			set: Fields;
+			/** What the words were that `set.text` was made of: what else came to them since stays. */
+			from?: string;
+			shape?: undefined;
+			gone?: undefined;
+	  }
 	| { gone: boolean; shape?: undefined; set?: undefined }
 );
 
@@ -53,6 +59,9 @@ export interface DrawingHost {
 	pictureUrl(id: string): string;
 	/** Puts picture files with the drawing, and gives their IDs. It says so itself when it can't. */
 	addPictures(files: File[]): Promise<string[] | null>;
+
+	/** Takes words that were being typed in a shape which someone else deleted. */
+	lost(words: string): void;
 
 	/** Gives a file to the person. */
 	saveFile(name: string, blob: Blob): void;

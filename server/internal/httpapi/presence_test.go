@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -208,5 +209,53 @@ func TestAMoveEmptiesTheRoomOfWhoCannotFollow(t *testing.T) {
 		sayPresence(t, ctx, danas, w.ws, doc, 2, 2, `{"at":"let in"}`)
 		never(t, ctx, danas, `"at":"mine"`)
 		never(t, ctx, mine, `"at":"let in"`)
+	})
+}
+
+// Every way that someone stops seeing a note puts them out of its room at once: whoever
+// stays hears them go, and they hear and say no more there.
+func TestWhoLosesANoteLeavesItsRoom(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newTokenWorld(t, d)
+		resp, away := w.owner.do("POST", "/notebooks", map[string]string{"name": "Elsewhere"})
+		if resp.StatusCode != 201 {
+			t.Fatalf("another notebook = %d", resp.StatusCode)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		for i, way := range []struct {
+			name string
+			end  func(subnotebook, dana string) (method, path string, body any)
+		}{
+			{"made private", func(sub, _ string) (string, string, any) {
+				return "PUT", "/subnotebooks/" + sub + "/private", map[string]any{"private": true}
+			}},
+			{"taken to another notebook", func(sub, _ string) (string, string, any) {
+				return "PUT", "/subnotebooks/" + sub + "/notebook", map[string]any{"notebookId": away["id"]}
+			}},
+			{"made a guest", func(_, dana string) (string, string, any) {
+				return "PATCH", "/members/" + dana, map[string]any{"role": "guest"}
+			}},
+			{"taken out of the notebook", func(_, dana string) (string, string, any) { return "DELETE", "/members/" + dana, nil }},
+		} {
+			dana := w.s.join(t, w.owner, w.ws, "dana"+strconv.Itoa(i)+"@example.com", "Dana", "member")
+			sub := w.owner.subnotebook(w.ws, way.name)
+			doc := "note:" + w.owner.note(w.ws, sub, "Plan")
+			mine, theirs := socket(t, ctx, w.s, w.owner), socket(t, ctx, w.s, dana)
+			sayPresence(t, ctx, mine, w.ws, doc, 1, 1, `{}`)
+			sayPresence(t, ctx, theirs, w.ws, doc, 2, 1, `{}`)
+			presenceIn(t, ctx, mine, dana.userID())
+			method, path, body := way.end(sub, dana.userID())
+			if resp, out := w.owner.do(method, "/notebooks/"+w.ws+path, body); resp.StatusCode >= 300 {
+				t.Fatalf("%s = %d %v", way.name, resp.StatusCode, out)
+			}
+			if way.name != "taken to another notebook" { // where the owner's own device goes along
+				presenceIn(t, ctx, mine, "null")
+			}
+			sayPresence(t, ctx, theirs, w.ws, doc, 2, 2, `{"at":"let in"}`)
+			sayPresence(t, ctx, mine, w.ws, doc, 1, 2, `{"at":"mine"}`)
+			never(t, ctx, theirs, `"at":"mine"`)
+			never(t, ctx, mine, `"at":"let in"`)
+		}
 	})
 }

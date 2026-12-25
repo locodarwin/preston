@@ -17,7 +17,7 @@ import (
 
 // InviteToSubnotebook emails someone a link into a subnotebook. Someone who is in its
 // notebook already is given the role at once, and no invitation is made.
-func (s *Service) InviteToSubnotebook(ctx context.Context, inviter store.User, notebookID, subnotebookID, rawEmail string, role authz.SubnotebookRole) (*store.Invite, error) {
+func (s *Service) InviteToSubnotebook(ctx context.Context, inviter store.User, notebookID, subnotebookID, rawEmail string, role authz.SubnotebookRole) (*Invited, error) {
 	email, err := normalizeEmail(rawEmail)
 	if err != nil {
 		return nil, err

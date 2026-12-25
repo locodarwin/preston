@@ -11,6 +11,12 @@ export function deviceOwner(): string | null {
 	}
 }
 
+/**
+ * Whether the browser is someone else's by now than whom this tab runs for, which has yet
+ * to hear of it: the copy is theirs, and nothing more that this person may see goes in it.
+ */
+export const isAnothers = (user: string | null) => !!user && (deviceOwner() ?? user) !== user;
+
 // When this browser last asked for a sign-in link: one it asked for signs
 // in as it opens; any other asks first (the link page).
 const ASKED_KEY = 'preston.asked';

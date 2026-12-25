@@ -539,7 +539,7 @@
 	 * trash elsewhere: what was typed until then goes along with it, as its text does.
 	 */
 	const draft = new Draft(
-		(typed, from) => {
+		(typed, from, own) => {
 			const p = replica?.note(typedFor);
 			const title = typed.trim();
 			// A day not written in yet is made by its title too, also by one typed as it was left.
@@ -547,7 +547,11 @@
 			// What it is a change to may be on its way still, though the note is called this here.
 			const isNews = !!p && (title !== p.title || from.trim() !== title);
 			if (isNew || (p && isNews && !isLocked(p) && mayEdit(ws, p.subnotebookId)))
-				void setNoteTitle(ws, typedFor, typed, { typing: true, from: { title: from } });
+				void setNoteTitle(ws, typedFor, typed, {
+					typing: true,
+					from: { title: from },
+					own: { title: own }
+				});
 		},
 		{ title: true }
 	);

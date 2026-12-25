@@ -10,6 +10,8 @@ import type { JSONContent } from '@tiptap/core';
 import { Fragment, type Node, type Schema } from '@tiptap/pm/model';
 import { Transform } from '@tiptap/pm/transform';
 import * as Y from 'yjs';
+import { gainedBy } from '../livetext/follow';
+import { dropText } from '../livetext/moves';
 import { writeText } from '../livetext/write';
 import { placeIn as byWords } from '../mergeWords';
 import { FRAGMENT } from '../sync/liveBody';
@@ -47,18 +49,17 @@ export class MarkdownCopy {
 		const note = this.#copy.getXmlFragment(FRAGMENT);
 		this.#copy.transact((tr) => {
 			writeText(note, withEmptyEnd(doc, emptyAtEnd(note)));
-			// A text that was emptied beside a picture or a line break goes. Two who write in
-			// that line would have words of it twice, or lose some. What someone was typing in
-			// it just then goes to their Recovered text.
+			// A text that was emptied beside a picture or a line break goes: windows with an
+			// older version would have words of that line twice, or lose some.
 			for (const text of tr.changed.keys()) {
 				const line = text.parent;
 				if (!(text instanceof Y.XmlText) || text.length) continue;
-				if (line instanceof Y.XmlElement && line.length > 1)
-					line.delete(line.toArray().indexOf(text));
+				if (line instanceof Y.XmlElement && line.length > 1) dropText(note, text);
 			}
 		});
 		// The origin the editor's own typing has, so that Undo takes it back.
-		Y.applyUpdate(this.note, Y.encodeStateAsUpdate(this.#copy, before), ySyncPluginKey);
+		const update = gainedBy(note, before, this.note.getXmlFragment(FRAGMENT));
+		Y.applyUpdate(this.note, update, ySyncPluginKey);
 	}
 
 	destroy() {

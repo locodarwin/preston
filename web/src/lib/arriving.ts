@@ -1,10 +1,10 @@
 // What the app needs of signing out as it starts. All the rest is in signout.ts, which loads
 // once the page has settled, or as soon as it is needed.
 import { draftsOfOthers } from './sync/commentDrafts';
-import { leftUnsent, picturesHere } from './sync/db';
+import { hasRows, leftUnsent, picturesHere } from './sync/db';
 import { held, release } from './sync/held';
 import { answerOthers } from './otherWindows';
-import { deviceOwner, outlived, RESTORED_KEY, setOwner } from './owner';
+import { deviceOwner, RESTORED_KEY, setOwner } from './owner';
 import { insist } from './part';
 import { session } from './session.svelte';
 import { engine } from './sync/engine.svelte';
@@ -55,14 +55,18 @@ export function takeDevice(user: string) {
 }
 
 /**
- * Before the app starts for this person: a copy someone else left here goes first
+ * Before the app starts for this person: a copy someone else left here, or nobody's, goes first
  * (claimDevice in signout.ts), and what they wrote is kept for them. True if a copy went:
  * the page loads again, from nothing.
  */
 export async function claimDevice(user: string): Promise<boolean> {
 	let isTheirs = false;
 	await oneTab(async () => {
-		isTheirs = [null, user].includes(deviceOwner()) && !(await othersWrote(user));
+		const owner = deviceOwner();
+		isTheirs = [null, user].includes(owner) && !(await othersWrote(user));
+		// The owner is forgotten before the copy goes, and the page may have closed in between:
+		// a copy that is nobody's is not the next person's.
+		if (isTheirs && !owner) isTheirs = !(await hasRows());
 		if (isTheirs) takeDevice(user);
 	});
 	return isTheirs ? false : (await loadSignout()).claimDevice(user);
@@ -74,7 +78,7 @@ export async function claimDevice(user: string): Promise<boolean> {
  */
 export async function forgetEnded(): Promise<boolean> {
 	const user = deviceOwner();
-	if (!user || !outlived(session.noSession, user)) return false;
+	if (!session.noSession || (!user && !(await hasRows()))) return false;
 	return (await loadSignout()).forgetEnded();
 }
 

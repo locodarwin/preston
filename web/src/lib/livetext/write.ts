@@ -9,6 +9,8 @@
 // share whole words or nothing, and typing is written where it was typed.
 import { Mark, type Node as PNode } from '@tiptap/pm/model';
 import * as Y from 'yjs';
+import { isHalved, isInside } from '../docs/letters';
+import { recordMoves, type Went } from './moves';
 import { hunks, marksOf, readBlock, readNodes, type Drawn, type Hunk } from './ytext';
 
 /** Where a change put its text, as places in what holds it now. */
@@ -27,13 +29,26 @@ type Part = { at: number; length: number } & (
 
 /**
  * Writes a text, given as a node that holds its blocks. drawn is what the editor had for each
- * block that is still as it was then, which saves reading it, and change is where it was typed.
+ * block that is still as it was then, which saves reading it, change is where it was typed, and
+ * went how the editor came from what the document says to this.
  */
 export function writeText(
 	frag: Y.XmlFragment,
 	now: PNode,
 	drawn: ReadonlyMap<Y.XmlElement, PNode[]> = new Map(),
-	change: Change | null = null
+	change: Change | null = null,
+	went?: Went
+) {
+	frag.doc!.transact((tr) => {
+		write(frag, now, drawn, change);
+		recordMoves(frag, tr, now, went);
+	});
+}
+function write(
+	frag: Y.XmlFragment,
+	now: PNode,
+	drawn: ReadonlyMap<Y.XmlElement, PNode[]>,
+	change: Change | null
 ) {
 	const parts = partsOf(frag);
 	const { schema } = now.type;
@@ -237,8 +252,11 @@ function align(parts: Part[], children: Child[]): number[] {
 	const has = children.map(textOf);
 	// best[i][j]: the most that parts from i and children from j can have in common.
 	const best = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
+	// A line whose words are in another now, as in the heading made of it, is not the empty one
+	// beside that: whoever takes the change back would take that one away.
+	const goes = had.map((a) => !!a && has.some((b) => !!b && shared(a, b) * 2 > b.length));
 	const worth = (i: number, j: number) =>
-		fits(parts[i], children[j]) ? 1 + shared(had[i], has[j]) : -1;
+		fits(parts[i], children[j]) && (has[j] || !goes[i]) ? 1 + shared(had[i], has[j]) : -1;
 	for (let i = n - 1; i >= 0; i--)
 		for (let j = m - 1; j >= 0; j--) {
 			const w = worth(i, j);
@@ -487,6 +505,9 @@ const CLOSES = /[\p{Pe}\p{Pf}>.,;:!?]/u;
 /** How likely it is that words were put in, or taken out, at a place in a text. */
 function breakAt(text: string, at: number): number {
 	if (at === 0 || at === text.length) return 4;
+	// Never inside an emoji, or between a letter and its accent.
+	if (isHalved(text, at)) return -2;
+	if (isInside(text, at)) return -1;
 	const [before, after] = [text[at - 1], text[at]];
 	if (/\s/.test(before + after)) return 3;
 	if (LETTER.test(before) && LETTER.test(after)) return 0;

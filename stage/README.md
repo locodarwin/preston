@@ -16,8 +16,8 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 
 ## What to keep in mind for now
 
-- **For one person.** Keep real notes in it by yourself, on as many devices as you like. Two people changing the same line of a note at the same moment can still double or lose words there, so don't share a notebook with notes that matter yet. The same goes for typing in one note on two of your own devices at once.
-- **Reload every window after an update.** An old and a new version open side by side can get out of step.
+- **New in this build: more than one person.** Two people can write in one note, also in the same line, and on two devices of your own. It is new, so begin with a notebook made for trying it, and keep the notes that matter most out of a shared one for a few days.
+- **Reload every window after an update,** on everyone's devices. A window on the old version still writes the old way.
 - **Not in this test build:** the desktop app, which is built on its own.
 
 ## Things to try
@@ -38,7 +38,7 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 - **History.** Open a note's history and name a version, such as "Before the rewrite". Put one paragraph of an earlier version back, not the whole note. The newest versions of the notes opened last are there with no connection too.
 - **Export and import.** Export a notebook, a subnotebook or some notes as a .zip that reads without Preston, and import it into any notebook. Or export as web pages, Word or PDF. Import folders of Markdown (Obsidian vaults too), Word, HTML, Evernote, Google Keep, Notion, Joplin, DokuWiki, and pages from Mila.
 - **Bots, tokens and rules.** Settings: a bot has its own name, picture and tokens, and reaches only the places you tick. Take back all it did in one press. An MCP server is at /api/v1/mcp. Rules move, tag or pin a note by itself, such as one tagged #recipe.
-- **Ask your notes.** Needs the address of a language model (Settings, Admin, Language model), and each notebook turned on (Settings, Ask your notes). Then ask from search, find notes close in meaning, or summarize a long note. Off at first, and not yet tried with a real model.
+- **Ask your notes.** Needs the address of a language model (Settings, Admin, Language model), and each notebook turned on (Settings, Ask your notes). Then ask from search, find notes close in meaning, or summarize a long note. Off at first.
 - **Voice notes.** Record into a note from Insert, `/voice` or Quick note. Without a connection it is kept and sent later. It becomes text where the server has a speech server (Settings, Admin, Language model).
 - **Email to notes.** Where the server has a mailbox, make an address in Settings, Email to notes. What is sent there becomes a note in Unfiled.
 - **PIN lock.** Settings, Security: covers Preston after any number of minutes, or when asked. Off at first. It hides the app and doesn't encrypt.
@@ -54,7 +54,8 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 - **Close a window in mid-sentence.** Have Preston open in two windows, write in one with the network set to Offline there, and close it. The other sends the words within seconds.
 - **Sign in on a second device.** Open Preston in a private window or another browser, ask for an email link, and copy the link boxed in the terminal into that window. Then change things in one window and watch the other.
 - **Passkeys.** Settings, Security, Add a passkey; then sign out and sign in with it.
-- **Invite someone.** Make a second notebook (nobody can be invited to My Notebook), invite an address from its settings, and open the boxed invitation link in a private window. File a note there and see it arrive in the other window. What is in Unfiled must not.
+- **Write together.** With someone else in the same note, type in one line while they press Enter in it, make it a heading or sort the table it is in. Then undo: only your own words go.
+- **Invite someone.** Make a second notebook (nobody can be invited to My Notebook), and invite an address in its settings, People. Where no email goes out, copy the link you are shown there and open it in a private window. That person makes an account and adds a passkey. File a note there and see it arrive in the other window. What is in Unfiled must not.
 
 ## Options
 

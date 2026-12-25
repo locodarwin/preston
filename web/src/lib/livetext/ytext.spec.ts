@@ -5,6 +5,7 @@ import * as Y from 'yjs';
 import { docExtensions } from '../docs/extensions';
 import { random, write } from '../random';
 import { FRAGMENT } from '../sync/liveBody';
+import { writeText } from './write';
 import { blocksOf, editText, fromRelative, hunks, readText, toRelative } from './ytext';
 
 const schema = getSchema(docExtensions());
@@ -51,6 +52,28 @@ describe('editText', () => {
 		// A place after "three" goes along with it.
 		expect(tr.mapping.map(11)).toBe(12);
 		expect(tr.doc.child(1)).toBe(was.child(2));
+	});
+
+	it('draws a change to two places deep in one block, a fold in columns and a quote beside it', () => {
+		const p = (text = '') => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] });
+		const box = (type: string, ...content: object[]) => ({ type, content });
+		const title = { type: 'foldTitle' };
+		const columns = (...all: object[]) => box('columns', ...all.map((x) => box('column', x)));
+		const note = (last: string, ...quoted: object[]) => {
+			const inner = box('fold', title, columns(p(), p(last)));
+			const fold = box('fold', title, columns(p('Pier'), inner, box('blockquote', ...quoted)));
+			return schema.nodeFromJSON(box('doc', fold));
+		};
+		const doc = new Y.Doc();
+		const frag = doc.getXmlFragment(FRAGMENT);
+		writeText(frag, note('', p()));
+		const was = node(doc);
+		const drawn = blocksOf(frag).map((el, i) => ({ el, nodes: [was.child(i)] }));
+		const now = note('Rope', { type: 'heading', content: [{ type: 'text', text: 'Tide' }] }, p());
+		writeText(frag, now);
+		const { tr } = EditorState.create({ doc: was });
+		editText(tr, 0, was, drawn, frag, () => true, schema);
+		expect(tr.doc.toJSON()).toEqual(now.toJSON());
 	});
 });
 

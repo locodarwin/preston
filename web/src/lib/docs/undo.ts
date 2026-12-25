@@ -24,23 +24,25 @@
 // And Yjs knows nothing of what others have done since. Undoing a list somebody else has
 // written in, it would put the lines there twice, or take the other's words with the
 // list; a word deleted from a line since made a heading would come back in no line at
-// all. So a step is looked at first when others have changed the text since it was made
-// (undoLook.ts): what it brings back goes where its neighbors are now, and one that can
-// not be taken back without harm to what others wrote is passed over.
+// all. So where others have changed the lines of a step since it was made (undoLines.ts),
+// it is looked at first (undoLook.ts): what it brings back goes where its neighbors are now,
+// and one that can not be taken back without harm to what others wrote is passed over. With
+// its lines as they were, whatever became of the rest, a step goes back just as Yjs takes it.
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
+import { isHalved, textOf } from './letters';
+import { copyOf, isAfter, isEmptied, look, nearest, without, type Places } from './undoLook';
+import { Lines } from './undoLines';
 import {
-	copyOf,
-	holdsOthers,
-	isAfter,
-	isEmptied,
-	look,
-	moves,
-	nearest,
-	without,
-	type Places
-} from './undoLook';
-import { holderOf, noteMoves, type Ranges, type Step } from './undoMoves';
+	holderOf,
+	isShown,
+	noteBrought,
+	noteMoves,
+	stoodBefore,
+	type Ranges,
+	type Step,
+	type Stood
+} from './undoMoves';
 
 type Integrate = (this: Y.Item, tr: Y.Transaction, offset: number) => void;
 
@@ -122,6 +124,8 @@ function cutAlike(doc: Y.Doc, tr: Y.Transaction) {
 		const at = structs[Y.findIndexSS(structs, clock)];
 		// What is no longer kept is one piece, and stays one.
 		if (at.id.clock === clock || !(at instanceof Y.Item)) return false;
+		// The editor may have cut between emoji that are joined, and that is followed.
+		if (isHalved(textOf(at) ?? '', clock - at.id.clock)) return false;
 		Y.getItemCleanStart(tr, Y.createID(client, clock));
 		return true;
 	};
@@ -173,6 +177,28 @@ function whereNow(doc: Y.Doc, ds: Step['insertions']): typeof ds {
 	return now.clients.size ? Y.mergeDeleteSets([ds, now]) : ds;
 }
 
+/** The last copy there is of an item. */
+function latest(doc: Y.Doc, item: Y.Item): Y.Item {
+	while (item.redone) item = Y.getItem(doc.store, item.redone) as Y.Item;
+	return item;
+}
+/** Whether what a step would bring back has no place left to come back to. */
+function isHomeless(doc: Y.Doc, step: Step, item: Y.Item): boolean {
+	if (places.has(item)) return false;
+	if (!item.deleted || Y.isDeleted(step.insertions, item.id)) return false;
+	// Brought back once already, it is not again, though that is deleted or about to be.
+	if (item.redone) {
+		const now = latest(doc, item);
+		return now.deleted || Y.isDeleted(step.insertions, now.id);
+	}
+	for (let up = holderOf(item); up; up = holderOf(up)) {
+		up = latest(doc, up);
+		const comesBack = Y.isDeleted(step.deletions, up.id) && !Y.isDeleted(step.insertions, up.id);
+		if (up.deleted && !comesBack) return true;
+	}
+	return false;
+}
+
 /**
  * Whether a step would take text away and could not put back what it stood for,
  * since that was in a line someone else has deleted. A line cut in two is such a
@@ -197,26 +223,40 @@ function wouldLose(doc: Y.Doc, step: Step): boolean {
 		}
 		return false;
 	};
-	const latest = (item: Y.Item): Y.Item => {
-		while (item.redone) item = Y.getItem(doc.store, item.redone) as Y.Item;
-		return item;
-	};
-	const homeless = (item: Y.Item): boolean => {
-		if (places.has(item)) return false;
-		if (!item.deleted || Y.isDeleted(step.insertions, item.id)) return false;
-		// Brought back once already, it is not again, though that is deleted or about to be.
-		if (item.redone) {
-			const now = latest(item);
-			return now.deleted || Y.isDeleted(step.insertions, now.id);
-		}
-		for (let up = holderOf(item); up; up = holderOf(up)) {
-			up = latest(up);
-			const comesBack = Y.isDeleted(step.deletions, up.id) && !Y.isDeleted(step.insertions, up.id);
-			if (up.deleted && !comesBack) return true;
-		}
-		return false;
-	};
-	return some(step.deletions, homeless, true) && some(step.insertions, (item) => !item.deleted);
+	return (
+		some(step.deletions, (item) => isHomeless(doc, step, item), true) &&
+		some(step.insertions, (item) => !item.deleted)
+	);
+}
+
+/**
+ * Whether a step would bring a line back and take its words for that out of one that somebody
+ * has made of it since: they were put there by another undo, and the line would be torn.
+ */
+function wouldTear(tr: Y.Transaction, was: Step['insertions'], step: Step): boolean {
+	const { doc } = tr;
+	const lines = new Set<Y.Item | null>();
+	Y.iterateDeletedStructs(tr, was, (item) => {
+		if (!(item instanceof Y.Item) || !isShown(item)) return;
+		const line = holderOf(item);
+		lines.add(line && latest(doc, line));
+	});
+	let isElsewhere = false;
+	Y.iterateDeletedStructs(tr, step.insertions, (item) => {
+		if (!(item instanceof Y.Item) || !isShown(item) || item.deleted) return;
+		const line = holderOf(item);
+		isElsewhere ||= !!line && !Y.isDeleted(step.insertions, line.id) && !lines.has(line);
+	});
+	if (!isElsewhere) return false;
+	let brings = false;
+	Y.iterateDeletedStructs(tr, step.deletions, (item) => {
+		brings ||=
+			item instanceof Y.Item &&
+			item.deleted &&
+			item.content instanceof Y.ContentType &&
+			!isShown(item);
+	});
+	return brings;
 }
 
 /** Where the pieces of the step being taken go that do not go where they were. */
@@ -239,7 +279,7 @@ function lend(doc: Y.Doc, step: Step) {
 				(other.clients as unknown as Ranges).set(at.id.client, all);
 			}
 	}
-	if (other.clients.size) step.deletions = without(step.deletions, other);
+	if (other.clients.size) step.deletions = without(doc.store, step.deletions, other);
 }
 /**
  * What was brought back, and then deleted by somebody else and not kept. Yjs follows it to
@@ -267,6 +307,9 @@ function takeBack() {
 	returning = [];
 }
 
+/** How many lines a step remembers: those it took letters from last, and before that. */
+const LINES = 40;
+type Way = 'undo' | 'redo';
 /** The undo of one live text. Use this and never Y.UndoManager itself. */
 export function undoOf(
 	frag: Y.XmlFragment,
@@ -275,37 +318,80 @@ export function undoOf(
 	mend();
 	const um = new Y.UndoManager(frag, options);
 	managers.add(um);
-	// A step goes back exactly when nobody else has taken anything away since, or moved it,
-	// or written where it matters, and then it is not looked at.
-	let taken = 0;
-	let written = 0;
-	const since = new WeakMap<Step, { taken: number; written: number }>();
-	um.on('stack-item-added', ({ stackItem }) => since.set(stackItem, { taken, written }));
+	const lines = new Lines(frag);
+	/** How often others had changed anything when a step was made. */
+	const counts = new WeakMap<Step, number>();
+	/** How far each client had come when a step was made, or last added to. */
+	const states = new WeakMap<Step, Map<number, number>>();
+	/** The lines a step took letters from, as they were. */
+	const stood = new WeakMap<Step, Stood[]>();
+	let last: Step | null = null;
+	/** And those of the step that is being taken back, or done again, as another. */
+	let from: Stood[] = [];
+	const made = ({ stackItem }: { stackItem: Step }) => {
+		last = stackItem;
+		const { store } = um.doc;
+		const state = new Map<number, number>();
+		for (const client of store.clients.keys()) state.set(client, Y.getState(store, client));
+		states.set(stackItem, state);
+	};
+	um.on('stack-item-added', (e) => {
+		counts.set(e.stackItem, lines.count);
+		made(e);
+	});
+	um.on('stack-item-updated', made);
 	const heard = (tr: Y.Transaction) => {
+		if (last) {
+			// Yjs has just made a step of this, or added it to one.
+			const lines = [...stoodBefore(tr), ...(stood.get(last) ?? []), ...from];
+			if (lines.length) stood.set(last, lines.slice(0, LINES));
+			last = null;
+		}
 		if (tr.origin === um || !tr.changedParentTypes.has(frag as never)) return;
-		noteMoves(frag, tr);
+		noteMoves(frag, tr, um.trackedOrigins.has(tr.origin));
 		if (um.trackedOrigins.has(tr.origin) && um.captureTransaction(tr)) return;
-		// What came and went in one change is nothing.
-		const had = (client: number) => tr.beforeState.get(client) ?? 0;
-		let gone = 0;
-		Y.iterateDeletedStructs(tr, tr.deleteSet, (item) => {
-			if (item.id.clock >= had(item.id.client)) gone += item.length;
-			// Where bold begins and ends moves no letter, and Yjs clears those away itself.
-			else if (!(item instanceof Y.Item && item.content instanceof Y.ContentFormat)) taken++;
-		});
-		for (const [client, clock] of tr.afterState) gone -= clock - had(client);
-		if (gone < 0) written++;
+		// What is mended (fitting.ts) counts too: the steps under it do not know of it.
+		lines.heard(tr);
 	};
-	const isExact = (tr: Y.Transaction, step: Step) => {
-		const then = since.get(step);
-		if (!then || then.taken !== taken) return false;
-		return then.written === written || (!moves(tr, step) && !holdsOthers(tr, step, true));
-	};
+	/** With nothing of anyone else's in its lines since, a step goes back just as it was made. */
+	const sinceThen = (tr: Y.Transaction, step: Step, way: Way) =>
+		lines.since(tr, step, counts.get(step), way);
 	um.doc.on('afterTransaction', heard);
 	const destroy = um.destroy.bind(um);
 	um.destroy = () => {
 		um.doc.off('afterTransaction', heard);
 		destroy();
+	};
+	const transaction = () => (um.doc as unknown as { _transaction: Y.Transaction })._transaction;
+	/** Where what a step brings back goes, once it is known where its letters are; null when it may not. */
+	const weigh = (tr: Y.Transaction, step: Step, way: Way): Places | null => {
+		cutAlike(um.doc, tr);
+		lose(um.doc);
+		const was = step.insertions;
+		step.insertions = whereNow(um.doc, was);
+		const since = sinceThen(tr, step, way);
+		if (since === 'nothing') return (places = new Map());
+		if (since === 'changed' && wouldTear(tr, was, step)) return null;
+		lines.stays(tr, step, since === 'around', way);
+		const fits = look(
+			frag,
+			tr,
+			step,
+			since === 'around',
+			[...um.undoStack, ...um.redoStack],
+			lost,
+			states.get(step),
+			stood.get(step) ?? []
+		);
+		places = fits ?? new Map();
+		// Yjs lists what it takes away before it brings anything back. Cut only then, by a word
+		// that goes back into the middle of it, the second half would stay.
+		for (const { letter, side } of places.values()) {
+			const clock = letter.clock + (side === 'after' ? 1 : 0);
+			if (clock < Y.getState(um.doc.store, letter.client))
+				Y.getItemCleanStart(tr, Y.createID(letter.client, clock));
+		}
+		return fits && !wouldLose(um.doc, step) ? fits : null;
 	};
 	for (const way of ['undo', 'redo'] as const) {
 		const go = um[way].bind(um);
@@ -317,21 +403,14 @@ export function undoOf(
 			stack.pop = () => {
 				takeBack();
 				const step = Array.prototype.pop.call(stack) as Step | undefined;
+				from = (step && stood.get(step)) ?? [];
 				if (!step) return step;
-				const tr = (um.doc as unknown as { _transaction: Y.Transaction })._transaction;
-				cutAlike(um.doc, tr);
-				lose(um.doc);
-				step.insertions = whereNow(um.doc, step.insertions);
-				const fits = isExact(tr, step)
-					? new Map()
-					: look(frag, tr, step, [...um.undoStack, ...um.redoStack], lost);
-				places = fits ?? new Map();
-				if (fits && !wouldLose(um.doc, step)) lend(um.doc, step);
+				const tr = transaction();
+				if (weigh(tr, step, way)) lend(um.doc, step);
 				else {
+					lines.stays(tr, step, false, way);
 					// One that does nothing, in its place.
 					step.insertions = step.deletions = Y.createDeleteSet();
-					// Those under it were made with this one yet to come.
-					for (const under of stack) since.delete(under);
 					places = new Map();
 				}
 				returning = [];
@@ -351,7 +430,9 @@ export function undoOf(
 				um.currStackItem = null;
 				return null;
 			} finally {
+				noteBrought(frag, returning);
 				takeBack();
+				from = [];
 				// The array's own again.
 				delete (stack as { pop?: unknown }).pop;
 			}

@@ -6,10 +6,10 @@
 // by copying. Letters of that line can then be there twice, or in another order. None may
 // be gone, nowhere else in the note may change, and both must see the same. An Enter
 // anywhere while the two texts are still there writes that line again, and can double it too.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { writeText } from '../livetext/write';
-import { receive } from '../sync/lost';
+import { receive, type Ours } from '../sync/lost';
 import { headless, type Headless } from './headless';
 import { MarkdownCopy } from './markdownCopy';
 
@@ -26,18 +26,25 @@ function two(lag: number) {
 	let now = 0;
 	const told = new Map([a, b].map((h) => [h, '']));
 	const way: { at: number; to: Headless; u: Uint8Array }[] = [];
+	const ours = new Map<Headless, Ours>();
 	for (const [from, to] of [
 		[a, b],
 		[b, a]
-	])
-		from.doc.on('update', (u: Uint8Array, origin: unknown) => {
-			if (origin !== 'heard') way.push({ at: now + lag, to, u });
-		});
+	]) {
+		const clients = new Set([from.doc.clientID]);
+		const send = (u: Uint8Array) => {
+			for (const { id } of Y.decodeUpdate(u).structs) clients.add(id.client);
+			way.push({ at: now + lag, to, u });
+		};
+		ours.set(from, { is: (client) => clients.has(client), send });
+		from.doc.on('update', (u: Uint8Array, origin: unknown) => void (origin !== 'heard' && send(u)));
+	}
 	const pass = (keys: number) => {
 		now += keys;
 		while (way.length && way[0].at <= now) {
 			const { to, u } = way.shift()!;
-			for (const { text } of receive(to.doc, u, 'heard')) told.set(to, told.get(to) + text);
+			for (const { text } of receive(to.doc, u, 'heard', ours.get(to)))
+				told.set(to, told.get(to) + text);
 		}
 	};
 	return { a, b, pass, told };
@@ -180,12 +187,8 @@ describe.each(ATOMS)('as one puts %s in a line', (_, content) => {
 			}
 	});
 
-	// Known, until the editor changes the document in another way: an emptied line keeps its
-	// text, with nothing in it, and that text is deleted when something is put in the line.
-	// What the other types in it at that moment leaves the note, and goes to their
-	// Recovered text.
-	it.skip('all that another types in it is kept: someone emptied it', () => {
-		const { a, b, pass } = two(100);
+	it('all that another types in it is kept: someone emptied it', () => {
+		const { a, b, pass, told } = two(100);
 		a.editor.commands.setContent({ type: 'doc', content: [p('Top'), p('x')] });
 		a.editor.view.dispatch(a.editor.state.tr.delete(6, 7));
 		pass(1000);
@@ -195,18 +198,34 @@ describe.each(ATOMS)('as one puts %s in a line', (_, content) => {
 		pass(1000);
 		expect(of(a.text(), TWO)).toBe(TWO);
 		expect(b.text()).toBe(a.text());
+		expect(told.get(b)).toBe('');
 	});
-	it('all that another types in it is kept or told: someone emptied it', () => {
-		const { a, b, pass, told } = two(100);
-		a.editor.commands.setContent({ type: 'doc', content: [p('Top'), p('x')] });
-		a.editor.view.dispatch(a.editor.state.tr.delete(6, 7));
-		pass(1000);
-		for (const h of [a, b]) h.editor.commands.setTextSelection(6);
-		a.editor.commands.insertContent(content);
-		b.type(TWO);
-		pass(1000);
-		expect(each(of(a.text(), TWO) + of(told.get(b)!, TWO))).toBe(TWO);
-		expect(b.text()).toBe(a.text());
+	it('what another types in words that the Markdown view takes out beside it is kept', () => {
+		const { a, b, pass } = two(100);
+		for (const text of [`Milk{} eggs`, `{}Milk`, `Milk{}`]) {
+			const line = text
+				.split('{}')
+				.flatMap((t, i) => [
+					...(i ? [content, { type: 'text', text: 'Tea' }, content] : []),
+					...(t ? [{ type: 'text', text: t }] : [])
+				]);
+			a.editor.commands.setContent({
+				type: 'doc',
+				content: [{ type: 'paragraph', content: line }]
+			});
+			pass(1000);
+			const at = b.text().indexOf('Tea') + 2;
+			b.editor.commands.setTextSelection(at);
+			b.type(TWO);
+			const copy = new MarkdownCopy(a.doc, a.editor.schema);
+			const md = a.editor.getMarkdown();
+			expect(md).toContain('Tea');
+			copy.write(a.editor.markdown!.parse(md.replace('Tea', '')));
+			pass(1000);
+			pass(1000);
+			expect(of(a.text(), TWO)).toBe(TWO);
+			expect(b.text()).toBe(a.text());
+		}
 	});
 
 	it.each([
@@ -253,6 +272,63 @@ describe.each(ATOMS)('as one puts %s in a line', (_, content) => {
 });
 
 describe('the editor and the live document', () => {
+	afterEach(() => void vi.restoreAllMocks());
+	it('put what comes from elsewhere where it is, with a table in the note whose rows are not even', () => {
+		const { a, b, pass } = two(0);
+		const cell = (text: string) => ({ type: 'tableCell', content: [p(text)] });
+		const rows = [[cell('one'), cell('two')], [cell('three')]];
+		const table = {
+			type: 'table',
+			content: rows.map((content) => ({ type: 'tableRow', content }))
+		};
+		const note = { type: 'doc', content: [p('Harbor'), table, p('End')] };
+		const frag = a.doc.getXmlFragment('default');
+		// Two who add a row and a column at once leave one like it.
+		a.doc.transact(() => writeText(frag, a.editor.schema.nodeFromJSON(note)), 'server');
+		pass(1);
+		const text = (frag.get(0) as Y.XmlElement).get(0) as Y.XmlText;
+		a.doc.transact(() => text.insert(6, ' at low tide'), 'server');
+		pass(1);
+		for (const h of [a, b]) expect(h.text()).toMatch(/^Harbor at low tide\none\n/);
+		b.editor.commands.setTextSelection(1);
+		b.type('x');
+		pass(1);
+		expect(a.text()).toMatch(/^xHarbor at low tide\none\ntwo\nthree\n\nEnd$/);
+		expect(b.editor.getJSON()).toEqual(a.editor.getJSON());
+	});
+
+	it('agree though a note on where letters went is damaged', () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const letter = { client: 1, clock: 5 };
+		const to = { ...letter, type: null };
+		for (const damaged of [
+			null,
+			'x',
+			{ seen: [] },
+			{ seen: [], transfers: [null] },
+			{ seen: [], transfers: [{ target: to }] },
+			{ seen: [null], transfers: [{ source: { ...letter, length: 1 }, target: to }] },
+			{ seen: [[1, 9]], transfers: [{ source: { ...letter, length: 1e12 }, target: to }] }
+		]) {
+			const { a, b, pass } = two(0);
+			a.type('Low tide');
+			pass(1);
+			// Where movesOf in livetext/moves.ts has them.
+			a.doc.getMap('__tiptap_position_migrations:root:default').set('7:0', damaged);
+			pass(1);
+			b.editor.commands.setTextSelection(4);
+			b.press('Enter');
+			pass(1);
+			a.editor.commands.setTextSelection(1);
+			a.type('x');
+			pass(1);
+			for (const h of [a, b]) expect(h.text(), JSON.stringify(damaged)).toBe('xLow\n tide');
+			b.undo.undo();
+			pass(1);
+			for (const h of [a, b]) expect(h.text().replace(/\n/g, '')).toBe('xLow tide');
+		}
+	});
+
 	it('agree on an empty note, where each begins a line of their own', () => {
 		for (const lag of [0, 1, 3, 100]) {
 			const { a, b, pass } = two(lag);
@@ -280,5 +356,69 @@ describe('the editor and the live document', () => {
 		pass(1);
 		expect(b.editor.getJSON()).toEqual(a.editor.getJSON());
 		expect(b.editor.getJSON().content![0].type).toBe('bulletList');
+	});
+
+	it('keep a line for what is typed in one that the Markdown view takes out of a paragraph', () => {
+		const line = (words: string[]) =>
+			words.flatMap((text, i) => [...(i ? [{ type: 'hardBreak' }] : []), { type: 'text', text }]);
+		const all = ['Milk', 'Tea', 'End'];
+		for (const at of [0, 1, 2]) {
+			const { a, b, pass } = two(100);
+			const content = [{ type: 'paragraph', content: line(all) }];
+			a.editor.commands.setContent({ type: 'doc', content });
+			pass(1000);
+			b.editor.commands.setTextSelection(b.text().indexOf(all[at]) + 1 + all[at].length);
+			b.type(TWO);
+			new MarkdownCopy(a.doc, a.editor.schema).write({
+				type: 'doc',
+				content: [{ type: 'paragraph', content: line(all.filter((_, i) => i !== at)) }]
+			});
+			pass(1000);
+			pass(1000);
+			expect(b.text()).toBe(a.text());
+			expect(a.text()).toBe(all.map((x, i) => (i === at ? TWO : x)).join('*'));
+		}
+	});
+
+	it('give what is typed next a line of its own when somebody took the line away', () => {
+		const { a, b, pass } = two(0);
+		a.editor.commands.setContent({
+			type: 'doc',
+			content: [p('Opening words'), p('four'), p('End')]
+		});
+		pass(1);
+		b.editor.commands.setTextSelection(20);
+		b.type(' five');
+		pass(1);
+		a.editor.view.dispatch(a.editor.state.tr.delete(15, 26));
+		pass(1);
+		expect(b.text()).toBe('Opening words\nEnd');
+		b.type('5 six');
+		pass(1);
+		expect(b.text()).toBe('Opening words\n5 six\nEnd');
+		expect(a.text()).toBe(b.text());
+	});
+
+	it('leave the cursor in the line it is in when that becomes another, or it was put elsewhere', () => {
+		const { a, b, pass } = two(0);
+		a.editor.commands.setContent({
+			type: 'doc',
+			content: [p('Opening words'), p('four'), p('End')]
+		});
+		pass(1);
+		b.editor.commands.setTextSelection(20);
+		a.editor.commands.setTextSelection(17);
+		a.editor.commands.toggleHeading({ level: 2 });
+		pass(1);
+		b.type('teen');
+		pass(1);
+		expect(b.text()).toBe('Opening words\nfourteen\nEnd');
+		a.editor.view.dispatch(a.editor.state.tr.delete(15, 25));
+		pass(1);
+		b.editor.commands.setTextSelection(1);
+		b.type('My ');
+		pass(1);
+		expect(b.text()).toBe('My Opening words\nEnd');
+		expect(a.text()).toBe(b.text());
 	});
 });

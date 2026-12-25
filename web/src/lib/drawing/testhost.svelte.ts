@@ -60,6 +60,7 @@ export class TestHost implements DrawingHost {
 	pictureUrl = (id: string) => `/file/${id}`;
 	addPictures = async (files: File[]): Promise<string[] | null> => files.map((_, i) => `pic${i}`);
 	saveFile() {}
+	lost = (words: string) => void this.failed.push(words);
 	announce = (words: string) => void this.said.push(words);
 	fail = (words: string) => void this.failed.push(words);
 	typing = () => () => {};

@@ -6,6 +6,7 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -247,5 +248,7 @@ func (r *row) snapshot(e *entity) Row {
 	for k, v := range r.values {
 		fields[k] = jsonValue(v)
 	}
-	return Row{Entity: e.name, ID: r.id, Fields: fields, Clocks: r.clocks}
+	clocks := maps.Clone(r.clocks)
+	maps.DeleteFunc(clocks, func(name, _ string) bool { return isPartKey(name) })
+	return Row{Entity: e.name, ID: r.id, Fields: fields, Clocks: clocks}
 }

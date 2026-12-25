@@ -392,6 +392,10 @@ func (h *handlers) GetAuthState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state := api.AuthState{SetupRequired: needed, Passkeys: h.acc.PasskeysAvailable(), Epoch: &epoch}
+	if !h.acc.SendsEmail() {
+		none := true
+		state.NoEmail = &none
+	}
 	if h.local {
 		state.Local = &h.local
 	} else if button, err := h.acc.OrgButton(r.Context()); err != nil {
@@ -968,6 +972,15 @@ func inviteJSON(i store.Invite) api.Invite {
 	return out
 }
 
+// invitedJSON is an invitation as whoever just made it hears of it.
+func invitedJSON(i accounts.Invited) api.Invite {
+	out := inviteJSON(i.Invite)
+	if i.Link != "" {
+		out.Link = &i.Link
+	}
+	return out
+}
+
 func (h *handlers) ListInvites(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
 	a := h.requireUser(w, r)
 	if a == nil {
@@ -1003,7 +1016,7 @@ func (h *handlers) CreateInvite(w http.ResponseWriter, r *http.Request, notebook
 		h.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, inviteJSON(inv))
+	writeJSON(w, http.StatusCreated, invitedJSON(inv))
 }
 
 func (h *handlers) RevokeInvite(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, inviteID api.InviteId) {
