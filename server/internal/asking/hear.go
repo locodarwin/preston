@@ -4,13 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"io"
 	"os"
 	"strings"
 
 	"github.com/locodarwin/preston/server/internal/apperr"
-	"github.com/locodarwin/preston/server/internal/llm"
-	"github.com/locodarwin/preston/server/internal/syncer"
+	"github.com/locodarwin/preston/server/internal/speech"
 )
 
 // Files are the kept files, by their keys.
@@ -41,36 +41,35 @@ func endingOf(name, mime string) string {
 }
 
 // Hear is what is said in a sound that is a file of a note, as the server for speech hears
-// it. What holds for a note that is summed up holds here: whoever asks sees the note, and it
-// may be sent. The note is not changed.
+// it. Whoever asks sees the note, and it may be sent. The note is not changed.
 func (s *Service) Hear(ctx context.Context, userID, notebookID, attachmentID string) (string, error) {
-	p, err := s.places(ctx)
+	p, err := s.place(ctx)
 	if err != nil {
 		return "", err
 	}
-	if !p.Speech.Set() || s.cfg.Files == nil {
-		return "", apperr.New(apperr.Unavailable, "This Preston has no server that turns speech into text.")
+	if !p.Set() || s.cfg.Files == nil {
+		return "", errOff
 	}
 	row, err := s.sync.Get(ctx, userID, notebookID, "note_attachment", attachmentID)
 	if err != nil {
 		return "", err
 	}
 	field := func(name string) string { v, _ := row.Fields[name].(string); return v }
-	may, err := s.sync.AskedIDs(ctx, syncer.Asking{UserID: userID, NotebookID: notebookID, To: p.To()}, []string{field("note_id")})
+	may, err := s.sync.MaySend(ctx, userID, notebookID, field("note_id"), p.Host())
 	if err != nil {
 		return "", err
 	}
-	if len(may) == 0 {
-		return "", apperr.New(apperr.Forbidden, "Sending is not turned on for this note. Settings, Language model, says where it is.")
+	if !may {
+		return "", apperr.New(apperr.Forbidden, "Sending is not turned on for this note. Settings, Voice to text, says where it is.")
 	}
 	ending := endingOf(field("filename"), field("mime"))
 	if ending == "" {
 		return "", apperr.New(apperr.Invalid, "This is not a kind of sound that can be turned into text.")
 	}
 	if !s.often.Allow(userID) {
-		return "", errOften
+		return "", apperr.New(apperr.TooMany, "You have sent a lot in a short time. Wait a minute and try again.")
 	}
-	done, ok := s.hears.take(userID)
+	done, ok := s.busy.take(userID)
 	if !ok {
 		return "", apperr.New(apperr.TooMany, "There is enough to turn into text right now. Try again in a moment.")
 	}
@@ -84,10 +83,16 @@ func (s *Service) Hear(ctx context.Context, userID, notebookID, attachmentID str
 	if err != nil {
 		return "", err
 	}
-	text, err := s.model.Hear(ctx, p.Speech, llm.Sound{Ending: ending, Mime: hearable[ending], Size: is.Size(), Bytes: f})
+	text, err := s.ears.Hear(ctx, p, speech.Sound{Ending: ending, Mime: hearable[ending], Size: is.Size(), Bytes: f})
 	if err != nil {
-		s.sayFailed(ctx, "a recording")
-		return "", plain(err)
+		if ctx.Err() == nil {
+			// What it said may have words of the recording in it, and is only for who asked.
+			s.log.Warn("the speech server did not turn a recording into text")
+		}
+		if said := (*speech.Error)(nil); errors.As(err, &said) {
+			return "", apperr.New(apperr.Unavailable, "%s", said.Message)
+		}
+		return "", err
 	}
 	if text == "" {
 		return "", apperr.New(apperr.Invalid, "No words were heard in it.")
@@ -96,7 +101,7 @@ func (s *Service) Hear(ctx context.Context, userID, notebookID, attachmentID str
 }
 
 // quiet is a second of silence as a WAV file, to try a server with.
-func quiet() llm.Sound {
+func quiet() speech.Sound {
 	const rate, samples = 16000, 16000
 	var b bytes.Buffer
 	put := func(parts ...any) {
@@ -106,5 +111,5 @@ func quiet() llm.Sound {
 	}
 	put([]byte("RIFF"), uint32(36+samples*2), []byte("WAVEfmt "), uint32(16), uint16(1), uint16(1), uint32(rate), uint32(rate*2), uint16(2), uint16(16), []byte("data"), uint32(samples*2))
 	b.Write(make([]byte, samples*2))
-	return llm.Sound{Ending: "wav", Mime: "audio/wav", Size: int64(b.Len()), Bytes: io.Reader(&b)}
+	return speech.Sound{Ending: "wav", Mime: "audio/wav", Size: int64(b.Len()), Bytes: io.Reader(&b)}
 }

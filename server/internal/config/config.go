@@ -18,7 +18,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/locodarwin/preston/server/internal/llm"
+	"github.com/locodarwin/preston/server/internal/speech"
 )
 
 // Config is every setting the server reads at startup.
@@ -95,16 +95,8 @@ type Config struct {
 	// Admin can say when a newer Preston is out: on or off. Off unless turned on:
 	// by default Preston asks nothing of any outside service.
 	UpdateCheck string `toml:"update_check"`
-	// AskURL, AskModel and AskKey are the language model that sums up notes, and
-	// MeaningURL, MeaningModel and MeaningKey the one that says what a text means. Set
+	// SpeechURL, SpeechModel and SpeechKey are the server that turns speech into text. Set
 	// here, they can't be changed in Settings, Admin.
-	AskURL       string `toml:"ask_url"`
-	AskModel     string `toml:"ask_model"`
-	AskKey       string `toml:"ask_key"`
-	MeaningURL   string `toml:"meaning_url"`
-	MeaningModel string `toml:"meaning_model"`
-	MeaningKey   string `toml:"meaning_key"`
-	// SpeechURL, SpeechModel and SpeechKey are the server that turns speech into text.
 	SpeechURL   string `toml:"speech_url"`
 	SpeechModel string `toml:"speech_model"`
 	SpeechKey   string `toml:"speech_key"`
@@ -149,12 +141,6 @@ var settings = []setting{
 	{"tls-listen", "PRESTON_TLS_LISTEN", "where HTTPS is served, with tls_domain set", func(c *Config) *string { return &c.TLSListen }},
 	{"tls-http-listen", "PRESTON_TLS_HTTP_LISTEN", "where plain HTTP answers the certificate's checks and sends people to HTTPS, with tls_domain set", func(c *Config) *string { return &c.TLSHTTPListen }},
 	{"update-check", "PRESTON_UPDATE_CHECK", "ask GitHub once a day whether a newer Preston is out, sending nothing else: on or off", func(c *Config) *string { return &c.UpdateCheck }},
-	{"ask-url", "PRESTON_ASK_URL", "where the language model is that sums up notes, such as http://192.168.1.20:11434/v1; empty leaves it to Settings, Admin", func(c *Config) *string { return &c.AskURL }},
-	{"ask-model", "PRESTON_ASK_MODEL", "the name of that model", func(c *Config) *string { return &c.AskModel }},
-	{"ask-key", "PRESTON_ASK_KEY", "a key for it, if it needs one", func(c *Config) *string { return &c.AskKey }},
-	{"meaning-url", "PRESTON_MEANING_URL", "where the model is that finds notes by meaning (embeddings); empty leaves it to Settings, Admin", func(c *Config) *string { return &c.MeaningURL }},
-	{"meaning-model", "PRESTON_MEANING_MODEL", "the name of that model", func(c *Config) *string { return &c.MeaningModel }},
-	{"meaning-key", "PRESTON_MEANING_KEY", "a key for it, if it needs one", func(c *Config) *string { return &c.MeaningKey }},
 	{"speech-url", "PRESTON_SPEECH_URL", "where the server is that turns voice notes into text, such as http://192.168.1.20:8000/v1; empty leaves it to Settings, Admin", func(c *Config) *string { return &c.SpeechURL }},
 	{"speech-model", "PRESTON_SPEECH_MODEL", "the name of its model, such as whisper-1", func(c *Config) *string { return &c.SpeechModel }},
 	{"speech-key", "PRESTON_SPEECH_KEY", "a key for it, if it needs one", func(c *Config) *string { return &c.SpeechKey }},
@@ -309,8 +295,8 @@ func (c Config) validateLocal() error {
 	if c.TLSDomain != "" {
 		return errors.New("local: nothing leaves this computer, so tls_domain must be empty")
 	}
-	if c.AskURL != "" || c.MeaningURL != "" {
-		return errors.New("local: nothing leaves this computer, so ask_url and meaning_url must be empty")
+	if c.SpeechURL != "" {
+		return errors.New("local: nothing leaves this computer, so speech_url must be empty")
 	}
 	if c.OIDCAllowPrivate == "on" {
 		return errors.New("local: nobody signs in with an organization on this computer, so oidc_allow_private must be off")
@@ -451,13 +437,11 @@ func (c Config) Validate() error {
 	if _, err := c.ImageLinkAddresses(); err != nil {
 		return err
 	}
-	for _, m := range []struct{ name, url, model string }{{"ask", c.AskURL, c.AskModel}, {"meaning", c.MeaningURL, c.MeaningModel}, {"speech", c.SpeechURL, c.SpeechModel}} {
-		if (m.url == "") != (m.model == "") {
-			return fmt.Errorf("%s_url and %s_model: set both or neither", m.name, m.name)
-		}
-		if _, err := llm.CleanAddress(m.url); err != nil {
-			return fmt.Errorf("%s_url: %w", m.name, err)
-		}
+	if (c.SpeechURL == "") != (c.SpeechModel == "") {
+		return errors.New("speech_url and speech_model: set both or neither")
+	}
+	if _, err := speech.CleanAddress(c.SpeechURL); err != nil {
+		return fmt.Errorf("speech_url: %w", err)
 	}
 	switch c.UpdateCheck {
 	case "on", "off":
@@ -571,10 +555,8 @@ func (c Config) Redacted() Config {
 	if c.LocalKey != "" {
 		c.LocalKey = "redacted"
 	}
-	for _, key := range []*string{&c.AskKey, &c.MeaningKey, &c.SpeechKey} {
-		if *key != "" {
-			*key = "redacted"
-		}
+	if c.SpeechKey != "" {
+		c.SpeechKey = "redacted"
 	}
 	return c
 }
@@ -610,13 +592,9 @@ func (c Config) ImageLinkAddresses() ([]netip.AddrPort, error) {
 	return out, nil
 }
 
-// Models are the language models set here, for summaries and for what texts mean, and the
-// server that turns speech into text.
-func (c Config) Models() (answers, meaning, speech llm.Place) {
+// Speech is the server set here that turns speech into text.
+func (c Config) Speech() speech.Place {
 	// Checked when the settings were read.
-	ask, _ := llm.CleanAddress(c.AskURL)
-	mean, _ := llm.CleanAddress(c.MeaningURL)
-	hear, _ := llm.CleanAddress(c.SpeechURL)
-	return llm.Place{Address: ask, Model: c.AskModel, Key: c.AskKey}, llm.Place{Address: mean, Model: c.MeaningModel, Key: c.MeaningKey},
-		llm.Place{Address: hear, Model: c.SpeechModel, Key: c.SpeechKey}
+	at, _ := speech.CleanAddress(c.SpeechURL)
+	return speech.Place{Address: at, Model: c.SpeechModel, Key: c.SpeechKey}
 }

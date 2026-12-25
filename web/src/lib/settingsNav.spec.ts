@@ -18,8 +18,8 @@ describe('settingsNav', () => {
 		for (const label of ['Security', 'API tokens', 'Bots', 'Rules']) expect(here).toContain(label);
 		expect(here).not.toContain('Admin');
 		expect(here).not.toContain('Email to notes');
-		expect(here).not.toContain('Language model');
-		expect(labels(false)).toContain('Language model');
+		expect(here).not.toContain('Voice to text');
+		expect(labels(false)).toContain('Voice to text');
 	});
 
 	it('offers Admin on a server, to its admins only', () => {

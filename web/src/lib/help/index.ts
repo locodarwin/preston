@@ -150,11 +150,10 @@ export const HELP: Topic[] = [
 		related: ['tags', 'notes', 'unfiled']
 	},
 	{
-		slug: 'language-model',
-		title: 'Language model',
-		summary:
-			'Let a language model sum up notes, find them by what they mean and write out voice notes.',
-		keywords: ['language model', 'summary', 'meaning', 'speech'],
+		slug: 'voice-to-text',
+		title: 'Voice notes as text',
+		summary: 'Have what is said in a voice note written under it, by a server of your own.',
+		keywords: ['voice', 'speech', 'transcribe', 'transcript', 'dictate', 'recording'],
 		sections: [
 			{
 				id: 'on',
@@ -162,19 +161,9 @@ export const HELP: Topic[] = [
 				keywords: ['off', 'turn on', 'allow', 'notebook', 'unfiled', 'private subnotebook']
 			},
 			{
-				id: 'summary',
-				title: 'Summing up a note',
-				keywords: ['summary', 'summarize', 'long note', 'short', 'put in']
-			},
-			{
-				id: 'close',
-				title: 'Close in meaning',
-				keywords: ['similar', 'like', 'find', 'search', 'other words']
-			},
-			{
-				id: 'speech',
-				title: 'Voice notes as text',
-				keywords: ['voice', 'recording', 'transcribe', 'transcript', 'speech', 'audio', 'dictate']
+				id: 'into-text',
+				title: 'Turning one into text',
+				keywords: ['button', 'player', 'audio', 'by itself', 'automatic']
 			},
 			{
 				id: 'sent',
@@ -182,7 +171,7 @@ export const HELP: Topic[] = [
 				keywords: ['privacy', 'sent', 'address', 'service', 'secret']
 			}
 		],
-		related: ['search', 'unfiled']
+		related: ['writing', 'unfiled']
 	},
 	{
 		slug: 'tags',
@@ -1198,22 +1187,12 @@ export const HELP_GROUPS: HelpGroup[] = [
 	{
 		id: 'notes',
 		title: 'Your notes',
-		topics: [
-			'notes',
-			'unfiled',
-			'daily-notes',
-			'tags',
-			'rules',
-			'search',
-			'language-model',
-			'subnotebooks',
-			'files'
-		]
+		topics: ['notes', 'unfiled', 'daily-notes', 'tags', 'rules', 'search', 'subnotebooks', 'files']
 	},
 	{
 		id: 'writing',
 		title: 'Writing',
-		topics: ['writing', 'drawings', 'spelling', 'history', 'trash', 'tidy']
+		topics: ['writing', 'voice-to-text', 'drawings', 'spelling', 'history', 'trash', 'tidy']
 	},
 	{ id: 'step', title: 'Staying in step', topics: ['offline-and-sync', 'notifications'] },
 	{

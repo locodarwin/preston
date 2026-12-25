@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { writeMarkdown } from '../docs/writeMarkdown';
-import { askPieces, documentOf, type Piece } from './pieces';
+import { hear } from './hear';
 
 const answers = (chunks: string[], status = 200) =>
 	vi.stubGlobal('fetch', async () => {
@@ -13,18 +12,14 @@ const answers = (chunks: string[], status = 200) =>
 		});
 		return new Response(body, { status });
 	});
-const ask = async () => {
-	const seen: Piece[] = [];
-	await askPieces('/x', {}, new AbortController().signal, (p) => seen.push(p));
-	return seen;
-};
+const ask = () => hear('w', 'a', new AbortController().signal);
 
-describe('an answer', () => {
+describe('what was said', () => {
 	afterEach(() => vi.unstubAllGlobals());
 
 	it('is read however its lines are cut', async () => {
 		answers(['{"text":"It ', 'leaks"}\n\n{"te', 'xt":"."}\n{"end":true}\n']);
-		expect(await ask()).toEqual([{ text: 'It leaks' }, { text: '.' }]);
+		expect(await ask()).toBe('It leaks.');
 	});
 
 	it('says what went wrong, before it and on the way', async () => {
@@ -34,13 +29,5 @@ describe('an answer', () => {
 		await expect(ask()).rejects.toThrow('It went quiet.');
 		answers(['{"text":"It"}\n']);
 		await expect(ask()).rejects.toThrow('broke off');
-	});
-
-	it('becomes paragraphs and lists of a note, as plain words', () => {
-		const md = writeMarkdown(documentOf('The *roof* leaks.\n\n- one <b>\n- two\nAnd more'));
-		expect(md).toContain('\\*roof\\*');
-		expect(md.match(/^- /gm)).toHaveLength(2);
-		expect(md).toMatch(/^And more$/m);
-		expect(md).not.toMatch(/[^\\]<b>/);
 	});
 });

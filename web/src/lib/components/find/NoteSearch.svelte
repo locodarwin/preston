@@ -11,7 +11,6 @@
 	import { tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { announce } from '../../announce.svelte';
-	import { about } from '../../ask/about.svelte';
 	import { asking } from '../../find/asking.svelte';
 	import { atMatch } from '../../find/atMatch.svelte';
 	import { peopleIn, placesIn, readAhead, type Hit } from '../../find/finder';
@@ -20,7 +19,6 @@
 	import { MAX_QUERY } from '../../find/query';
 	import { Growing } from '../../growing.svelte';
 	import { noteHref, UNFILED } from '../../notes';
-	import { part } from '../../part';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import { inTree } from '../../tagWords';
@@ -82,7 +80,6 @@
 			input?.select();
 			ahead = new AbortController();
 			void readAhead(notebook, ahead.signal);
-			if (!sample) void about.look();
 		});
 		return () => {
 			ahead?.abort();
@@ -112,15 +109,6 @@
 		counted = now;
 		announce(shown.length ? howMany(shown.length) : 'No notes found', 500);
 	});
-	/** Whether notes here are found by what they mean too: the server does that, for a whole
-	 *  notebook or a subnotebook. */
-	const byMeaning = $derived(
-		!sample &&
-			about.now.meaning &&
-			about.isOn(ws) &&
-			asking.words.trim() !== '' &&
-			asking.filters.every((f) => f.kind === 'in' && f.id !== null)
-	);
 	const howMany = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'note' : 'notes'}`;
 
 	function go(hit: Hit | undefined) {
@@ -284,18 +272,6 @@
 				{/each}
 				<li class="end" role="presentation" use:growing.more></li>
 			</ul>
-			{#if byMeaning}
-				{#await part(() => import('../ask/CloseInMeaning.svelte')) then { default: CloseInMeaning }}
-					{@const place = of('in')}
-					<CloseInMeaning
-						{ws}
-						replica={replica!}
-						words={asking.words.trim()}
-						subnotebook={place?.id ?? null}
-						without={done ? shown : null}
-					/>
-				{/await}
-			{/if}
 		</div>
 		<footer>
 			<span class="count"

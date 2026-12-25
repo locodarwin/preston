@@ -3,7 +3,7 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { announce } from '../announce.svelte';
 import { ApiError, messageOf } from '../api/client';
-import { askPieces } from '../ask/pieces';
+import { hear } from './hear';
 import { toWrite } from './toWrite';
 
 interface Job {
@@ -34,14 +34,8 @@ class Writing {
 		if (this.isBusy(id)) return;
 		const stop = new AbortController();
 		this.#jobs.set(id, { stop, wrong: '' });
-		let text = '';
 		try {
-			await askPieces(
-				`/notebooks/${ws}/attachments/${id}/words`,
-				undefined,
-				stop.signal,
-				(p) => (text += p.text ?? '')
-			);
+			const text = await hear(ws, id, stop.signal);
 			if (stop.signal.aborted) return;
 			this.#jobs.delete(id);
 			toWrite.done(id);

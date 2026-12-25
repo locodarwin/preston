@@ -15,7 +15,7 @@
 	import PanelRight from '@lucide/svelte/icons/panel-right';
 	import Pin from '@lucide/svelte/icons/pin';
 	import X from '@lucide/svelte/icons/x';
-	import type { Editor, JSONContent } from '@tiptap/core';
+	import type { Editor } from '@tiptap/core';
 	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
 	import { page as route } from '$app/state';
 	import { aboveKeyboard } from '../../aboveKeyboard';
@@ -71,7 +71,6 @@
 	import { above } from './noteList';
 	import NotePicture from './NotePicture.svelte';
 	import NoteTags from './NoteTags.svelte';
-	import { about } from '../../ask/about.svelte';
 	import { part } from '../../part';
 
 	interface Props {
@@ -737,14 +736,6 @@
 		];
 	}
 
-	/** The note whose summary is asked for, beside its text. */
-	let summing = $state<string | null>(null);
-	/** Puts something in at the top of the text, as an edit; false if it can't be now. */
-	function putIn(content: JSONContent[]): boolean {
-		const editor = noteEditor?.open();
-		return !fixed && !!editor && editor.commands.insertContentAt(0, content);
-	}
-
 	const menuId = `note-menu-${uuid()}`;
 	let menu = $state<HTMLElement>();
 	function moreItems(): MenuItem[] {
@@ -797,9 +788,6 @@
 					]),
 			...(editable ? [] : (more?.(note) ?? [])),
 			'separator',
-			...(about.now.answers && about.isOn(ws) && !unmade
-				? [{ id: 'summary', label: 'Summarize', run: () => (summing = currentId) }]
-				: []),
 			{ id: 'find', label: fixed ? 'Find in the note' : 'Find and replace', run: find },
 			...(editable && !locked
 				? [
@@ -1228,19 +1216,6 @@
 						{phone}
 					/>{/key}
 			</div>
-			{#if summing === currentId}
-				{#await part( () => import('../ask/Summary.svelte'), () => (summing = null) ) then { default: Summary }}
-					{#key currentId}
-						<Summary
-							{ws}
-							noteId={currentId}
-							before={() => noteEditor?.flush()}
-							onput={fixed ? undefined : putIn}
-							onclose={() => (summing = null)}
-						/>
-					{/key}
-				{/await}
-			{/if}
 			{#key currentId}
 				<DocEditor
 					{ws}

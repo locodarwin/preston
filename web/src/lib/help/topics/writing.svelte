@@ -119,7 +119,7 @@
 	or press 1× to hear it faster. Drop an audio file on a note, or paste one, and it gets the same
 	player. The arrow keys go into the link behind a player, where you can change its name. If your
 	Preston can, the player also has
-	<HelpLink topic="language-model" section="speech">Turn into text</HelpLink>.
+	<HelpLink topic="voice-to-text">Turn into text</HelpLink>.
 </p>
 <p>
 	Browsers let a page record only at an address that starts with https, or on the computer Preston

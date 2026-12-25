@@ -192,9 +192,7 @@ Each setting is an environment variable, a flag to `preston serve`, or a line in
 | `PRESTON_OIDC_ALLOW_PRIVATE` | `off` | `on` lets signing in with your organization reach a provider inside your own network. |
 | `PRESTON_IMAGE_LINK_ALLOW` | none | Addresses inside your network, as `IP:port`, that an image put in by its link may be fetched from. Everyone with an account can then have Preston fetch from them, so name only what holds nothing private. |
 | `PRESTON_UPDATE_CHECK` | `off` | `on` asks GitHub once a day whether a newer Preston is out, sending nothing else. There is no release for it to find yet. |
-| `PRESTON_ASK_URL`, `PRESTON_ASK_MODEL`, `PRESTON_ASK_KEY` | none | A language model that answers questions about notes. See [Language model](#language-model). |
-| `PRESTON_MEANING_URL`, `PRESTON_MEANING_MODEL`, `PRESTON_MEANING_KEY` | none | One that finds notes by what they mean. |
-| `PRESTON_SPEECH_URL`, `PRESTON_SPEECH_MODEL`, `PRESTON_SPEECH_KEY` | none | A server that turns voice notes into text. |
+| `PRESTON_SPEECH_URL`, `PRESTON_SPEECH_MODEL`, `PRESTON_SPEECH_KEY` | none | A server that turns voice notes into text. See [Voice notes as text](#voice-notes-as-text). |
 | `PRESTON_FORGET_SEALED` | `off` | `on`, for one start, gives up secrets that a lost `secret.key` can't open. See [Backups](#backups). |
 | `PRESTON_LOG_FORMAT` | `json` | `json` or `text`. |
 | `PRESTON_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
@@ -235,20 +233,14 @@ Mail to an address nobody has is dropped, and nobody is ever answered. An addres
 
 The addresses are sealed in the database with `secret.key`. The mailbox's password is only in Preston's settings.
 
-## Language model
+## Voice notes as text
 
-Preston has none of its own, and sends nobody's notes anywhere until you give it one. It takes any that speaks the common chat completions and embeddings API: a program on your own computer or network, or a service. Set it in Settings, Admin, Language model, where Try it says whether it answers, or with the variables above, which win over what is set there.
+Preston turns no speech into text of its own, and sends no recording anywhere until you give it a server for that. It takes any with the common transcriptions API (`/audio/transcriptions`), as servers for Whisper have: a program on your own computer or network, or a service. Set it in Settings, Admin, Voice to text, where Try it says whether it answers, or with the variables above, which win over what is set there. Its address is where the API begins, such as `http://192.168.1.20:8000/v1`. From a container, `localhost` is the container itself, so use the computer's own address.
 
-There are two, and either works without the other. One writes: it sums up notes. The other, for embeddings, says what a text means, which finds notes by it. They may be at one address or at two. An address is where the API begins, such as `http://192.168.1.20:11434/v1`. From a container, `localhost` is the container itself, so use the computer's own address.
-
-- **Preston reaches only the addresses you set,** and follows them nowhere else.
-- **Each person turns it on** for the notebooks they own, in Settings, Language model, and is told the name of the computer their notes go to. If you set a model on another computer, it is off for everyone until they turn it on again.
-- **What is sent** is a note that is summed up, and, to find by meaning, each note once and again after it changes. The model gets it in plain text over `http://`, so for one outside your network use an `https://` address.
-- **What notes mean is kept** in the database, about a kilobyte for each half page. It is made again from the notes if it is lost.
-
-A third, for speech, turns voice notes into text. It is a server with the common transcriptions API (`/audio/transcriptions`), as servers for Whisper have, set in the same place and turned on by the same choice. Its address begins the same way, such as `http://192.168.1.20:8000/v1`. A recording is sent when someone presses Turn into text on its player, or, if they chose that, when they have recorded it: the sound alone, without its name or anything of the note. An hour of speech can take a small computer an hour, and is given up after 75 minutes. A proxy in front of Preston has to let an answer take that long; Preston writes an empty line every 20 seconds meanwhile.
-
-Nothing in Preston waits for the model. When it doesn't answer, whoever wanted something of it is told, and the rest goes on.
+- **Preston reaches only the address you set,** and follows it nowhere else.
+- **Each person turns it on** for the notebooks they own, in Settings, Voice to text, and is told the name of the computer their voice notes go to. If you set a server on another computer, it is off for everyone until they turn it on again.
+- **A recording is sent** when someone presses Turn into text on its player, or, if they chose that, when they have recorded it: the sound alone, without its name or anything of the note. It goes in plain text over `http://`, so for a server outside your network use an `https://` address.
+- **It can take long.** An hour of speech can take a small computer an hour, and is given up after 75 minutes. A proxy in front of Preston has to let an answer take that long; Preston writes an empty line every 20 seconds meanwhile.
 
 ## Backups
 
@@ -258,7 +250,7 @@ They do not cover:
 
 - **Another machine.** The backups sit beside the database, so a failed disk takes both.
 - **Files and pictures**, which are in `attachments` in the data folder. A file someone deletes stays there for as long as a kept backup names it, so that restoring that backup brings it back whole. That can take about six months.
-- **`secret.key`** in the data folder, which opens what Preston keeps sealed in its database, such as authenticator keys and the language model's key. Without it, a restored database starts only with `PRESTON_FORGET_SEALED=on`, and those have to be set up again.
+- **`secret.key`** in the data folder, which opens what Preston keeps sealed in its database, such as authenticator keys and the speech server's key. Without it, a restored database starts only with `PRESTON_FORGET_SEALED=on`, and those have to be set up again.
 
 So copy the whole data folder somewhere else as well:
 

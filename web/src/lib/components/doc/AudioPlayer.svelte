@@ -9,7 +9,7 @@
 	import Play from '@lucide/svelte/icons/play';
 	import X from '@lucide/svelte/icons/x';
 	import { onDestroy, tick } from 'svelte';
-	import { about } from '../../ask/about.svelte';
+	import { about } from '../../recording/about.svelte';
 	import { keptAt } from '../../attachmentUrl';
 	import { saveBlob } from '../../pictureAddress';
 	import { recording } from '../../recording/now.svelte';

@@ -10,7 +10,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/store/sqlitedb"
 )
 
-// NotebookState is whether a notebook someone is in may be read by the language model.
+// NotebookState is whether voice notes in a notebook someone is in may be sent.
 type NotebookState struct {
 	ID string
 	On bool
@@ -20,9 +20,6 @@ type NotebookState struct {
 
 // State is what someone can do with their notes here.
 type State struct {
-	// Answers is whether questions are answered and notes summed up, and Meaning whether
-	// notes are found by it.
-	Answers, Meaning bool
 	// Speech is whether voice notes are turned into text.
 	Speech bool
 	// To is where what is sent goes.
@@ -36,11 +33,11 @@ type State struct {
 // State is what there is for someone.
 func (s *Service) State(ctx context.Context, userID string) (State, error) {
 	out := State{Notebooks: []NotebookState{}}
-	p, err := s.places(ctx)
+	p, err := s.place(ctx)
 	if err != nil {
 		return out, err
 	}
-	out.Answers, out.Meaning, out.Speech, out.To = p.Answers.Set(), p.Meaning.Set(), p.Speech.Set(), p.To()
+	out.Speech, out.To = p.Set(), p.Host()
 	if out.To == "" {
 		return out, nil
 	}
@@ -59,7 +56,7 @@ func (s *Service) State(ctx context.Context, userID string) (State, error) {
 	}
 	for _, m := range in {
 		if !m.DeletedAt.Valid {
-			out.Notebooks = append(out.Notebooks, NotebookState{ID: m.ID, On: on[m.ID], Mine: authz.Can(authz.Role(m.Role), authz.SendToModel)})
+			out.Notebooks = append(out.Notebooks, NotebookState{ID: m.ID, On: on[m.ID], Mine: authz.Can(authz.Role(m.Role), authz.SendVoice)})
 		}
 	}
 	return out, nil
@@ -68,15 +65,15 @@ func (s *Service) State(ctx context.Context, userID string) (State, error) {
 // Turn turns it on or off for a notebook, which only its owners may, or with no notebook for
 // what only this person sees. to is where they were told it goes.
 func (s *Service) Turn(ctx context.Context, userID, notebookID string, on bool, to string) error {
-	p, err := s.places(ctx)
+	p, err := s.place(ctx)
 	if err != nil {
 		return err
 	}
-	if on && p.To() == "" {
+	if on && p.Host() == "" {
 		return errOff
 	}
-	if on && to != p.To() {
-		return apperr.New(apperr.Conflict, "The language model is somewhere else now. Look again at where your notes would go.")
+	if on && to != p.Host() {
+		return apperr.New(apperr.Conflict, "The speech server is somewhere else now. Look again at where your voice notes would go.")
 	}
 	id := sqlitedb.GiveAskingConsentParams{ID: userID, UserID: sql.NullString{String: userID, Valid: true}, Address: to, GivenBy: userID, Now: store.Now()}
 	if notebookID != "" {
@@ -85,21 +82,16 @@ func (s *Service) Turn(ctx context.Context, userID, notebookID string, on bool, 
 		if err != nil {
 			return err
 		}
-		if !authz.Can(role, authz.SendToModel) {
-			return apperr.New(apperr.Forbidden, "Only an owner of this notebook can let the language model read it.")
+		if !authz.Can(role, authz.SendVoice) {
+			return apperr.New(apperr.Forbidden, "Only an owner of this notebook can let its voice notes be sent.")
 		}
 	}
 	if on {
 		err = s.st.GiveAskingConsent(ctx, id)
 	} else {
-		if err = s.st.TakeAskingConsent(ctx, id.ID); err == nil {
-			err = s.sync.ForgetUnsendable(ctx, p.To())
-		}
-	}
-	if err == nil {
-		s.Wake()
+		err = s.st.TakeAskingConsent(ctx, id.ID)
 	}
 	return err
 }
 
-var errOff = apperr.New(apperr.Unavailable, "This Preston has no language model set up.")
+var errOff = apperr.New(apperr.Unavailable, "This Preston has no server that turns speech into text.")

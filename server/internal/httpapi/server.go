@@ -61,8 +61,7 @@ type Deps struct {
 	Hub      *syncer.Hub
 	Files    *files.Store
 	Notify   *notify.Service
-	// Asking has a language model find notes and answer from them; nil when there is none
-	// (tests).
+	// Asking has voice notes turned into text; nil when there is none (tests).
 	Asking *asking.Service
 	// Imports are the files people sent to be imported (exchange.go).
 	Imports *exchange.Imports

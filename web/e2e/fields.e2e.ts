@@ -46,7 +46,12 @@ test('a change from another device shows in a field with the cursor in it', asyn
 	expect(await before(title)).toBe('d Harbor');
 	// And goes on from there, also once that is saved.
 	await page.keyboard.type(' boat');
-	await page.waitForTimeout(1500);
+	await expect
+		.poll(
+			async () =>
+				(await apiCall(page, 'GET', `/notebooks/${notebook.id}/notes/${id}`)).body.title as string
+		)
+		.toBe('Old Harbor boat plans, new');
 	await elsewhere(`notes/${id}`, { title: 'The Old Harbor boat plans' });
 	await expect(title).toHaveValue('The Old Harbor boat plans');
 	expect(await before(title)).toBe('bor boat');
