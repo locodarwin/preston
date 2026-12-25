@@ -465,7 +465,7 @@ type invitation struct {
 
 // byHand begins the token of an invitation whose link its inviter was given. It is part of
 // what is hashed, so that nobody can take it off, and still tells once email goes out.
-const byHand = "hand."
+const byHand = "by-hand-"
 
 // sendInvite makes an invitation and emails its link.
 func (s *Service) sendInvite(ctx context.Context, inviter store.User, i invitation) (Invited, error) {
