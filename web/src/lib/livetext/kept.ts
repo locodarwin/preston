@@ -204,10 +204,12 @@ function wayOf(all: Moved, most: number, spot: Spot): { from: Spot; to: Target; 
 		const last = found.filter(
 			({ move }) => !found.some((x) => x.move !== move && x.seen.get(move.client) > move.clock)
 		);
-		// Two who moved it apart: then it goes by its words, as it did.
-		if (last.length !== 1 || !last[0].transfer.target) break;
-		const { source, target } = last[0].transfer;
-		const to = side ? target : { ...target, clock: target.clock + at.clock - source.clock };
+		const [to, ...others] = last.map(({ transfer: { source, target } }) =>
+			target && !side ? { ...target, clock: target.clock + at.clock - source.clock } : target
+		);
+		// Two who moved it apart: then it goes by its words, as it did. But two who took the
+		// same notes away at once have both said where it is.
+		if (!to || others.some((x) => x?.client !== to.client || x.clock !== to.clock)) break;
 		way.push({ from, to, key: last[0].key });
 		from = {
 			at: { client: to.client, clock: to.clock },

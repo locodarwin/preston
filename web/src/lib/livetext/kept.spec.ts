@@ -45,6 +45,14 @@ const change = (h: Headless, pos = 3) => {
 	h.editor.commands.setTextSelection(pos);
 	h.editor.commands.toggleHeading({ level: 2 });
 };
+/** The words the first comment is on. */
+const wordsOf = ({ editor: { state } }: Headless) => {
+	const marks = state.plugins
+		.map((p) => p.getState(state) as { ranges?: Map<string, { from: number; to: number }> })
+		.find((s) => s?.ranges instanceof Map)!.ranges!;
+	const at = marks.get('t0');
+	return at && state.doc.textBetween(at.from, at.to);
+};
 /** Some days of it, each with a few sessions and changes. */
 function days(
 	state: Uint8Array,
@@ -179,14 +187,29 @@ describe('a note written in each day', () => {
 		late.editor.commands.setTextSelection(9);
 		late.type('XY');
 		const again = open(leave(late), [anchor]);
-		const marks = again.editor.state.plugins
-			.map(
-				(p) =>
-					p.getState(again.editor.state) as { ranges?: Map<string, { from: number; to: number }> }
-			)
-			.find((s) => s?.ranges instanceof Map)!.ranges!;
-		const { from, to } = marks.get('t0')!;
-		expect(again.editor.state.doc.textBetween(from, to)).toBe('liXYne');
+		expect(wordsOf(again)).toBe('liXYne');
+		again.close();
+	}, 60_000);
+
+	it('keeps a comment on its words after two took the same notes away at once', () => {
+		at(0);
+		const h = open();
+		h.editor.commands.setTextSelection({ from: 7, to: 11 });
+		const anchors = [pinSelection(h.editor.state)!.anchor];
+		let state = days(leave(h), 0, 1, { sessions: 12, anchors });
+		at(KEPT + 5);
+		const [a, b] = [open(state, anchors), open(state, anchors)];
+		change(a, 45);
+		change(b, 62);
+		for (const x of [a, b]) expect(records(x.doc).size).toBeLessThan(20);
+		receive(a.doc, leave(b), 'heard');
+		state = days(leave(a), KEPT + 5, KEPT + 6, { sessions: 12, anchors });
+		at(3 * KEPT);
+		const late = open(state, anchors);
+		change(late, 45);
+		expect(records(late.doc).size).toBeLessThan(20);
+		const again = open(leave(late), anchors);
+		expect(wordsOf(again)).toBe('line');
 		again.close();
 	}, 60_000);
 
