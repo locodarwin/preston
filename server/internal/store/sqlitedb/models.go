@@ -411,20 +411,6 @@ type NoteLink struct {
 	TargetID   string
 }
 
-type NotePassage struct {
-	NoteID string
-	Place  int64
-	Hash   string
-	Vector []byte
-}
-
-type NoteReading struct {
-	NoteID      string
-	Model       string
-	NoteChanged time.Time
-	ReadAt      time.Time
-}
-
 type NoteTemplate struct {
 	ID         string
 	NotebookID string
