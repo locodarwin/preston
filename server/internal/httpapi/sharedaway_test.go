@@ -21,11 +21,6 @@ func TestNoRequestTellsOfWhatItNames(t *testing.T) {
 		b := newSecrets(t, d)
 		before := b.secretRows()
 		ws := "/notebooks/" + b.ws
-		form := func(c *client, path string, fields map[string]string) (int, string) {
-			code, out := b.s.uploadFile(t, c, path, fields, "new.txt", "new")
-			raw, _ := json.Marshal(out)
-			return code, string(raw)
-		}
 		send := func(method, path string, body func(id string) any) func(*client, string) (int, string) {
 			return func(c *client, id string) (int, string) { return b.ask(c, method, path, body(id)) }
 		}
@@ -44,14 +39,14 @@ func TestNoRequestTellsOfWhatItNames(t *testing.T) {
 			{"merges it into another", "note", send("POST", ws+"/notes/"+b.open["note"]+"/merge", func(id string) any { return map[string]any{"note_ids": []string{id}} })},
 			{"copies its text into another", "note", send("POST", ws+"/note-templates/"+uuid.NewString()+"/notes", func(id string) any { return map[string]any{"parent_id": id} })},
 			{"uploads a file into it", "subnotebook", func(c *client, id string) (int, string) {
-				return form(c, ws+"/file-uploads", map[string]string{"subnotebook_id": id})
+				return b.form(c, ws+"/file-uploads", map[string]string{"subnotebook_id": id})
 			}},
 			{"uploads a file into it", "folder", func(c *client, id string) (int, string) {
-				return form(c, ws+"/file-uploads", map[string]string{"folder_id": id})
+				return b.form(c, ws+"/file-uploads", map[string]string{"folder_id": id})
 			}},
 			{"saves it to Files", "note_attachment", send("POST", ws+"/file-saves", func(id string) any { return map[string]any{"attachment_id": id} })},
 			{"imports into it", "subnotebook", func(c *client, id string) (int, string) {
-				return form(c, ws+"/imports", map[string]string{"subnotebook": id})
+				return b.form(c, ws+"/imports", map[string]string{"subnotebook": id})
 			}},
 			{"asks about it", "subnotebook", send("POST", "/asking/questions", func(id string) any {
 				return map[string]any{"question": "What is there?", "notebookId": b.ws, "subnotebookId": id}
@@ -250,3 +245,71 @@ func TestNothingElseTellsOfWhatIsHidden(t *testing.T) {
 }
 
 func itoa(n int) string { raw, _ := json.Marshal(n); return string(raw) }
+
+// Who may only read or comment changes nothing there, by any way in.
+func TestAReaderChangesNothing(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		b := newSecrets(t, d)
+		in := b.subnotebook
+		other := b.author.make(b.ws, "notes", map[string]any{"subnotebook_id": in["subnotebook"], "title": "Other", "body": "# One\n\na\n\n# Two\n\nb"})
+		_, versions := b.author.do("GET", "/notebooks/"+b.ws+"/notes/"+other+"/versions", nil)
+		version := ""
+		if list, _ := versions["items"].([]any); len(list) > 0 {
+			version = named(list[0], "id")
+		}
+		ws, note := "/notebooks/"+b.ws, "/notebooks/"+b.ws+"/notes/"+in["note"]
+		before := b.secretRows()
+		for _, who := range []string{"reader", "commenter"} {
+			c := b.people[who]
+			for _, q := range []struct {
+				method, path string
+				body         any
+			}{
+				{"POST", note + "/duplicate", map[string]any{}},
+				{"POST", note + "/merge", map[string]any{"note_ids": []string{other}}},
+				{"POST", ws + "/notes/" + other + "/split", nil},
+				{"POST", note + "/text", map[string]any{"append": "Hi"}},
+				{"PATCH", note, map[string]any{"tags": []string{}}},
+				{"PATCH", note, map[string]any{"pinned_at": "2026-12-01T10:00:00Z"}},
+				{"PATCH", note, map[string]any{"locked_by": c.userID()}},
+				{"POST", note + "/versions", map[string]any{"name": "Mine"}},
+				{"PATCH", ws + "/notes/" + other + "/versions/" + version, map[string]any{"name": "Mine"}},
+				{"POST", note + "/attachments", aFile},
+				{"POST", note + "/linked-images", map[string]any{"url": "https://example.com/a.png"}},
+				{"POST", ws + "/note-moves", map[string]any{"note_ids": []string{in["note"]}}},
+				{"POST", ws + "/file-saves", map[string]any{"attachment_id": in["note_attachment"], "subnotebook_id": in["subnotebook"]}},
+				{"POST", ws + "/files/" + in["file"] + "/check-out", nil},
+				{"POST", ws + "/files/" + in["file"] + "/versions", aFile},
+				{"DELETE", ws + "/files/" + in["file"], nil},
+				{"DELETE", ws + "/folders/" + in["folder"], nil},
+				{"PATCH", ws + "/subnotebooks/" + in["subnotebook"], map[string]any{"name": "Mine"}},
+				{"DELETE", ws + "/subnotebooks/" + in["subnotebook"], nil},
+				{"PUT", ws + "/subnotebooks/" + in["subnotebook"] + "/private", map[string]any{"private": false}},
+				{"PUT", ws + "/subnotebooks/" + in["subnotebook"] + "/notebook", map[string]any{"notebookId": b.ws}},
+				{"PUT", ws + "/asking", map[string]any{"on": true, "to": ""}},
+			} {
+				if code, got := b.ask(c, q.method, q.path, q.body); code < 400 {
+					t.Errorf("%s, %s %s %v: %d %.200s", who, q.method, strings.ReplaceAll(q.path, b.ws, "ws"), q.body, code, got)
+				}
+			}
+			// Nor what is on notes they read: a tag changed everywhere is changed in none.
+			if _, got := b.ask(c, "POST", ws+"/tag-changes", map[string]any{"tag": "Quillfish", "to": "mine"}); strings.Contains(got, `"applied"`) {
+				t.Errorf("%s changes a tag: %s", who, got)
+			}
+			if code, got := b.form(c, ws+"/imports", map[string]string{"subnotebook": in["subnotebook"]}); code < 400 {
+				t.Errorf("%s imports: %d %s", who, code, got)
+			}
+		}
+		if after := b.secretRows(); after != before {
+			t.Errorf("it changed:\n%s\n%s", before, after)
+		}
+	})
+}
+
+// form sends a small file with a form's fields.
+func (b *secrets) form(c *client, path string, fields map[string]string) (int, string) {
+	b.t.Helper()
+	code, out := b.s.uploadFile(b.t, c, path, fields, "new.txt", "new")
+	raw, _ := json.Marshal(out)
+	return code, string(raw)
+}
