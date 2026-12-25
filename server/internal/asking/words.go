@@ -7,7 +7,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/find"
 )
 
-// common are words that say little of what a question is about.
+// common are words that say little of what is looked for.
 var common = func() map[string]bool {
 	out := map[string]bool{}
 	for w := range strings.FieldsSeq(`a about all am an and any are as at be been but by can could did do does for from
@@ -35,11 +35,11 @@ func stem(w string) string {
 	return w
 }
 
-// terms are the words that a question is about, each once.
-func terms(question string) []string {
+// terms are the words that some text is about, each once.
+func terms(text string) []string {
 	var out, all []string
 	seen := map[string]bool{}
-	for _, w := range wordsOf(question) {
+	for _, w := range wordsOf(text) {
 		w, small := stem(w), common[w]
 		if seen[w] {
 			continue

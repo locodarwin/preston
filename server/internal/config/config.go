@@ -95,7 +95,7 @@ type Config struct {
 	// Admin can say when a newer Preston is out: on or off. Off unless turned on:
 	// by default Preston asks nothing of any outside service.
 	UpdateCheck string `toml:"update_check"`
-	// AskURL, AskModel and AskKey are the language model that answers questions, and
+	// AskURL, AskModel and AskKey are the language model that sums up notes, and
 	// MeaningURL, MeaningModel and MeaningKey the one that says what a text means. Set
 	// here, they can't be changed in Settings, Admin.
 	AskURL       string `toml:"ask_url"`
@@ -149,7 +149,7 @@ var settings = []setting{
 	{"tls-listen", "PRESTON_TLS_LISTEN", "where HTTPS is served, with tls_domain set", func(c *Config) *string { return &c.TLSListen }},
 	{"tls-http-listen", "PRESTON_TLS_HTTP_LISTEN", "where plain HTTP answers the certificate's checks and sends people to HTTPS, with tls_domain set", func(c *Config) *string { return &c.TLSHTTPListen }},
 	{"update-check", "PRESTON_UPDATE_CHECK", "ask GitHub once a day whether a newer Preston is out, sending nothing else: on or off", func(c *Config) *string { return &c.UpdateCheck }},
-	{"ask-url", "PRESTON_ASK_URL", "where the language model is that answers questions about notes, such as http://192.168.1.20:11434/v1; empty leaves it to Settings, Admin", func(c *Config) *string { return &c.AskURL }},
+	{"ask-url", "PRESTON_ASK_URL", "where the language model is that sums up notes, such as http://192.168.1.20:11434/v1; empty leaves it to Settings, Admin", func(c *Config) *string { return &c.AskURL }},
 	{"ask-model", "PRESTON_ASK_MODEL", "the name of that model", func(c *Config) *string { return &c.AskModel }},
 	{"ask-key", "PRESTON_ASK_KEY", "a key for it, if it needs one", func(c *Config) *string { return &c.AskKey }},
 	{"meaning-url", "PRESTON_MEANING_URL", "where the model is that finds notes by meaning (embeddings); empty leaves it to Settings, Admin", func(c *Config) *string { return &c.MeaningURL }},
@@ -610,7 +610,7 @@ func (c Config) ImageLinkAddresses() ([]netip.AddrPort, error) {
 	return out, nil
 }
 
-// Models are the language models set here, for answers and for what texts mean, and the
+// Models are the language models set here, for summaries and for what texts mean, and the
 // server that turns speech into text.
 func (c Config) Models() (answers, meaning, speech llm.Place) {
 	// Checked when the settings were read.

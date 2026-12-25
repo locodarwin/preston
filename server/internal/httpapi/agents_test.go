@@ -27,7 +27,6 @@ var tokenRoutes = map[string]string{
 	"POST /admin/asking/try":             "none",
 	"GET /asking":                        "none",
 	"PUT /asking/own":                    "none",
-	"POST /asking/questions":             "none",
 	"POST /asking/close":                 "none",
 	"PUT /notebooks/{notebookId}/asking": "none",
 	"POST /notebooks/{notebookId}/attachments/{attachmentId}/words": "none",

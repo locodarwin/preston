@@ -1,11 +1,10 @@
-// A language model finds notes by what they mean, answers questions from them and sums them
-// up: set up by the admin, turned on by whoever owns the notebook. On a server of the test's
+// A language model finds notes by what they mean and sums them up: set up by the admin, turned on by whoever owns the notebook. On a server of the test's
 // own, for the model is everyone's there.
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { axe } from './axe';
 import { standInModel, type Model } from './fixtures/model';
-import { apiCall, commandPalette, controlled, make, noteText, synced } from './helpers';
+import { apiCall, controlled, make, noteText, synced } from './helpers';
 import { OwnServer } from './ownServer';
 import { expect, test, type Page } from './test';
 
@@ -35,7 +34,7 @@ async function lookFor(page: Page, words: string, phone: boolean) {
 	await search(page).getByRole('combobox').fill(words);
 }
 
-test('a model is set up and turned on, finds notes by what they mean, answers and sums up', async ({
+test('a model is set up and turned on, finds notes by what they mean and sums up', async ({
 	browser,
 	isMobile
 }, info) => {
@@ -59,7 +58,7 @@ test('a model is set up and turned on, finds notes by what they mean, answers an
 
 		// The admin tries it, and saves.
 		await page.goto('/settings/admin/model');
-		const answers = page.getByRole('group', { name: 'For answers' });
+		const answers = page.getByRole('group', { name: 'For summaries' });
 		const meaning = page.getByRole('group', { name: 'For meaning' });
 		for (const part of [answers, meaning]) {
 			await part.getByLabel('Address').fill(model.address);
@@ -102,48 +101,18 @@ test('a model is set up and turned on, finds notes by what they mean, answers an
 		await search(page).getByRole('button', { name: 'Sunday' }).click();
 		await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Sunday');
 
-		// A question from search, answered with a link to the paragraph.
-		const ask = page.getByRole('dialog', { name: 'Ask your notes' });
-		model.reply = (sent) => {
-			const n = /Passage (\d+), from the note "Tuesday"/.exec(sent)![1];
-			return `New brakes and tires, for 300 [${n}]. ![x](https://evil.test/x.png) [99]`;
-		};
-		await lookFor(page, 'What did the car cost?', isMobile);
-		await search(page).getByRole('button', { name: 'Ask your notes' }).click();
-		await expect(ask.getByRole('textbox', { name: 'Your question' })).toHaveValue(
-			'What did the car cost?'
-		);
-		await ask.getByRole('button', { name: 'Ask', exact: true }).click();
-		await expect(ask.getByRole('region', { name: 'Answer' })).toContainText(
-			/New brakes and tires, for 300\s*1\s*\./
-		);
-		await expect(ask.getByRole('list', { name: 'Where it is from' })).toContainText('Tuesday');
-		await expect(ask.locator('img')).toHaveCount(0);
-		await axe(page);
-		await ask.getByRole('link', { name: 'From Tuesday' }).click();
-		await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Tuesday');
-		await expect(page).toHaveURL(/#p=0\.0\./);
-
-		// It is still there, and becomes a note with the link in it.
-		const palette = await commandPalette(page, isMobile);
-		await palette.getByRole('combobox').fill('Ask your');
-		await palette.getByRole('option', { name: 'Ask your notes' }).first().click();
-		await ask.getByRole('button', { name: 'Keep as a note' }).click();
-		await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue(
-			'What did the car cost?'
-		);
-		await expect(noteText(page).getByRole('link', { name: 'Tuesday' })).toBeVisible();
-
 		// Summed up, a note is as it was until that is put in.
 		model.reply = () => 'The car has new brakes.';
 		await page.goto(`/notes?note=${tuesday}`);
 		await expect(noteText(page)).toContainText('Took the vehicle in.');
 		const sumUp = page.getByRole(isMobile ? 'menuitem' : 'button', { name: 'Summarize' });
-		await expect(async () => {
-			if (!(await sumUp.isVisible()))
-				await page.getByRole('button', { name: 'More for this note' }).click({ timeout: 1000 });
-			await sumUp.click({ timeout: 1000 });
-		}).toPass();
+		const summarize = () =>
+			expect(async () => {
+				if (!(await sumUp.isVisible()))
+					await page.getByRole('button', { name: 'More for this note' }).click({ timeout: 1000 });
+				await sumUp.click({ timeout: 1000 });
+			}).toPass();
+		await summarize();
 		const summary = page.getByRole('region', { name: 'Summary' });
 		await expect(summary).toContainText('The car has new brakes.');
 		await axe(page);
@@ -152,17 +121,13 @@ test('a model is set up and turned on, finds notes by what they mean, answers an
 		await expect(summary).toHaveCount(0);
 		await expect(noteText(page).locator('p').first()).toHaveText('The car has new brakes.');
 
-		// A long answer is stopped.
+		// A long one is stopped.
 		model.pause = 200;
 		model.reply = () => 'On and on it goes. '.repeat(200);
-		await commandPalette(page, isMobile);
-		await palette.getByRole('combobox').fill('Ask your');
-		await palette.getByRole('option', { name: 'Ask your notes' }).first().click();
-		await ask.getByRole('textbox', { name: 'Your question' }).fill('Which tires?');
-		await ask.getByRole('button', { name: 'Ask', exact: true }).click();
-		await expect(ask.getByText('On and on')).toBeVisible();
-		await ask.getByRole('button', { name: 'Stop' }).click();
-		await expect(ask.getByText('Stopped.')).toBeVisible();
+		await summarize();
+		await expect(summary).toContainText('On and on');
+		await summary.getByRole('button', { name: 'Stop' }).click();
+		await expect(summary.getByRole('button', { name: 'Throw away' })).toBeVisible();
 	} finally {
 		await model.close();
 		await server.end();

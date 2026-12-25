@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	// maxAsked is how long a question may be, in characters.
+	// maxAsked is how long the words may be, in characters.
 	maxAsked = 1000
 	// closest is how many notes are close in meaning at most.
 	closest = 8
@@ -24,7 +24,7 @@ const (
 
 // CloseNote is a note close in meaning to what was asked.
 type CloseNote struct {
-	NotebookID, NoteID string
+	NoteID string
 	// Words are its closest paragraph, and Link names that for a link.
 	Words, Link string
 }
@@ -77,7 +77,7 @@ func (s *Service) Close(ctx context.Context, userID, notebookID, subnotebookID, 
 		if !ok {
 			continue
 		}
-		c := CloseNote{NotebookID: r.notebook, NoteID: r.note}
+		c := CloseNote{NoteID: r.note}
 		if at := t.about(words); at >= 0 {
 			c.Words, c.Link = t.Paragraphs[at].Text, t.Paragraphs[at].Link
 		}
@@ -91,45 +91,26 @@ var (
 	errBusy  = apperr.New(apperr.TooMany, "The language model has enough to do right now. Try again in a moment.")
 )
 
-// ready checks what is asked, and says of which notes: in one notebook, or in all of
-// someone's that are on.
-func (s *Service) ready(ctx context.Context, userID, notebookID, subnotebookID string, words *string) (Places, []syncer.Asking, error) {
+// ready checks what is looked for, and says among which notes.
+func (s *Service) ready(ctx context.Context, userID, notebookID, subnotebookID string, words *string) (Places, syncer.Asking, error) {
 	if *words = strings.TrimSpace(*words); *words == "" {
-		return Places{}, nil, invalid("question", "Ask something first.")
+		return Places{}, syncer.Asking{}, invalid("words", "Look for something first.")
 	}
 	if utf8.RuneCountInString(*words) > maxAsked {
-		return Places{}, nil, invalid("question", "That is too long. Ask it in %d characters at most.", maxAsked)
+		return Places{}, syncer.Asking{}, invalid("words", "That is too long. Say it in %d characters at most.", maxAsked)
 	}
 	p, err := s.places(ctx)
 	if err != nil {
-		return p, nil, err
+		return p, syncer.Asking{}, err
 	}
 	if p.To() == "" {
-		return p, nil, errOff
-	}
-	if notebookID == "" {
-		st, err := s.State(ctx, userID)
-		if err != nil {
-			return p, nil, err
-		}
-		var in []syncer.Asking
-		for _, n := range st.Notebooks {
-			if n.On {
-				in = append(in, syncer.Asking{UserID: userID, NotebookID: n.ID, To: p.To()})
-			}
-		}
-		if in == nil {
-			return p, nil, errNoneOn
-		}
-		return p, in, nil
+		return p, syncer.Asking{}, errOff
 	}
 	if err := s.on(ctx, userID, notebookID, p); err != nil {
-		return p, nil, err
+		return p, syncer.Asking{}, err
 	}
-	return p, []syncer.Asking{{UserID: userID, NotebookID: notebookID, Subnotebook: subnotebookID, To: p.To()}}, nil
+	return p, syncer.Asking{UserID: userID, NotebookID: notebookID, Subnotebook: subnotebookID, To: p.To()}, nil
 }
-
-var errNoneOn = apperr.New(apperr.Forbidden, "The language model may not read any of your notebooks yet. Turn it on in Settings, Ask your notes.")
 
 // on is whether a notebook that someone is in is turned on.
 func (s *Service) on(ctx context.Context, userID, notebookID string, p Places) error {
@@ -145,7 +126,7 @@ func (s *Service) on(ctx context.Context, userID, notebookID string, p Places) e
 			return nil
 		}
 	}
-	return apperr.New(apperr.Forbidden, "The language model may not read this notebook. An owner of it can turn it on in Settings, Ask your notes.")
+	return apperr.New(apperr.Forbidden, "The language model may not read this notebook. An owner of it can turn it on in Settings, Language model.")
 }
 
 // plain is an error of the address as an answer: its words, as something that is not there now.
@@ -167,8 +148,8 @@ func (s *Service) meaningOf(ctx context.Context, p Places, words string) ([]floa
 
 // ref names a passage by its note and its words, and says how well it fits.
 type ref struct {
-	notebook, note, hash string
-	score                float64
+	note, hash string
+	score      float64
 }
 
 func (r ref) key() [2]string { return [2]string{r.note, r.hash} }
@@ -179,26 +160,24 @@ func byScore(a, b ref) int {
 
 // nearest are the most passages at most that are nearest in meaning, the nearest first. The
 // vectors come from the database a few notes at a time, and none stay.
-func (s *Service) nearest(ctx context.Context, p Places, in []syncer.Asking, want []float32, most int) ([]ref, error) {
+func (s *Service) nearest(ctx context.Context, p Places, a syncer.Asking, want []float32, most int) ([]ref, error) {
 	var out []ref
-	for _, a := range in {
-		ids, err := s.sync.AskedIDs(ctx, a, nil)
-		if err != nil {
-			return nil, err
+	ids, err := s.sync.AskedIDs(ctx, a, nil)
+	if err != nil {
+		return nil, err
+	}
+	err = s.sync.Passages(ctx, ids, cutBy+p.Meaning.Model, func(x syncer.Passage) {
+		score := near(want, x.Vector)
+		if len(out) >= 2*most {
+			slices.SortFunc(out, byScore)
+			out = out[:most]
 		}
-		err = s.sync.Passages(ctx, ids, cutBy+p.Meaning.Model, func(x syncer.Passage) {
-			score := near(want, x.Vector)
-			if len(out) >= 2*most {
-				slices.SortFunc(out, byScore)
-				out = out[:most]
-			}
-			if len(out) < most || score > out[most-1].score {
-				out = append(out, ref{a.NotebookID, x.Note, x.Hash, score})
-			}
-		})
-		if err != nil {
-			return nil, err
+		if len(out) < most || score > out[most-1].score {
+			out = append(out, ref{x.Note, x.Hash, score})
 		}
+	})
+	if err != nil {
+		return nil, err
 	}
 	slices.SortFunc(out, byScore)
 	return out[:min(most, len(out))], nil
@@ -206,33 +185,31 @@ func (s *Service) nearest(ctx context.Context, p Places, in []syncer.Asking, wan
 
 // texts are the passages themselves, read from the notes as they are at this moment, for
 // whoever asks. What they don't see any more, or what may no longer be sent, is not there.
-func (s *Service) texts(ctx context.Context, in []syncer.Asking, refs []ref) (map[[2]string]passage, error) {
+func (s *Service) texts(ctx context.Context, a syncer.Asking, refs []ref) (map[[2]string]passage, error) {
 	out := map[[2]string]passage{}
 	want := map[[2]string]bool{}
 	for _, r := range refs {
 		want[r.key()] = true
 	}
-	for _, a := range in {
-		ids := []string{}
-		for _, r := range refs {
-			if r.notebook == a.NotebookID && !slices.Contains(ids, r.note) {
-				ids = append(ids, r.note)
+	ids := []string{}
+	for _, r := range refs {
+		if !slices.Contains(ids, r.note) {
+			ids = append(ids, r.note)
+		}
+	}
+	fields, err := s.sync.FieldsOn(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.sync.AskedNotes(ctx, a, ids, func(n syncer.AskedNote) {
+		n.Fields = fields[n.ID]
+		for _, x := range cut(n) {
+			if key := [2]string{n.ID, x.Hash()}; want[key] {
+				out[key] = x
 			}
 		}
-		fields, err := s.sync.FieldsOn(ctx, ids)
-		if err != nil {
-			return nil, err
-		}
-		if err := s.sync.AskedNotes(ctx, a, ids, func(n syncer.AskedNote) {
-			n.Fields = fields[n.ID]
-			for _, x := range cut(n) {
-				if key := [2]string{n.ID, x.Hash()}; want[key] {
-					out[key] = x
-				}
-			}
-		}); err != nil {
-			return nil, err
-		}
+	}); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

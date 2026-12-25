@@ -189,7 +189,7 @@ func (h *handlers) FindClose(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// pieces writes an answer line by line as it comes. Until the first line an error can still
+// pieces writes what a model says line by line as it comes. Until the first line an error can still
 // be answered as one.
 type pieces struct {
 	mu    sync.Mutex
@@ -244,23 +244,6 @@ func (p *pieces) write(line []byte) error {
 	return nil
 }
 
-func (p *pieces) say(x asking.Piece) error {
-	out := api.AskingPiece{}
-	if s := x.Source; s == nil {
-		out.Text = &x.Text
-	} else {
-		out.Source = &struct {
-			Name       string `json:"name"`
-			NoteId     string `json:"noteId"`
-			NotebookId string `json:"notebookId"`
-			Number     int    `json:"number"`
-			Paragraph  string `json:"paragraph"`
-			Words      string `json:"words"`
-		}{Name: s.Name, NoteId: s.NoteID, NotebookId: s.NotebookID, Number: s.Number, Paragraph: s.Link, Words: s.Words}
-	}
-	return p.line(out)
-}
-
 func (p *pieces) line(x api.AskingPiece) error {
 	raw, err := json.Marshal(x)
 	if err != nil {
@@ -270,13 +253,9 @@ func (p *pieces) line(x api.AskingPiece) error {
 }
 
 // end is the last line, or the error itself where nothing was written yet.
-func (p *pieces) end(h *handlers, r *http.Request, end asking.End, err error) {
+func (p *pieces) end(h *handlers, r *http.Request, err error) {
 	if err == nil {
-		out := api.AskingPiece{End: &struct {
-			Linked  bool `json:"linked"`
-			Nothing bool `json:"nothing"`
-		}{Linked: end.Linked, Nothing: end.Nothing}}
-		_ = p.line(out)
+		_ = p.line(api.AskingPiece{End: new(true)})
 	}
 	p.mu.Lock()
 	began := p.began
@@ -299,22 +278,6 @@ func (p *pieces) end(h *handlers, r *http.Request, end asking.End, err error) {
 	}
 }
 
-func (h *handlers) AskNotes(w http.ResponseWriter, r *http.Request) {
-	who := h.asks(w, r)
-	var body api.AskNotesJSONRequestBody
-	if who == "" || !h.decode(w, r, &body) {
-		return
-	}
-	in, place := deref(body.NotebookId), deref(body.SubnotebookId)
-	if in == "" && place != "" {
-		h.fail(w, r, apperr.New(apperr.Invalid, "Say which notebook the subnotebook is in."))
-		return
-	}
-	p := answerInPieces(w)
-	end, err := h.asking.Ask(r.Context(), who, in, place, body.Question, p.say)
-	p.end(h, r, end, err)
-}
-
 func (h *handlers) SummarizeNote(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
 	who := h.asks(w, r)
 	if who == "" {
@@ -329,11 +292,11 @@ func (h *handlers) SummarizeNote(w http.ResponseWriter, r *http.Request, noteboo
 	}, func(words string) error {
 		return p.line(api.AskingPiece{Text: &words})
 	})
-	p.end(h, r, asking.End{}, err)
+	p.end(h, r, err)
 }
 
 // HearAttachment turns a recording into text. It can take as long as the recording is, so it
-// answers as a question is: the empty lines meanwhile keep the connection.
+// answers as a summary does: the empty lines meanwhile keep the connection.
 func (h *handlers) HearAttachment(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, attachmentID api.AttachmentId) {
 	who := h.asks(w, r)
 	if who == "" {
@@ -344,5 +307,5 @@ func (h *handlers) HearAttachment(w http.ResponseWriter, r *http.Request, notebo
 	if err == nil {
 		err = p.line(api.AskingPiece{Text: &text})
 	}
-	p.end(h, r, asking.End{}, err)
+	p.end(h, r, err)
 }

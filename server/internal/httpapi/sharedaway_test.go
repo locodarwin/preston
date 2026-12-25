@@ -48,9 +48,6 @@ func TestNoRequestTellsOfWhatItNames(t *testing.T) {
 			{"imports into it", "subnotebook", func(c *client, id string) (int, string) {
 				return b.form(c, ws+"/imports", map[string]string{"subnotebook": id})
 			}},
-			{"asks about it", "subnotebook", send("POST", "/asking/questions", func(id string) any {
-				return map[string]any{"question": "What is there?", "notebookId": b.ws, "subnotebookId": id}
-			})},
 			{"finds what is close in it", "subnotebook", send("POST", "/asking/close", func(id string) any {
 				return map[string]any{"words": "Quillfish", "notebookId": b.ws, "subnotebookId": id}
 			})},

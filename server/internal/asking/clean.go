@@ -2,33 +2,26 @@ package asking
 
 import (
 	"regexp"
-	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 )
 
 // cleaner takes what a model writes, as it comes, and lets through words and nothing else:
-// no pictures, no links and no marks of Markdown but lists. A number in brackets becomes a
-// link where it is the number of a passage that was sent, and is left out where it is not.
+// no pictures, no links and no marks of Markdown but lists.
 // Notes can hold words that are meant to steer the model, so whatever it writes is taken for
 // text that anyone may have written.
 type cleaner struct {
-	// passages is how many were sent. Without any, brackets are only brackets.
-	passages int
 	// known says whether an address is one that the notes themselves have.
 	known func(address string) bool
 	text  func(words string)
-	link  func(passage int, claim string)
 
 	buf string
 	// space is what came between the last word and the next.
 	space string
-	// claim is what was said since the last link, or the sentence before it.
-	claim strings.Builder
 	// began is whether anything was let through, thinking whether what comes is a model
 	// talking to itself, and dropped whether something was left out right before.
-	began, thinking, dropped, cited bool
+	began, thinking, dropped bool
 }
 
 const (
@@ -37,11 +30,7 @@ const (
 	longestHeld = 2000
 )
 
-var (
-	citation = regexp.MustCompile(`^\^?(?i:passages?|notes?)? ?#?\d{1,3}(\s*(,|;|and|&|-|–)\s*#?\d{1,3})*$`)
-	number   = regexp.MustCompile(`\d+`)
-	address  = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://|www\.|(mailto|javascript|data|tel):[^\s])`)
-)
+var address = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://|www\.|(mailto|javascript|data|tel):[^\s])`)
 
 // add takes more of what was written, and end says that was all.
 func (c *cleaner) add(more string) { c.buf += more; c.work(false) }
@@ -152,15 +141,6 @@ func (c *cleaner) bracket(picture, held bool) bool {
 	switch {
 	case picture:
 		c.buf, c.dropped = rest, true
-	case c.passages > 0 && citation.MatchString(strings.TrimSpace(inner)):
-		c.buf, c.dropped = rest, true
-		claim := c.claim.String()
-		for _, n := range number.FindAllString(inner, -1) {
-			if at, _ := strconv.Atoi(n); at >= 1 && at <= c.passages {
-				c.link(at, claim)
-				c.cited = true
-			}
-		}
 	case isLink || strings.HasPrefix(inner, "["):
 		// Its words, and in them there may be the same again.
 		c.buf = strings.Trim(inner, "[]") + rest
@@ -220,11 +200,5 @@ func (c *cleaner) word(w string) {
 		space = " "
 	}
 	c.space, c.began, c.dropped = "", true, false
-	// What a link is for is the sentence it stands after.
-	if c.cited && !strings.ContainsRune(".,;:!?)", first) {
-		c.claim.Reset()
-		c.cited = false
-	}
-	c.claim.WriteString(space + w)
 	c.text(space + w)
 }

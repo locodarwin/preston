@@ -62,7 +62,7 @@ export function settingsNav({ notebook: w, local, instanceAdmin, desktop }: NavF
 			? []
 			: [
 					{
-						label: 'Ask your notes',
+						label: 'Language model',
 						icon: 'asking' as const,
 						href: resolve('/(app)/settings/asking')
 					},

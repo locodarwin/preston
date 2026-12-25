@@ -3126,7 +3126,7 @@ type ApiToken struct {
 
 // Asking defines model for Asking.
 type Asking struct {
-	// Answers Whether questions are answered and notes summed up.
+	// Answers Whether notes are summed up.
 	Answers bool `json:"answers"`
 
 	// Meaning Whether notes are found by what they mean.
@@ -3175,13 +3175,7 @@ type AskingModelState struct {
 // AskingPiece One of these.
 type AskingPiece struct {
 	// End That was all.
-	End *struct {
-		// Linked Something in it is linked to a note.
-		Linked bool `json:"linked"`
-
-		// Nothing The notes don't say.
-		Nothing bool `json:"nothing"`
-	} `json:"end,omitempty"`
+	End *bool `json:"end,omitempty"`
 
 	// Error What went wrong on the way.
 	Error *string `json:"error,omitempty"`
@@ -3192,24 +3186,7 @@ type AskingPiece struct {
 		Part int `json:"part"`
 	} `json:"reading,omitempty"`
 
-	// Source Where the words before it are from.
-	Source *struct {
-		// Name What the note is called.
-		Name       string `json:"name"`
-		NoteId     string `json:"noteId"`
-		NotebookId string `json:"notebookId"`
-
-		// Number The same for the same passage.
-		Number int `json:"number"`
-
-		// Paragraph Names it in a link to the note
-		Paragraph string `json:"paragraph"`
-
-		// Words The paragraph.
-		Words string `json:"words"`
-	} `json:"source,omitempty"`
-
-	// Text More words of the answer. Plain text, with lists as lines that start with "- ".
+	// Text More words of it. Plain text, with lists as lines that start with "- ".
 	Text *string `json:"text,omitempty"`
 }
 
@@ -6403,18 +6380,6 @@ type FindCloseJSONBody struct {
 	Words         string  `json:"words"`
 }
 
-// AskNotesJSONBody defines parameters for AskNotes.
-type AskNotesJSONBody struct {
-	// NotebookId Without one, all of the caller's notebooks that are turned on.
-	NotebookId *string `json:"notebookId,omitempty"`
-
-	// Question 1000 characters at most.
-	Question string `json:"question"`
-
-	// SubnotebookId Only the notes in this subnotebook of the notebook.
-	SubnotebookId *string `json:"subnotebookId,omitempty"`
-}
-
 // SignInWithAppCodeJSONBody defines parameters for SignInWithAppCode.
 type SignInWithAppCodeJSONBody struct {
 	Code  string `json:"code"`
@@ -7640,9 +7605,6 @@ type FindCloseJSONRequestBody FindCloseJSONBody
 // TurnOwnAskingJSONRequestBody defines body for TurnOwnAsking for application/json ContentType.
 type TurnOwnAskingJSONRequestBody = AskingTurn
 
-// AskNotesJSONRequestBody defines body for AskNotes for application/json ContentType.
-type AskNotesJSONRequestBody AskNotesJSONBody
-
 // SignInWithAppCodeJSONRequestBody defines body for SignInWithAppCode for application/json ContentType.
 type SignInWithAppCodeJSONRequestBody SignInWithAppCodeJSONBody
 
@@ -8302,9 +8264,6 @@ type ServerInterface interface {
 
 	// (PUT /asking/own)
 	TurnOwnAsking(w http.ResponseWriter, r *http.Request)
-
-	// (POST /asking/questions)
-	AskNotes(w http.ResponseWriter, r *http.Request)
 
 	// (POST /auth/app-code)
 	SignInWithAppCode(w http.ResponseWriter, r *http.Request)
@@ -9460,20 +9419,6 @@ func (siw *ServerInterfaceWrapper) TurnOwnAsking(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.TurnOwnAsking(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// AskNotes operation middleware
-func (siw *ServerInterfaceWrapper) AskNotes(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AskNotes(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19250,7 +19195,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/asking/own", wrapper.TurnOwnAsking)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/notebooks/{notebookId}/asking", wrapper.TurnNotebookAsking)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/asking/close", wrapper.FindClose)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/asking/questions", wrapper.AskNotes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/summary", wrapper.SummarizeNote)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/attachments/{attachmentId}/words", wrapper.HearAttachment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/asking", wrapper.GetAskingSettings)
