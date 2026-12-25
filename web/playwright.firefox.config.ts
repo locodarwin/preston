@@ -5,7 +5,8 @@ import base from './playwright.config';
 // tests that use what only Chromium has, or that stand in for an Android keyboard.
 export default {
 	...base,
-	workers: 4,
+	// Each window takes about a gigabyte.
+	workers: 3,
 	projects: [
 		base.projects![0],
 		{
