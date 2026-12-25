@@ -25,12 +25,13 @@ const BYTES = 250_000;
 const FRESH = 2;
 /** And in the first days, about the most bytes. */
 const BYTES_FRESH = 1_000_000;
-/** The last few stay in any case, as somebody may be typing in what they moved. */
+/** The last few stay up to that much, as somebody may be typing in what they moved, and the very last. */
 const LAST = 10;
 /** Of notes from before they had a date, about how many bytes: the last ones. */
 const UNDATED = 50_000;
-/** So many go at once, or none. */
+/** So many go at once, or so many bytes, or none. */
 const BATCH = 16;
+const BATCH_BYTES = 100_000;
 /** How many clients a note names before the quiet ones are named apart: those of so many notes ago. */
 const CLIENTS = 20;
 const QUIET = 40;
@@ -189,21 +190,16 @@ function spotsOf(anchor: string): Spot[] {
 		return [];
 	}
 }
+/** What moved letters of each client. */
+type Moved = Map<number, (Noted & { transfer: Transfer })[]>;
 /** Where notes take a pinned place, one after another. */
-function wayOf(all: Noted[], spot: Spot): { from: Spot; to: Target; key: string }[] {
+function wayOf(all: Moved, most: number, spot: Spot): { from: Spot; to: Target; key: string }[] {
 	const way: { from: Spot; to: Target; key: string }[] = [];
-	for (let from = spot; way.length <= all.length;) {
+	for (let from = spot; way.length <= most;) {
 		const { at, side } = from;
-		const found = all.flatMap((noted) =>
-			noted.move.transfers
-				.filter(
-					({ source: s }) =>
-						s.client === at.client &&
-						s.boundary === side &&
-						s.clock <= at.clock &&
-						at.clock < s.clock + s.length
-				)
-				.map((transfer) => ({ ...noted, transfer }))
+		const found = (all.get(at.client) ?? []).filter(
+			({ transfer: { source: s } }) =>
+				s.boundary === side && s.clock <= at.clock && at.clock < s.clock + s.length
 		);
 		const last = found.filter(
 			({ move }) => !found.some((x) => x.move !== move && x.seen.get(move.client) > move.clock)
@@ -224,9 +220,17 @@ function wayOf(all: Noted[], spot: Spot): { from: Spot; to: Target; key: string 
 /** Where the pins are now that went by notes that are to go. */
 function inOneStep(all: Noted[], gone: ReadonlySet<string>, pins: readonly string[]): Transfer[] {
 	const steps = new Map<string, Transfer>();
-	const some = all.filter(({ move }) => isMove(move));
+	const moved: Moved = new Map();
+	for (const noted of pins.length ? all : [])
+		if (isMove(noted.move))
+			for (const transfer of noted.move.transfers) {
+				const { client } = transfer.source;
+				const had = moved.get(client);
+				if (had) had.push({ ...noted, transfer });
+				else moved.set(client, [{ ...noted, transfer }]);
+			}
 	for (const spot of pins.flatMap(spotsOf)) {
-		const way = wayOf(some, spot);
+		const way = wayOf(moved, all.length, spot);
 		const first = way.find(({ key }) => gone.has(key));
 		if (!first) continue;
 		const { at, side } = first.from;
@@ -238,20 +242,20 @@ function inOneStep(all: Noted[], gone: ReadonlySet<string>, pins: readonly strin
 
 /** Takes the notes away that nobody can need any more. */
 export function tidy(doc: Y.Doc, moves: Y.Map<Move>) {
-	const pins = moves.size < BATCH ? null : pinned.get(doc)?.();
+	const pins = pinned.get(doc)?.();
 	if (!pins) return;
 	const now = today();
 	const gone = new Set<string>();
 	const stay = new Set<string>();
-	let [bytes, undated] = [0, 0];
+	let [bytes, undated, large] = [0, 0, 0];
 	const all = inOrder(doc, moves);
 	for (const [many, { key, move }] of [...all].reverse().entries()) {
 		const size = bytesOf(move);
+		bytes += size;
 		// A clock that is ahead says nothing.
 		const isDated = typeof move.at === 'number' && move.at <= now + 1;
 		let isOld: boolean;
 		if (isDated) {
-			bytes += size;
 			const age = now - move.at!;
 			isOld =
 				age > KEPT || bytes > BYTES_FRESH || (age >= FRESH && (many >= MANY || bytes > BYTES));
@@ -259,10 +263,12 @@ export function tidy(doc: Y.Doc, moves: Y.Map<Move>) {
 			undated += size;
 			isOld = undated > UNDATED;
 		}
-		if (isOld && many >= LAST) gone.add(key);
-		else if (move.base) stay.add(move.base);
+		if (isOld && (many >= LAST || (many > 0 && bytes > BYTES_FRESH))) {
+			gone.add(key);
+			large += size;
+		} else if (move.base) stay.add(move.base);
 	}
-	if (gone.size < BATCH) return;
+	if (gone.size < BATCH && large < BATCH_BYTES) return;
 	const transfers = inOneStep(all, gone, pins);
 	for (const key of gone) moves.delete(key);
 	const bases = basesOf(doc);

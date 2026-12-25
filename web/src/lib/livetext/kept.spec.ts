@@ -63,7 +63,7 @@ function days(
 	return state;
 }
 /** As it was written before notes had a date: each names every client there ever was. */
-function older(state: Uint8Array, many: number) {
+function older(state: Uint8Array, many: number, letters = 0) {
 	const doc = new Y.Doc();
 	Y.applyUpdate(doc, state);
 	const all = records(doc);
@@ -78,7 +78,10 @@ function older(state: Uint8Array, many: number) {
 				...Y.decodeStateVector(Y.encodeStateVector(doc)),
 				...Array.from({ length: 300 }, (_, c): [number, number] => [c + 1, 5])
 			],
-			transfers: []
+			transfers: Array.from({ length: letters }, (_, n) => ({
+				source: { client: 9, clock: n * 2, length: 1 },
+				target: { client: 9, clock: 100_000 + n * 2, type: { client: 9, clock: 1 } }
+			}))
 		});
 	}
 	return Y.encodeStateAsUpdate(doc);
@@ -109,6 +112,15 @@ describe('a note written in each day', () => {
 		const now = records(h.doc).size;
 		change(h);
 		expect(records(h.doc).size).toBe(now + 1);
+		h.close();
+	});
+
+	it('loses a few that are very large, as an Undo in an older version leaves them', () => {
+		at(0);
+		const h = open(older(leave(open()), 9, 4000));
+		expect(said(h.doc)).toBeGreaterThan(4_000_000);
+		change(h);
+		expect(said(h.doc)).toBeLessThan(1_500_000);
 		h.close();
 	});
 
