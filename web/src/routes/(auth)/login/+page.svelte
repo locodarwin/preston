@@ -139,11 +139,19 @@
 
 {#if sentTo}
 	<div class="stack">
-		<h1 tabindex="-1" {@attach focusNow}>Check your email</h1>
-		<p class="lead">
-			If <strong>{sentTo}</strong> has an account, a sign-in link is on its way. It works once and expires
-			in 15 minutes.
-		</p>
+		{#if session.noEmail}
+			<h1 tabindex="-1" {@attach focusNow}>Ask for your link</h1>
+			<p class="lead">
+				This Preston sends no email. If <strong>{sentTo}</strong> has an account, a sign-in link is in
+				the server's log: ask whoever runs it for the link. It works once and expires in 15 minutes.
+			</p>
+		{:else}
+			<h1 tabindex="-1" {@attach focusNow}>Check your email</h1>
+			<p class="lead">
+				If <strong>{sentTo}</strong> has an account, a sign-in link is on its way. It works once and expires
+				in 15 minutes.
+			</p>
+		{/if}
 		{#if !again}
 			<p class="other">
 				Have an authenticator app? <button type="button" class="link" onclick={() => useApp(true)}
@@ -198,7 +206,7 @@
 				variant={canPasskey || organization ? 'secondary' : 'primary'}
 				disabled={busy}
 			>
-				Email me a sign-in link
+				{session.noEmail ? 'Ask for a sign-in link' : 'Email me a sign-in link'}
 			</Button>
 			<!-- Signing in again is for what an app's code alone can't do. -->
 			{#if !again}

@@ -22,7 +22,7 @@ import { DEFAULTS, LISTS, SYNC_SCHEMA, type Entity, type Values } from './entiti
 import { deviceClock, instead, rightNow } from './deviceClock';
 import type { Made } from './hlc';
 import { sayNoRoom } from './noRoom';
-import { goesFor, onePush, PUSH_BATCH, upgrade, wholeWords } from './outbox';
+import { goesFor, goesOnFrom, onePush, PUSH_BATCH, upgrade, wholeWords } from './outbox';
 import { settled as allSettled } from './settled';
 import { follow } from './follow';
 import { forgetFiles, forgetFilesBut, forgetNoteFiles } from '../fileCache';
@@ -49,6 +49,7 @@ import { shownName } from '../noteName';
 import { makeFirst } from './unmade';
 import type { SubnotebookRole } from '../roles';
 import { insist } from '../part';
+import { isAnothers } from '../owner';
 
 /** Why what was written on a note that has gone is in Recovered text. */
 const MOVED_AWAY = 'This note was moved to a place you can’t see, or deleted for good.';
@@ -94,6 +95,8 @@ export interface EditOptions {
 	starts?: boolean;
 	/** What this is a change to, where that is not what the field holds now (Op.was). */
 	from?: Values;
+	/** What of those words was typed here last (Op.own), by where it is in `from`. */
+	own?: Op['own'];
 }
 
 type Staged = ReturnType<Replica['prepare']>;
@@ -131,6 +134,16 @@ const LOOKS_AGAIN = 1000;
 
 /** Whether something was done. */
 const SAID = [() => true, () => false] as const;
+
+/** A stretch of a text as the server counts it, in whole letters, where it is stored as `now`. */
+export function lettersIn(
+	from: string,
+	own: [number, number],
+	now = from.trim()
+): [number, number] {
+	const lead = from === now ? 0 : from.length - from.trimStart().length;
+	return own.map((at) => [...now.slice(0, Math.max(0, at - lead))].length) as [number, number];
+}
 
 /** What this page has taken in and IndexedDB has not. */
 interface Owed {
@@ -460,9 +473,11 @@ class SyncEngine {
 		// While the copy can still say what they are on.
 		await this.keepComments();
 		const { meta, rows, outbox, takenBack, written, histories } = local;
-		const tables = [rows, outbox, takenBack, written, histories];
-		await local.transaction('rw', [meta, ...tables], async () => {
+		const tables = [rows, takenBack, written, histories];
+		await local.transaction('rw', [meta, outbox, ...tables], async () => {
 			await meta.delete(ws);
+			const mine = outbox.where('ws').equals(ws);
+			await mine.filter((p) => this.#isMine(p.user)).delete();
 			for (const table of tables) await table.where('ws').equals(ws).delete();
 		});
 		this.#unqueue(
@@ -491,10 +506,8 @@ class SyncEngine {
 
 	/** Edits that wait to be sent. */
 	async #countPending(): Promise<number> {
-		const counts = (p: Pending) => !this.#apart.has(p.ws) && !this.#isDone(p);
-		const queued = this.#queued().filter(counts).length;
-		if (!this.#apart.size && !this.#owed.size) return queued + (await local.outbox.count());
-		return queued + (await local.outbox.filter(counts).count());
+		const queued = this.#queued().filter(this.#goes).length;
+		return queued + (await local.outbox.filter(this.#goes).count());
 	}
 
 	async #recount() {
@@ -568,6 +581,7 @@ class SyncEngine {
 		let had: Meta | undefined;
 		await this.#paid(ws, async (owed) => {
 			await local.transaction('rw', rows, meta, outbox, takenBack, async () => {
+				if (isAnothers(this.user)) return;
 				if (owed.notes.size) await this.#clearNotes(ws, owed.notes, replica);
 				// Whichever window made them, the rows are put right as they are stored.
 				if (owed.back.length) await this.#takeBackStored(owed.back);
@@ -1107,11 +1121,11 @@ class SyncEngine {
 		const waits = over ? this.#queue.find((w) => w.ops.some((op) => op.opId === over)) : undefined;
 		const before = waits?.ops.find((op) => op.opId === over);
 		const later = staged[0].op;
-		const own = later.was;
+		const own = later.was && { was: later.was, own: later.own };
 		const isOnItsWay =
 			!!before && (this.#going.has(before.opId) || this.#beingPut.has(before.opId));
 		const isGone = !own || (!!before && !isOnItsWay && goesFor(later, before));
-		if (isGone && own) later.was = before!.was;
+		if (isGone && own) goesOnFrom(later, before!);
 		const entry: Writing & { by: string } = {
 			key: staged[0].op.opId,
 			ws,
@@ -1130,7 +1144,7 @@ class SyncEngine {
 		const isBeforeKept = !journal.onPage().some((e) => e.key === waits?.key);
 		const takesOver = isGone && (kept || (!!own && !isBeforeKept));
 		if (over && takesOver) this.#unqueue(ws, [over]);
-		else if (isGone && own) later.was = own;
+		else if (isGone && own) goesOnFrom(later, own);
 		// And for what that one went for, which may be in the outbox by now.
 		if (own && takesOver && waits?.over) entry.over = waits.over;
 		const written = this.#writeQueue();
@@ -1181,7 +1195,14 @@ class SyncEngine {
 				const isNow =
 					typeof from === 'string' && typeof now === 'string' && from.trim() === now.trim();
 				if (from != null && !isNow) staged.op.was![k] = from;
+				const own = opts.own?.[k];
+				if (own && typeof from === 'string')
+					(staged.op.own ??= {})[k] = lettersIn(from, own, isNow ? (now as string) : from);
 			}
+			// Of a part of a list, as the server counts them already.
+			const parts = Object.entries(opts.own ?? {}).filter(([k]) => k.includes('/'));
+			if (staged.op.was && parts.length)
+				staged.op.own = { ...staged.op.own, ...Object.fromEntries(parts) };
 			const together = this.#gathering?.ws === ws ? this.#gathering : null;
 			if (opts.undoable !== false && together?.undoable !== false) {
 				// A field that came after this device's copy was made is as every row has it at
@@ -1366,7 +1387,7 @@ class SyncEngine {
 		const isSent = before.sent || this.#going.has(over);
 		if (later.was && (isSent || !goesFor(later, before.op))) return 0;
 		await local.outbox.delete(before.n!);
-		if (later.was) later.was = before.op.was;
+		if (later.was) goesOnFrom(later, before.op);
 		return 1;
 	}
 
@@ -1395,7 +1416,8 @@ class SyncEngine {
 		try {
 			await local.transaction('rw', local.rows, local.outbox, async () => {
 				gone = 0;
-				await this.#putParts(parts);
+				// The edits say whose they are, and the rows would show them to whoever is here now.
+				if (!isAnothers(this.user)) await this.#putParts(parts);
 				for (const w of writing) gone += await this.#goesFor(w, edits);
 				await local.outbox.bulkAdd(edits);
 			});
@@ -1476,7 +1498,10 @@ class SyncEngine {
 	 */
 	async #recover() {
 		// What only this page has: the engine was stopped, and starts again.
-		const entries = [...journal.unfinished(), ...journal.onPage()];
+		// None of anyone else's, which wait there for them if Recovered text had no room.
+		const entries = [...journal.unfinished(), ...journal.onPage()].filter((e) =>
+			this.#isMine(e.user)
+		);
 		if (!entries.length) return;
 		// Tried once here, as any other edits: if it fails they show all the same (#load), and
 		// go on waiting.
@@ -1620,6 +1645,8 @@ class SyncEngine {
 		// Edits on their way into IndexedDB go too.
 		await this.#edits;
 		const run = async () => {
+			// Another window may have sent what was made here just before.
+			noteSent();
 			// What a write that failed left out.
 			for (const [ws, owed] of [...this.#owed]) if (!owed.whole) await this.#storeOrLater(ws);
 			// The window that sent them until now may have closed before it told of these.
@@ -1790,6 +1817,7 @@ class SyncEngine {
 		}
 		const made = ops as Op[];
 		const sent = made.map((op) => this.#clock.asSent(op));
+		noteSent();
 		const { results } = await this.#send(ws, sent);
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this push
 		const redated = new Map<string, string>();
@@ -2018,6 +2046,13 @@ class SyncEngine {
 		return turn.done;
 	}
 
+	/**
+	 * Whether what the server answers comes too late to be kept here: the notebook was let go
+	 * of, or loaded anew, or the browser is someone else's by now.
+	 */
+	#isOver = (ws: string, replica: Replica) =>
+		this.replicas.get(ws) !== replica || isAnothers(this.user);
+
 	async #pullOnce(ws: string) {
 		const replica = this.replicas.get(ws);
 		if (!replica || !this.#running || this.updateRequired || this.#samples.has(ws)) return;
@@ -2034,12 +2069,12 @@ class SyncEngine {
 						params: { path: { notebookId: ws }, query: { after, epoch, schema: SYNC_SCHEMA } }
 					})
 				);
-				if (this.replicas.get(ws) !== replica) return;
+				if (this.#isOver(ws, replica)) return;
 				const away = note.changes.filter((c) => c.gone && c.entity === 'note').map((c) => c.id);
 				let had: Meta | undefined;
 				const take = async () => void (had = await this.#take(ws, replica, note, epoch, away));
 				await (away.length ? this.#alone(take) : take());
-				if (this.replicas.get(ws) !== replica) return;
+				if (this.#isOver(ws, replica)) return;
 				// Another window deleted the copy: it is made again, whole.
 				if (!had) return await this.#bootstrap(ws);
 				// Or put an older one in its place: what came after that is asked for once more.
@@ -2298,7 +2333,7 @@ class SyncEngine {
 				})
 			);
 			// It was let go of, and may be loaded anew by now.
-			if (this.replicas.get(ws) !== replica) return;
+			if (this.#isOver(ws, replica)) return;
 			const rows = snap.rows.map((r) => ({
 				entity: r.entity,
 				id: r.id,
@@ -2368,6 +2403,9 @@ class SyncEngine {
 				try {
 					await this.#paid(ws, (owed) =>
 						local.transaction('rw', tables, async () => {
+							// Asked where nothing comes in between: whoever has the browser next takes
+							// it first, and then deletes what is here.
+							if (this.#isOver(ws, replica)) return;
 							await stored.where('ws').equals(ws).delete();
 							await stored.bulkPut(
 								// Every row here was just made from the server's JSON or the outbox's
@@ -2397,6 +2435,7 @@ class SyncEngine {
 					throw found ? new NotKept('Not saved', { cause: err }) : err;
 				}
 			});
+			if (this.#isOver(ws, replica)) return;
 			this.#seq.set(ws, snap.seq);
 			this.#copies.add(ws);
 			this.#epoch.set(ws, snap.epoch);
@@ -2670,4 +2709,7 @@ function clocksOf(op: Op): Record<string, string> {
 }
 
 export const engine = new SyncEngine();
+/** Notes that all that was made here until now is on its way. */
+const noteSent = () => (allSettled.sent = [...(allSettled.sent ?? []).slice(-31), Date.now()]);
 allSettled.wait = () => engine.settled();
+allSettled.sent = [];

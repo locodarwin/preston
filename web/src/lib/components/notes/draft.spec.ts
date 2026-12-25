@@ -8,6 +8,7 @@ import { Draft } from './draft.svelte';
 let answered = () => {};
 beforeEach(() => {
 	vi.useFakeTimers();
+	settled.sent = undefined;
 	vi.spyOn(settled, 'wait').mockImplementation(() => new Promise((ok) => (answered = ok)));
 });
 afterEach(() => {

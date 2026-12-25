@@ -199,6 +199,8 @@ export interface Op {
 	made?: Made;
 	/** What the lists and words among the fields were before: the server does to them what this did. */
 	was?: Values;
+	/** What of those words whoever wrote this had typed there last, from one letter to another. */
+	own?: Record<string, [from: number, to: number]>;
 	/** A row of a document that puts back what a text said before, and is no typing. */
 	restore?: true;
 	/** Puts a note in the trash only if the server finds nothing in it. */

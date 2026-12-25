@@ -129,6 +129,8 @@ class Session {
 	passkeys = $state(true);
 	/** The organization sign-in button's words; empty while that sign-in is off. */
 	organization = $state('');
+	/** The server sends no email: links are handed over, and are in its log. */
+	noEmail = $state(false);
 	/** The desktop app's mode: one person on this computer, no sign-in, nobody else. */
 	local = $state(false);
 	/**
@@ -157,6 +159,7 @@ class Session {
 			this.passkeys = state.passkeys;
 			this.organization = state.organizationButton ?? '';
 			this.local = state.local ?? false;
+			this.noEmail = state.noEmail ?? false;
 			this.epoch = state.epoch ?? '';
 			this.user = state.user ?? null;
 			if (!this.user) {

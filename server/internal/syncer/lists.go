@@ -2,8 +2,11 @@ package syncer
 
 import (
 	"encoding/json"
+	"maps"
 	"reflect"
 	"slices"
+	"strings"
+	"time"
 )
 
 // A field that holds a list (a note's other names, a template's fields) is not one value
@@ -12,7 +15,40 @@ import (
 // done to the list there is, also when that is newer than the op.
 
 // merger merges lists. With anyCase, words that differ only in capitals are one thing.
-type merger struct{ anyCase bool }
+type merger struct {
+	anyCase bool
+	// Of the things in it that have an ID, two people may each have set the same part to
+	// something else. The newest of those stands, whichever is heard of last: name is the
+	// list's, and clocks the row's, where partKey has when a part was set.
+	name   string
+	clocks map[string]string
+	op     Op
+	now    time.Time
+}
+
+// partKey is where the clock of a part of a thing in a list is, among those of its row. It
+// is the server's own: a device hears of the clocks of fields alone (snapshot).
+func partKey(list, id, part string) string { return list + "/" + id + "/" + part }
+
+func isPartKey(name string) bool { return strings.Contains(name, "/") }
+
+// sets notes that the op set a part, and says whether what it set stands if someone else
+// set it to something else.
+func (m merger) sets(id, part string) bool {
+	if m.clocks == nil || id == "" {
+		return true
+	}
+	key := partKey(m.name, id, part)
+	clock, known := m.clocks[key]
+	if !known {
+		clock = m.clocks[m.name] // set by an app from before this was kept, no later than that
+	}
+	if !isNewer(m.op.HLC, clock, m.now) {
+		return false
+	}
+	m.clocks[key] = max(m.op.HLC, clock)
+	return true
+}
 
 // into does to a list what an op did: takes out what it took out, puts in what it put
 // in, and changes what it changed. What one took out while another changed it stays, as
@@ -88,6 +124,7 @@ func (m merger) item(now, was, mine any) any {
 			return mine
 		}
 		before, _ := was.(map[string]any)
+		id, _ := my["id"].(string)
 		out := map[string]any{}
 		for k, v := range theirs {
 			if _, had := before[k]; !had || my[k] != nil {
@@ -95,8 +132,19 @@ func (m merger) item(now, was, mine any) any {
 			}
 		}
 		for k, v := range my {
-			if there, ok := theirs[k]; ok {
-				v = m.item(there, before[k], v)
+			there, ok := theirs[k]
+			if _, isList := v.([]any); !ok || isList || reflect.DeepEqual(v, before[k]) {
+				if ok {
+					v = m.item(there, before[k], v)
+				}
+				out[k] = v
+				continue
+			}
+			isNews := m.sets(id, k)
+			if both, ok := m.words(id, k, there, before[k], v); ok {
+				v = both
+			} else if !isNews && !reflect.DeepEqual(there, before[k]) {
+				v = there
 			}
 			out[k] = v
 		}
@@ -109,6 +157,24 @@ func (m merger) item(now, was, mine any) any {
 		}
 	}
 	return mine
+}
+
+// words is a name that two people wrote in, with what both did, as in any field for a few
+// words (words.go).
+func (m merger) words(id, part string, now, was, mine any) (string, bool) {
+	before, had := was.(string)
+	theirs, is := now.(string)
+	my, isText := mine.(string)
+	if id == "" || part != "name" || !had || !is || !isText {
+		return "", false
+	}
+	var own *[2]int
+	if at, typed := m.op.Own[partKey(m.name, id, part)]; typed {
+		own = &at
+	}
+	out, clash := mergeTyped(before, my, theirs, own)
+	out = strings.TrimSpace(out)
+	return out, !clash && nameShape(out, maxAlias) == nil
 }
 
 // keyOf is what a thing in a list is known by.
@@ -152,8 +218,8 @@ func listIn(text []byte) []any {
 
 // mergedList is what comes of a list there is once an op has changed it. With most, what
 // the op puts in goes only as far as that many, and it says how many it left out.
-func mergedList(f *field, now, mine any, was json.RawMessage, most int) (any, int, error) {
-	m := merger{f.anyCase}
+func mergedList(f *field, now, mine any, was json.RawMessage, most int, clocks map[string]string, op Op, at time.Time) (any, int, error) {
+	m := merger{anyCase: f.anyCase, name: f.name, clocks: clocks, op: op, now: at}
 	there := listOf(now)
 	list := m.into(there, listIn(was), listOf(mine))
 	left := 0
@@ -171,6 +237,27 @@ func mergedList(f *field, now, mine any, was json.RawMessage, most int) (any, in
 	}
 	val, err := decode(f, raw)
 	return val, left, err
+}
+
+// setParts notes when the parts of the things in a list were set, for a list that an op
+// replaced, and lets go of the clocks of what is gone.
+func setParts(clocks map[string]string, name string, before, after any, hlc string) {
+	m := merger{}
+	was, is := m.byKey(listOf(before)), m.byKey(listOf(after))
+	maps.DeleteFunc(clocks, func(key, _ string) bool {
+		list, rest, isPart := strings.Cut(key, "/")
+		id, _, _ := strings.Cut(rest, "/")
+		return isPart && list == name && is[id] == nil
+	})
+	for id, item := range is {
+		thing, _ := item.(map[string]any)
+		had, _ := was[id].(map[string]any)
+		for part, v := range thing {
+			if key := partKey(name, id, part); part != "id" && !reflect.DeepEqual(v, had[part]) && clocks[key] < hlc {
+				clocks[key] = hlc
+			}
+		}
+	}
 }
 
 func listOf(val any) []any {

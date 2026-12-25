@@ -2924,7 +2924,7 @@
           "notebooks"
         ],
         "operationId": "createInvite",
-        "description": "Invites someone by email. Inviting an owner or an admin needs a sign-in from the last ten minutes (403 sign_in_again). Not to a personal notebook (403 personal_notebook).",
+        "description": "Invites someone by email, or with a link to hand over (link in the answer) when this server sends no email. Inviting an owner or an admin needs a sign-in from the last ten minutes (403 sign_in_again). Not to a personal notebook (403 personal_notebook).",
         "parameters": [
           {
             "$ref": "#/components/parameters/NotebookId"
@@ -11388,6 +11388,10 @@
             "type": "string",
             "description": "The words on the organization sign-in's button; missing while signing in with the organization is off."
           },
+          "noEmail": {
+            "type": "boolean",
+            "description": "True when this server sends no email. Whoever invites someone hands them the link, and a sign-in link is only in the server's log."
+          },
           "epoch": {
             "type": "string",
             "description": "The sync epoch, as a snapshot gives it. Another one means the server was restored from a backup."
@@ -12421,6 +12425,10 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "link": {
+            "type": "string",
+            "description": "The link to hand to the person, only in the answer to making the invitation and only when this server sends no email. It is kept nowhere, so it can't be had again."
           }
         }
       },
@@ -13439,7 +13447,19 @@
           "was": {
             "type": "object",
             "additionalProperties": true,
-            "description": "What a field was where it was changed, for those that two people may each change while apart. The lists are aliases and tags of a note, and fields and tags of a template. The words are title of a note, name and description of a subnotebook, and value of a note_field whose kind is short_text or long_text. What the operation took out, put in or changed is then done to the field as it is, so that two people who each add something both keep theirs. In a title, a name or a short_text, of two that put other words in the place of the same ones the newest stays. Left out, the field is replaced."
+            "description": "What a field was where it was changed, for those that two people may each change while apart. The lists are aliases and tags of a note, and fields and tags of a template. The words are title of a note, name and description of a subnotebook, name and body of a note_template, name of a note_drawing, text of a drawing_shape, and value of a note_field whose kind is short_text or long_text. What the operation took out, put in or changed is then done to the field as it is, so that two people who each add something both keep theirs. Of two that set the same part of a template's field, the newest stays. In a title, a name or a short_text, of two that put other words in the place of the same ones the newest stays. Left out, the field is replaced."
+          },
+          "own": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "integer"
+              }
+            },
+            "description": "For the words in was, the stretch that whoever sends this had typed there last: how many letters are before it, and how many until it ends. What they put right after it goes on from it, so nothing that someone else wrote there meanwhile comes between. The name of a field of a template is under fields/<its id>/name."
           },
           "restore": {
             "type": "boolean",

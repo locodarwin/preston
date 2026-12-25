@@ -235,11 +235,11 @@ var entities = map[string]*entity{
 	"note_template": {
 		name: "note_template", table: "note_templates",
 		fields: []field{
-			{name: "name", kind: kString, required: true, min: 1, max: 200},
+			{name: "name", kind: kString, required: true, min: 1, max: 200, words: shortWords},
 			{name: "color", kind: kEnum, enum: palette, def: "blue"},
 			{name: "fields", kind: kJSON, list: true, max: 100_000, def: []any{}, shape: templateFieldsShape, schema: templateFieldsSchema,
 				doc: "The fields a note made from it starts with, in order."},
-			{name: "body", kind: kText, max: 100_000, def: "", doc: "The Markdown a note made from it starts with."},
+			{name: "body", kind: kText, max: 100_000, def: "", words: anyWords, doc: "The Markdown a note made from it starts with."},
 			{name: "tags", kind: kJSON, list: true, anyCase: true, max: 50_000, def: []any{}, shape: tagsShape, schema: tagsSchema, doc: templateTagsDoc},
 			{name: "sort_key", kind: kString, required: true, min: 1, max: 64, check: validateKey, doc: sortKeyDoc},
 			{name: "deleted_at", kind: kTime, nullable: true},
@@ -333,7 +333,7 @@ var entities = map[string]*entity{
 		name: "note_drawing", table: "note_drawings", parent: "note_id", parentEntity: "note",
 		fields: []field{
 			{name: "note_id", kind: kRef, ref: "note", required: true, immutable: true},
-			{name: "name", kind: kString, max: 200, def: ""},
+			{name: "name", kind: kString, max: 200, def: "", words: shortWords},
 			{name: "grid", kind: kBool, def: true, doc: "Whether the editor shows its dot grid."},
 			{name: "snap", kind: kBool, def: true, doc: "Whether shapes snap to the grid and to each other as they move."},
 			{name: "made_by", kind: kSelf, required: true, immutable: true},
@@ -350,7 +350,7 @@ var entities = map[string]*entity{
 				doc: `Where the shape is, in the drawing's own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line's or arrow's box holds its points. A group's and a layer's mean nothing.`},
 			{name: "points", kind: kJSON, nullable: true, max: 200_000, shape: pointsShape, schema: pointsSchema,
 				doc: "A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels, from the corner of the box. A path begins each of its parts with [0], or [1] for a closed one, and a point the line curves at has its two handles too: [x, y, x1, y1, x2, y2]."},
-			{name: "text", kind: kText, max: 2_000, def: ""},
+			{name: "text", kind: kText, max: 2_000, def: "", words: anyWords},
 			{name: "style", kind: kJSON, max: 2_000, def: map[string]any{}, shape: drawingStyleShape, schema: drawingStyleSchema,
 				doc: `How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left").`},
 			{name: "from_id", kind: kRef, ref: "drawing_shape", nullable: true, doc: "The shape a line or arrow starts on, which it follows."},

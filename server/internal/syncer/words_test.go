@@ -25,6 +25,12 @@ func wordyRow(w *world, what, value string) (entity, id, field string) {
 	case "title":
 		w.all("owner", w.signed("owner", op("note", id, made, newNote(w.subnotebook("House"), nil, value)))...)
 		return "note", id, "title"
+	case "template name", "body":
+		field = strings.TrimPrefix(what, "template ")
+		row := map[string]any{"name": "Plant", "sort_key": "a0"}
+		row[field] = value
+		w.all("owner", op("note_template", id, made, row))
+		return "note_template", id, field
 	}
 	note := uuid.NewString()
 	w.all("owner", append(w.signed("owner", op("note", note, made, newNote(w.subnotebook("House"), nil, "Rose"))),
@@ -52,6 +58,8 @@ func TestWordsWrittenByTwo(t *testing.T) {
 		{"other words in one place of a name", "name", "Red boat", "Blue boat", "Green boat", newest, newest},
 		{"other words in one place of a title", "title", "Red boat", "Blue boat", "Green boat", newest, newest},
 		{"a title both make shorter", "title", "Old Red Boat", "Old Boat", "New Old Red", "New Old", "New Old"},
+		{"a template's name", "template name", "Plant", "Old Plant", "Plant pot", "Old Plant pot", "Old Plant pot"},
+		{"a template's text", "body", "# Soil\n\nDry.", "# Soil\n\nDry, sandy.", "# Good Soil\n\nDry.\n\nSun.", "# Good Soil\n\nDry, sandy.\n\nSun.", "# Good Soil\n\nDry, sandy.\n\nSun."},
 		{"a line", "short_text", "The mainland", "On The mainland", "The mainland, north", "On The mainland, north", "On The mainland, north"},
 		{"two numbers", "number", "12", "125", "13", newest, newest},
 		{"two choices", "choice", "Red", "Red sky", "Dark Red", newest, newest},

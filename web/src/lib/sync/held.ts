@@ -15,8 +15,12 @@ export interface Held {
 	rows?: StoredRow[];
 }
 
-/** Keeps these edits for this person; false if the browser would not hold them. */
+/**
+ * Keeps these edits for this person; false if the browser would not hold them, or someone
+ * else's still wait here, which could not be put in their Recovered text.
+ */
 export function hold(user: string, edits: Pending[], rows: StoredRow[] = []): boolean {
+	if ((held()?.user ?? user) !== user) return false;
 	try {
 		localStorage.setItem(KEY, JSON.stringify({ user, edits, rows } satisfies Held));
 		return true;
@@ -99,7 +103,7 @@ export async function release(user: string, notebooks: string[]): Promise<number
 			ws,
 			left.filter((p) => p.ws === ws)
 		);
-	dropHeld();
+	if (held()?.user === user) dropHeld();
 	// Pictures stayed where they were, and go by themselves.
 	for (const ws of new Set((await picturesHere()).map((p) => p.ws)))
 		if (!notebooks.includes(ws)) await (await import('./pictures')).leaveNotes(ws, 'all');

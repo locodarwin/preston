@@ -24,6 +24,7 @@ import { uuid } from '../uuid';
 import { docRows, putIn, toBase64, type DocRow } from './docRows';
 import type { LiveDoc } from './docs';
 import { engine } from './engine.svelte';
+import { isAnothers } from '../owner';
 import type { Dropped } from './lost';
 
 /** How long after the last typing a note is recorded as last seen here. */
@@ -145,7 +146,7 @@ class NotesIn {
 	}
 	#keep(record: Written) {
 		this.records.set(record.note, record);
-		void keepWritten([record]);
+		if (!isAnothers(engine.user)) void keepWritten([record]);
 	}
 
 	/** Takes what changed in the notebook: the notes typed on here that are not open, and the trash. */

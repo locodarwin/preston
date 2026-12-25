@@ -3255,6 +3255,9 @@ type AuthState struct {
 	// Local The desktop app's mode: one person on this computer, with no sign-in and nobody else.
 	Local *bool `json:"local,omitempty"`
 
+	// NoEmail True when this server sends no email. Whoever invites someone hands them the link, and a sign-in link is only in the server's log.
+	NoEmail *bool `json:"noEmail,omitempty"`
+
 	// OrganizationButton The words on the organization sign-in's button; missing while signing in with the organization is off.
 	OrganizationButton *string `json:"organizationButton,omitempty"`
 
@@ -4269,7 +4272,10 @@ type Invite struct {
 	Email     string    `json:"email"`
 	ExpiresAt time.Time `json:"expiresAt"`
 	Id        string    `json:"id"`
-	Role      Role      `json:"role"`
+
+	// Link The link to hand to the person, only in the answer to making the invitation and only when this server sends no email. It is kept nowhere, so it can't be had again.
+	Link *string `json:"link,omitempty"`
+	Role Role    `json:"role"`
 
 	// SubnotebookId The subnotebook it is to, if it is to one.
 	SubnotebookId *string `json:"subnotebookId,omitempty"`
@@ -6021,10 +6027,13 @@ type SyncOp struct {
 	KeepHistory *bool  `json:"keepHistory,omitempty"`
 	OpId        string `json:"opId"`
 
+	// Own For the words in was, the stretch that whoever sends this had typed there last: how many letters are before it, and how many until it ends. What they put right after it goes on from it, so nothing that someone else wrote there meanwhile comes between. The name of a field of a template is under fields/<its id>/name.
+	Own *map[string][]int `json:"own,omitempty"`
+
 	// Restore True for a row of a document (note_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written.
 	Restore *bool `json:"restore,omitempty"`
 
-	// Was What a field was where it was changed, for those that two people may each change while apart. The lists are aliases and tags of a note, and fields and tags of a template. The words are title of a note, name and description of a subnotebook, and value of a note_field whose kind is short_text or long_text. What the operation took out, put in or changed is then done to the field as it is, so that two people who each add something both keep theirs. In a title, a name or a short_text, of two that put other words in the place of the same ones the newest stays. Left out, the field is replaced.
+	// Was What a field was where it was changed, for those that two people may each change while apart. The lists are aliases and tags of a note, and fields and tags of a template. The words are title of a note, name and description of a subnotebook, name and body of a note_template, name of a note_drawing, text of a drawing_shape, and value of a note_field whose kind is short_text or long_text. What the operation took out, put in or changed is then done to the field as it is, so that two people who each add something both keep theirs. Of two that set the same part of a template's field, the newest stays. In a title, a name or a short_text, of two that put other words in the place of the same ones the newest stays. Left out, the field is replaced.
 	Was *map[string]interface{} `json:"was,omitempty"`
 }
 

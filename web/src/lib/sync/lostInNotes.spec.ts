@@ -112,7 +112,7 @@ async function kept() {
 	await new Promise((r) => setTimeout(r, 260));
 	return (await recoveredFor(engine.user!)).map((r) => [r.name, textOf(r), r.why]);
 }
-const DELETED = 'The paragraph it was in was deleted on another device.';
+const DELETED = 'The paragraph it was in was deleted, or moved out of the note, on another device.';
 
 beforeEach(async () => {
 	vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} });
@@ -377,6 +377,10 @@ describe('words on a note that lose their place', () => {
 		expect(await kept()).toEqual([
 			['The boat', ' Typed offline.', 'The note it was in is in the trash.']
 		]);
+		const { toasts } = await import('../toasts.svelte');
+		expect(toasts.items.at(-1)?.message).toBe(
+			'"The boat" was moved to the trash. What you wrote is kept in Recovered text.'
+		);
 	});
 
 	it('are none when this person puts the note in the trash', async () => {

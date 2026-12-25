@@ -126,3 +126,38 @@ test('words of two people are both kept, though one left the field before the ot
 		await expect(theirs).toHaveValue(both);
 	}
 });
+
+test('two who type in one place of a title and of a field each have their words whole', async ({
+	browser
+}) => {
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Jo');
+	const { id, fields, has } = await opened(page, notebook.id);
+	const context = await browser.newContext({ storageState: await page.context().storageState() });
+	const other = await context.newPage();
+	await other.goto(page.url());
+	for (const [name, what, key, at] of [
+		['Title', `notes/${id}`, 'title', 7],
+		['Known', `note-fields/${fields.long}`, 'value', LONG[0].length + 1],
+		['Home', `note-fields/${fields.short}`, 'value', 12]
+	] as const) {
+		const both = [page, other].map((p) => p.getByRole('textbox', { name, exact: true }));
+		for (const field of both) {
+			await expect(field).not.toHaveValue('');
+			await cursorAt(field, at);
+		}
+		// At the end of what is there, or before the next word.
+		const [first, last] = at === 12 ? [' ', ''] : ['', ' '];
+		const words = ['tall ships out at sea', 'deep water in the bay'];
+		await Promise.all([
+			page.keyboard.type(first + words[0] + last, { delay: 170 }),
+			other.keyboard.type(first + words[1] + last, { delay: 230 })
+		]);
+		for (const w of words)
+			await expect.poll(async () => (await has(what))[key], `${name}: ${w}`).toContain(w);
+		for (const field of both) await field.blur();
+		await expect.poll(() => both[0].inputValue()).toBe(await both[1].inputValue());
+		const said = (await has(what))[key];
+		expect(await both[0].inputValue()).toBe(said);
+		for (const w of words) expect(said.split(w)).toHaveLength(2);
+	}
+});

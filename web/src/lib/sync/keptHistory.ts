@@ -2,6 +2,7 @@
 // is no connection. All of it is on the server; this is a copy of some, so losing it loses
 // nothing. It goes with its note, and at sign-out with everything else here.
 import { api, call, type Schemas } from '../api/client';
+import { isAnothers } from '../owner';
 import { mayEdit } from '../subnotebookRole';
 import { local, type KeptHistory } from './db';
 import { engine } from './engine.svelte';
@@ -51,7 +52,8 @@ export async function keepHistory(ws: string, noteId: string, all?: Version[]): 
 		);
 		await local.transaction('rw', local.histories, async () => {
 			// It may have gone, or they may have signed out, while it was on its way.
-			if (!engine.running || engine.user !== user || !mayRead(ws, noteId)) return;
+			if (!engine.running || engine.user !== user || isAnothers(user) || !mayRead(ws, noteId))
+				return;
 			await local.histories.put({ ws, note: noteId, at: Date.now(), versions });
 			const those = await local.histories.orderBy('at').primaryKeys();
 			await local.histories.bulkDelete(
