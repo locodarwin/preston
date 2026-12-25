@@ -66,6 +66,7 @@ function typing(title: string, leaving = false) {
 		}
 	});
 }
+const titles = (edits: { op: Op }[]) => edits.map((e) => e.op.fields.title);
 const said = () => toasts.items.map((t) => t.message);
 let close = () => {};
 
@@ -153,7 +154,6 @@ it('a history waits only so long for what was typed to go', async () => {
 
 describe('the way out', () => {
 	const me = { id: 'ada' } as NonNullable<typeof session.user>;
-	const titles = (edits: { op: Op }[]) => edits.map((e) => e.op.fields.title);
 	const comment = { user: 'ada', ws, note: 'p1', on: 'note' };
 	beforeEach(() => {
 		session.user = me;
@@ -291,6 +291,8 @@ describe('the way out', () => {
 			keepDraft(comment, 'Half a comment');
 			if (where === 'a copy') await local.outbox.add({ ws, op });
 			else {
+				// As signing out leaves it.
+				await wipeLocal();
 				setOwner(null);
 				if (where === 'the journal')
 					journal.keep({ key: 'x', ws, ops: [op], rows: [], schema: 1, user: 'ada' });
@@ -317,6 +319,86 @@ describe('the way out', () => {
 		expect(titles(await local.outbox.toArray())).toEqual(['Left']);
 		full.mockRestore();
 		warned.mockRestore();
+	});
+});
+
+describe('two people, one after the other, in one browser', () => {
+	const left: Op = { opId: 'x', entity: 'note', id: 'p1', hlc: '1', fields: { title: 'Left' } };
+	const row = { ws, entity: 'note' as const, id: 'p1', values: { title: 'Mine' }, clocks: {} };
+
+	it('gives nobody a copy that the page closed on as it was being deleted', async () => {
+		await engine.unsent();
+		engine.stop();
+		await local.rows.put(row);
+		await local.outbox.add({ ws, op: left, user: 'ada' });
+		setOwner(null);
+		expect(await claimDevice('ned')).toBe(true);
+		expect(await local.rows.count()).toBe(0);
+		expect(await local.meta.count()).toBe(0);
+		expect((await recoveredFor('ada')).map(textOf)).toEqual(['Left']);
+		expect(await claimDevice('ned')).toBe(false);
+		expect(deviceOwner()).toBe('ned');
+	});
+
+	it('finishes that when nobody signs in', async () => {
+		engine.stop();
+		await local.rows.put(row);
+		await local.outbox.add({ ws, op: left, user: 'ada' });
+		setOwner(null);
+		session.noSession = true;
+		await forgetEnded();
+		session.noSession = false;
+		expect(await local.rows.count()).toBe(0);
+		// It is still there for whoever wrote it.
+		expect((await local.outbox.toArray()).map((p) => p.user)).toEqual(['ada']);
+	});
+
+	it("shows nothing of another's edit that Recovered text had no room for, and keeps it", async () => {
+		engine.stop();
+		await wipeLocal();
+		const part = { entity: 'note' as const, id: 'p9', values: left.fields, clocks: { title: '1' } };
+		const rows = [{ ...part, made: true as const }];
+		journal.keep({ key: 'x', ws, ops: [{ ...left, id: 'p9' }], rows, schema: 1, user: 'ned' });
+		hold('ned', [{ ws, op: { ...left, opId: 'y' } }]);
+		await releaseHeld('ada', [ws]);
+		await engine.start([ws]);
+		await engine.flush();
+		expect(engine.replica(ws)?.get('note', 'p9')).toBeUndefined();
+		expect(
+			await local.rows
+				.where('id')
+				.equals('p9')
+				.count()
+				.catch(() => 0)
+		).toBe(0);
+		expect(pushed).toEqual([]);
+		expect(journal.unfinished().map((e) => e.user)).toEqual(['ned']);
+		expect(titles(heldFor('ned'))).toEqual(['Left']);
+		expect(engine.pending).toBe(0);
+		// Nor does this person's own signing out take its place.
+		offline = true;
+		await engine.mutate(ws, 'note', 'p1', { title: 'Mine' });
+		const full = vi.spyOn(recoveredDB.texts, 'bulkAdd').mockRejectedValue(new Error('full'));
+		const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await signOutHere(new Set(), async () => {});
+		expect(titles(heldFor('ned'))).toEqual(['Left']);
+		const waiting = (await local.outbox.toArray()).map((p) => `${p.user}: ${p.op.fields.title}`);
+		expect(waiting.sort()).toEqual(['ada: Mine', 'ned: Left']);
+		full.mockRestore();
+		warned.mockRestore();
+	});
+
+	it("writes nothing in the next person's copy that was on its way in an old tab", async () => {
+		slow = 60;
+		const loading = engine.setNotebooks([ws, 'w2']);
+		await new Promise((r) => setTimeout(r, 20));
+		setOwner('ned');
+		await loading;
+		expect(await local.meta.get('w2')).toBeUndefined();
+		await engine.mutate(ws, 'note', 'p8', { title: 'Late', created_by: 'ada' });
+		await engine.unsent();
+		expect(await local.rows.toArray()).toEqual([]);
+		expect((await local.outbox.toArray()).map((p) => p.user)).toEqual(['ada']);
 	});
 });
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -407,29 +408,41 @@ func keepAnOwner(ctx context.Context, q store.Queries, notebookID string, from, 
 	return nil
 }
 
-// Invite emails someone a link to join a shared notebook.
-func (s *Service) Invite(ctx context.Context, inviter store.User, notebookID, rawEmail string, role authz.Role) (store.Invite, error) {
+// Invited is an invitation just made. Link is what to hand to the person where no
+// email goes out, and empty where the link was emailed: only whoever has the address
+// is to have it then.
+type Invited struct {
+	store.Invite
+	Link string
+}
+
+// SendsEmail reports whether email goes out from this server.
+func (s *Service) SendsEmail() bool { return mailer.Sends(s.mail) }
+
+// Invite emails someone a link to join a shared notebook, or gives it to the inviter
+// where no email goes out.
+func (s *Service) Invite(ctx context.Context, inviter store.User, notebookID, rawEmail string, role authz.Role) (Invited, error) {
 	email, err := normalizeEmail(rawEmail)
 	if err != nil {
-		return store.Invite{}, err
+		return Invited{}, err
 	}
 	ws, actor, err := s.access(ctx, s.st, inviter.ID, notebookID, authz.InviteMembers)
 	if err != nil {
-		return store.Invite{}, err
+		return Invited{}, err
 	}
 	if ws.IsPersonal {
-		return store.Invite{}, errPersonal
+		return Invited{}, errPersonal
 	}
 	if !role.Valid() {
-		return store.Invite{}, fail(Invalid, "%q is not a role.", role)
+		return Invited{}, fail(Invalid, "%q is not a role.", role)
 	}
 	if !authz.CanInviteAs(actor, role) {
-		return store.Invite{}, fail(Forbidden, "Only an owner can invite another owner.")
+		return Invited{}, fail(Forbidden, "Only an owner can invite another owner.")
 	}
 	if existing, err := s.st.GetUserByEmail(ctx, email); err == nil {
 		_, err := s.st.GetMembership(ctx, sqlitedb.GetMembershipParams{NotebookID: notebookID, UserID: existing.ID})
 		if err == nil {
-			return store.Invite{}, fail(Conflict, "%s is already a member.", email)
+			return Invited{}, fail(Conflict, "%s is already a member.", email)
 		}
 	}
 
@@ -450,8 +463,12 @@ type invitation struct {
 	subject, text     string
 }
 
+// byHand begins the token of an invitation whose link its inviter was given. It is part of
+// what is hashed, so that nobody can take it off, and still tells once email goes out.
+const byHand = "hand."
+
 // sendInvite makes an invitation and emails its link.
-func (s *Service) sendInvite(ctx context.Context, inviter store.User, i invitation) (store.Invite, error) {
+func (s *Service) sendInvite(ctx context.Context, inviter store.User, i invitation) (Invited, error) {
 	notebookID := i.notebookID
 	now := store.Now()
 	// Invitations go out by email under the instance's name, with words
@@ -459,13 +476,17 @@ func (s *Service) sendInvite(ctx context.Context, inviter store.User, i invitati
 	// can wait keeps a notebook from sending mail in bulk.
 	pending, err := s.st.ListPendingInvites(ctx, sqlitedb.ListPendingInvitesParams{NotebookID: notebookID, Now: now})
 	if err != nil {
-		return store.Invite{}, err
+		return Invited{}, err
 	}
 	if len(pending) >= maxPendingInvites {
-		return store.Invite{}, &Error{Kind: Conflict, Code: "too_many_invites",
+		return Invited{}, &Error{Kind: Conflict, Code: "too_many_invites",
 			Message: fmt.Sprintf("This notebook has %d invitations waiting, the most it can have. Cancel some, or wait for them to be accepted.", maxPendingInvites)}
 	}
 	token, hash := newToken()
+	if !s.SendsEmail() {
+		token = byHand + token
+		hash = hashToken(token)
+	}
 	id := newID()
 	if err := s.st.CreateInvite(ctx, sqlitedb.CreateInviteParams{
 		ID: id, NotebookID: notebookID, Email: i.email, Role: string(i.role), TokenHash: hash,
@@ -473,7 +494,7 @@ func (s *Service) sendInvite(ctx context.Context, inviter store.User, i invitati
 		SubnotebookID:   sql.NullString{String: i.subnotebookID, Valid: i.subnotebookID != ""},
 		SubnotebookRole: sql.NullString{String: string(i.subnotebookRole), Valid: i.subnotebookRole != ""},
 	}); err != nil {
-		return store.Invite{}, err
+		return Invited{}, err
 	}
 	link := s.cfg.BaseURL + "/invite?token=" + token
 	err = s.mail.Send(ctx, mailer.Message{
@@ -481,15 +502,19 @@ func (s *Service) sendInvite(ctx context.Context, inviter store.User, i invitati
 		Text: i.text + "\n\nOpen this link to accept:\n\n" + link + "\n\nThe invitation expires in 7 days.\n",
 	})
 	if err != nil {
-		return store.Invite{}, err
+		return Invited{}, err
 	}
 	invites, err := s.st.ListPendingInvites(ctx, sqlitedb.ListPendingInvitesParams{NotebookID: notebookID, Now: now})
 	for _, inv := range invites {
 		if inv.ID == id {
-			return inv, err
+			out := Invited{Invite: inv}
+			if !s.SendsEmail() {
+				out.Link = link
+			}
+			return out, err
 		}
 	}
-	return store.Invite{}, err
+	return Invited{}, err
 }
 
 // PendingInvites lists a notebook's open invitations, but not those to a
@@ -563,11 +588,11 @@ func (s *Service) PreviewInvite(ctx context.Context, token string) (InvitePrevie
 }
 
 // AcceptInvite joins the invited notebook. Holding the link proves the
-// invited address, so someone new gets an account for it on the spot. A
-// signed-in user joins as themselves, whatever address the invite named,
-// as a member or guest: a link to run the notebook (admin, owner) is for
-// the address it was sent to, since anyone it was passed on to would
-// otherwise take the role.
+// invited address where it was emailed, and is the invitation where it was
+// not, so someone new gets an account for it on the spot. A signed-in user
+// joins as themselves, whatever address the invite named, as a member or
+// guest: a link to run the notebook (admin, owner) is for the address it was
+// sent to, since anyone it was passed on to would otherwise take the role.
 // The result carries a session token only when a new account was made.
 // Joining goes in the person's security log.
 func (s *Service) AcceptInvite(ctx context.Context, token string, current *store.User, name string, c Client) (*SignedIn, string, error) {
@@ -605,6 +630,11 @@ func (s *Service) AcceptInvite(ctx context.Context, token string, current *store
 			user = *current
 		default:
 			user, err = q.GetUserByEmail(ctx, inv.Email)
+			if err == nil && (strings.HasPrefix(token, byHand) || !s.SendsEmail()) {
+				// The link came by hand, so holding it proves nothing of the address.
+				return &Error{Kind: Forbidden, Code: "sign_in_first",
+					Message: fmt.Sprintf("%s has an account here already. Sign in to it first, then join.", inv.Email)}
+			}
 			if errors.Is(err, sql.ErrNoRows) {
 				clean, nameErr := cleanName(name, "Name")
 				if nameErr != nil {

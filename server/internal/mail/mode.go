@@ -8,6 +8,12 @@ const (
 	ModeLog  = "log"
 )
 
+// Sends reports whether what a sender is given reaches anyone: into the log it does not.
+func Sends(s Sender) bool {
+	_, isLog := s.(logSender)
+	return !isLog
+}
+
 // ModeOf says how a sender sends.
 func ModeOf(s Sender) string {
 	switch s.(type) {

@@ -8,12 +8,14 @@ import { engine } from './sync/engine.svelte';
 import { draftId, draftsOf, dropDrafts, roomlessDrafts } from './sync/commentDrafts';
 import * as journal from './sync/journal';
 import {
+	hasRows,
 	leftUnsent,
 	local,
 	once,
 	picturesHere,
 	wipeLocal,
 	type Pending,
+	type StoredRow,
 	type Waits
 } from './sync/db';
 import { dropHeld, held, heldFor, hold, namesOf } from './sync/held';
@@ -25,7 +27,7 @@ import { notifications } from './notifications.svelte';
 import { letGoOfStyles } from './part';
 import { session, NOTEBOOK_KEY } from './session.svelte';
 import { changes, ending, NEXT_KEY, oneTab, othersWrote, takeDevice, WAITS_KEY } from './arriving';
-import { deviceOwner, outlived, setOwner } from './owner';
+import { deviceOwner, setOwner } from './owner';
 import { forgetRegistered } from './forgetting';
 import { leaving } from './leaving.svelte';
 import { agreedElsewhere, askOthers, tellAgreed, type OnlyThere } from './otherWindows';
@@ -95,11 +97,23 @@ async function endCopy(user: string | null, agreed: Agreed) {
 	if (!user) return;
 	const mine = left.filter((p) => !p.user || p.user === user);
 	const edits = once([...heldFor(user), ...mine]).filter((p) => !may(agreed, p.op.opId));
-	const kept = !edits.length || hold(user, edits, [...(held()?.rows ?? []), ...rows]);
+	const kept = !edits.length || (await keepUntilBack(user, edits, rows));
 	if (!edits.length && held()?.user === user) dropHeld();
 	const shown = await showUnkept(user, kept ? [] : edits, replicas);
 	const comments = draftsOf(user).length - roomlessDrafts(user).length;
 	saySignedOut(edits.length, kept, pictures, comments, shown);
+}
+
+/** Keeps a person's edits until they are back. False when there is no room for them. */
+async function keepUntilBack(user: string, edits: Pending[], rows: StoredRow[]) {
+	const waits = held();
+	if (!waits || waits.user === user) return hold(user, edits, [...(waits?.rows ?? []), ...rows]);
+	// Someone else's wait there. These wait where they were: each says whose it is.
+	const those = edits.map((p) => ({ ...p, user }));
+	return local.outbox.bulkPut(those).then(
+		() => true,
+		() => false
+	);
 }
 
 /** Shows what was written that is in this page only. False when there is nothing to read in it. */
@@ -164,7 +178,7 @@ export async function claimDevice(user: string): Promise<boolean> {
 		const waited = !!owner && owner !== user && (await isBehind(session.epoch));
 		const message = waited ? await setAside(owner) : '';
 		await othersFirst(user);
-		if (owner && owner !== user) {
+		if (owner ? owner !== user : await hasRows()) {
 			await endCopy(null, NOTHING);
 			if (message) sayNext(message);
 			went = true;
@@ -449,7 +463,14 @@ export async function startAgain(): Promise<void> {
  */
 export async function forgetEnded(): Promise<boolean> {
 	const user = deviceOwner();
-	if (!user || !outlived(session.noSession, user)) return false;
+	if (!session.noSession) return false;
+	if (!user) {
+		// One that was being deleted as the page closed.
+		await oneTab(async () => {
+			if (!deviceOwner() && (await hasRows())) await endCopy(null, NOTHING);
+		});
+		return false;
+	}
 	const since = await restoredSince(session.epoch);
 	if (since === 'waits') {
 		await waitForThem();

@@ -2924,7 +2924,7 @@
           "notebooks"
         ],
         "operationId": "createInvite",
-        "description": "Invites someone by email. Inviting an owner or an admin needs a sign-in from the last ten minutes (403 sign_in_again). Not to a personal notebook (403 personal_notebook).",
+        "description": "Invites someone by email, or with a link to hand over (link in the answer) when this server sends no email. Inviting an owner or an admin needs a sign-in from the last ten minutes (403 sign_in_again). Not to a personal notebook (403 personal_notebook).",
         "parameters": [
           {
             "$ref": "#/components/parameters/NotebookId"
@@ -11388,6 +11388,10 @@
             "type": "string",
             "description": "The words on the organization sign-in's button; missing while signing in with the organization is off."
           },
+          "noEmail": {
+            "type": "boolean",
+            "description": "True when this server sends no email. Whoever invites someone hands them the link, and a sign-in link is only in the server's log."
+          },
           "epoch": {
             "type": "string",
             "description": "The sync epoch, as a snapshot gives it. Another one means the server was restored from a backup."
@@ -12421,6 +12425,10 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "link": {
+            "type": "string",
+            "description": "The link to hand to the person, only in the answer to making the invitation and only when this server sends no email. It is kept nowhere, so it can't be had again."
           }
         }
       },

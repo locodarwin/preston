@@ -1370,7 +1370,7 @@ export interface paths {
 		/** @description Open invitations, without those to a private subnotebook whose people the caller doesn't manage. */
 		get: operations['listInvites'];
 		put?: never;
-		/** @description Invites someone by email. Inviting an owner or an admin needs a sign-in from the last ten minutes (403 sign_in_again). Not to a personal notebook (403 personal_notebook). */
+		/** @description Invites someone by email, or with a link to hand over (link in the answer) when this server sends no email. Inviting an owner or an admin needs a sign-in from the last ten minutes (403 sign_in_again). Not to a personal notebook (403 personal_notebook). */
 		post: operations['createInvite'];
 		delete?: never;
 		options?: never;
@@ -3814,6 +3814,8 @@ export interface components {
 			user?: components['schemas']['User'];
 			/** @description The words on the organization sign-in's button; missing while signing in with the organization is off. */
 			organizationButton?: string;
+			/** @description True when this server sends no email. Whoever invites someone hands them the link, and a sign-in link is only in the server's log. */
+			noEmail?: boolean;
 			/** @description The sync epoch, as a snapshot gives it. Another one means the server was restored from a backup. */
 			epoch?: string;
 		};
@@ -4179,6 +4181,8 @@ export interface components {
 			createdAt: string;
 			/** Format: date-time */
 			expiresAt: string;
+			/** @description The link to hand to the person, only in the answer to making the invitation and only when this server sends no email. It is kept nowhere, so it can't be had again. */
+			link?: string;
 		};
 		InvitePreview: {
 			/** @description So the page can say when whoever is signed in is in the notebook already. */

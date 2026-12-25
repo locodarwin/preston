@@ -79,19 +79,20 @@ export class OwnServer {
 	private constructor(
 		readonly dir: string,
 		readonly port: number,
-		readonly host: string
+		readonly host: string,
+		readonly email: boolean
 	) {}
 	get url() {
 		return `http://${this.host}:${this.port}`;
 	}
 
 	/** With a host, the browser has to be told where that is (--host-resolver-rules). */
-	static async start(name: string, host = HOST): Promise<OwnServer> {
+	static async start(name: string, host = HOST, email = true): Promise<OwnServer> {
 		const dir = join(OWN, name);
 		rmSync(dir, { recursive: true, force: true });
 		mkdirSync(join(dir, 'mail'), { recursive: true });
 		const { port, release } = await takePort();
-		const server = new OwnServer(dir, port, host);
+		const server = new OwnServer(dir, port, host, email);
 		server.#release = release;
 		await server.start();
 		return server;
@@ -101,7 +102,7 @@ export class OwnServer {
 		const log = openSync(join(this.dir, 'server.log'), 'a');
 		const address = ['--listen', `127.0.0.1:${this.port}`, '--base-url', this.url];
 		const more = ['--update-check', 'off', '--sign-in-rate', '1000', '--log-format', 'text'];
-		const mail = ['--smtp-url', `file://${this.dir}/mail`];
+		const mail = this.email ? ['--smtp-url', `file://${this.dir}/mail`] : [];
 		const made = spawn(BIN, ['serve', ...address, ...this.#data(), ...more, ...mail], {
 			stdio: ['ignore', log, log]
 		});
@@ -256,10 +257,15 @@ export async function overPlainHttp(
 		browser: Browser;
 		context: BrowserContext;
 		page: Page;
-	}) => Promise<void>
+	}) => Promise<void>,
+	email = true
 ) {
 	const info = test.info();
-	const server = await OwnServer.start(`${info.project.name}-${info.testId}`, 'preston.test');
+	const server = await OwnServer.start(
+		`${info.project.name}-${info.testId}`,
+		'preston.test',
+		email
+	);
 	const args = ['--host-resolver-rules=MAP preston.test 127.0.0.1'];
 	const browser = await chromium.launch({ args });
 	try {

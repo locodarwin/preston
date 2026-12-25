@@ -3255,6 +3255,9 @@ type AuthState struct {
 	// Local The desktop app's mode: one person on this computer, with no sign-in and nobody else.
 	Local *bool `json:"local,omitempty"`
 
+	// NoEmail True when this server sends no email. Whoever invites someone hands them the link, and a sign-in link is only in the server's log.
+	NoEmail *bool `json:"noEmail,omitempty"`
+
 	// OrganizationButton The words on the organization sign-in's button; missing while signing in with the organization is off.
 	OrganizationButton *string `json:"organizationButton,omitempty"`
 
@@ -4269,7 +4272,10 @@ type Invite struct {
 	Email     string    `json:"email"`
 	ExpiresAt time.Time `json:"expiresAt"`
 	Id        string    `json:"id"`
-	Role      Role      `json:"role"`
+
+	// Link The link to hand to the person, only in the answer to making the invitation and only when this server sends no email. It is kept nowhere, so it can't be had again.
+	Link *string `json:"link,omitempty"`
+	Role Role    `json:"role"`
 
 	// SubnotebookId The subnotebook it is to, if it is to one.
 	SubnotebookId *string `json:"subnotebookId,omitempty"`
