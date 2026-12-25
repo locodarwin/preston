@@ -206,6 +206,19 @@ class Meeting {
 			const before = anchors.slice(0, i).findLast(says);
 			while (i + 1 < units.length && !says(anchors[i + 1])) if (!anchors[++i]) run.push(units[i]);
 			const after = anchors.slice(i + 1).find(says);
+			// What was typed in a text that is gone has a line of its own still when it stood in one:
+			// with the line break that went too, or it would run into the words beside it.
+			if (!isGone && run[0].gone) {
+				const isBreak = (u: Unit) => u.gone && u.el?.nodeName === 'hardBreak';
+				const [first, last] = [units.indexOf(run[0]), units.indexOf(run.at(-1)!)];
+				const breakAt = (at: number, by: 1 | -1): Unit[] => {
+					for (; at >= 0 && at < units.length && !says(anchors[at]); at += by)
+						if (isBreak(units[at])) return [units[at]];
+					return [];
+				};
+				if (before) run.unshift(...breakAt(first - 1, -1));
+				if (after) run.push(...breakAt(last + 1, 1));
+			}
 			let by = before ?? after ?? null;
 			if (!by) {
 				if (isGone) this.#whole(line, run);

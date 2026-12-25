@@ -235,7 +235,7 @@ test('a line both have changed does not keep the rest from being shown', async (
 	await expect.poll(saved).toContain('Notesy *x*');
 });
 
-test('words someone is typing in a line that is deleted as Markdown are in their Recovered text', async ({
+test('words someone is typing in a line that is deleted as Markdown stay in the note', async ({
 	page,
 	browser,
 	isMobile
@@ -247,10 +247,9 @@ test('words someone is typing in a line that is deleted as Markdown are in their
 	await markdown(page).fill('Milk\\\nEnd');
 	await expect.poll(saved).toBe('Milk\\\nEnd');
 	await other.context().setOffline(false);
-	await expect(body(other)).not.toContainText('farm');
-	await expect(
-		other.getByRole('alert').filter({ hasText: 'Some of your words lost their place' })
-	).toBeVisible();
-	await other.goto('/recovered');
-	await expect(other.getByText('from the farm over the hill')).toBeVisible();
+	const kept = 'Milk\\\n&#32;from the farm over the hill\\\nEnd';
+	await expect.poll(saved).toBe(kept);
+	await expect(markdown(page)).toHaveValue(kept);
+	await expect(body(other)).toContainText('from the farm over the hill');
+	await expect(body(other)).not.toContainText('butter');
 });

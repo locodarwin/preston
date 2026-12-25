@@ -301,6 +301,28 @@ describe('the editor and the live document', () => {
 		expect(b.editor.getJSON().content![0].type).toBe('bulletList');
 	});
 
+	it('keep a line for what is typed in one that the Markdown view takes out of a paragraph', () => {
+		const line = (words: string[]) =>
+			words.flatMap((text, i) => [...(i ? [{ type: 'hardBreak' }] : []), { type: 'text', text }]);
+		const all = ['Milk', 'Tea', 'End'];
+		for (const at of [0, 1, 2]) {
+			const { a, b, pass } = two(100);
+			const content = [{ type: 'paragraph', content: line(all) }];
+			a.editor.commands.setContent({ type: 'doc', content });
+			pass(1000);
+			b.editor.commands.setTextSelection(b.text().indexOf(all[at]) + 1 + all[at].length);
+			b.type(TWO);
+			new MarkdownCopy(a.doc, a.editor.schema).write({
+				type: 'doc',
+				content: [{ type: 'paragraph', content: line(all.filter((_, i) => i !== at)) }]
+			});
+			pass(1000);
+			pass(1000);
+			expect(b.text()).toBe(a.text());
+			expect(a.text()).toBe(all.map((x, i) => (i === at ? TWO : x)).join('*'));
+		}
+	});
+
 	it('give what is typed next a line of its own when somebody took the line away', () => {
 		const { a, b, pass } = two(0);
 		a.editor.commands.setContent({
