@@ -12,6 +12,7 @@ import { writeText } from '../livetext/write';
 import { receive, type Ours } from '../sync/lost';
 import { headless, type Headless } from './headless';
 import { MarkdownCopy } from './markdownCopy';
+import { dice } from './undoRuns';
 
 const p = (text = '') => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] });
 const [ONE, TWO] = ['abcdef', '123456'];
@@ -378,6 +379,88 @@ describe('the editor and the live document', () => {
 			expect(b.text()).toBe(a.text());
 			expect(a.text()).toBe(all.map((x, i) => (i === at ? TWO : x)).join('*'));
 		}
+	});
+
+	it('lose no line to an Undo while someone else writes, in a note with a history', () => {
+		const lines = ['aa ab ac', 'ba bb bc', 'ca cb', 'ea eb', 'fa fb fc'];
+		const start = (h: Headless, n: number) => {
+			const at: number[] = [];
+			h.editor.state.doc.descendants((node, pos) => {
+				if (node.isTextblock && node.childCount) at.push(pos + 1);
+			});
+			return at[n % at.length];
+		};
+		for (let seed = 1; seed <= 12; seed++) {
+			const d = dice(seed);
+			let state: Uint8Array | null = null;
+			const open = (id: number) => {
+				const doc = new Y.Doc();
+				doc.clientID = id;
+				if (state) Y.applyUpdate(doc, state);
+				return headless(doc);
+			};
+			for (let session = 0; session < 8; session++) {
+				const h = open(100 + session);
+				if (state) {
+					h.editor.commands.toggleHeading({ level: 2 });
+					h.editor.commands.setTextSelection(start(h, d.upTo(5)));
+					h.editor.commands.toggleHeading({ level: 2 });
+					h.editor.commands.toggleBulletList();
+				} else h.editor.commands.setContent({ type: 'doc', content: lines.map(p) });
+				state = Y.encodeStateAsUpdate(h.doc);
+				h.close();
+			}
+			const [a, b] = [open(1), open(2)];
+			a.editor.commands.setTextSelection(start(a, d.upTo(5)) + 2);
+			a.press('Enter');
+			a.type('w ');
+			a.editor.commands.setTextSelection(start(a, 1 + d.upTo(4)));
+			a.type(' ');
+			a.editor.commands.setTextSelection(a.editor.state.selection.from - 1);
+			if (!a.press('Backspace')) a.editor.commands.joinBackward();
+			b.editor.commands.setTextSelection(start(b, d.upTo(5)));
+			b.editor.commands.toggleHeading({ level: 3 });
+			b.undo.stopCapturing();
+			b.press('Mod-z');
+			let told = '';
+			// Each hears all of the other, and then what came of that.
+			for (let i = 0; i < 4; i++) {
+				const sent = [b, a].map((h) => Y.encodeStateAsUpdate(h.doc));
+				for (const [n, h] of [a, b].entries()) {
+					const is = (client: number) => client === h.doc.clientID;
+					for (const { text } of receive(h.doc, sent[n], 'heard', { is, send: () => {} }))
+						told += text;
+				}
+			}
+			for (const h of [a, b])
+				for (const line of lines)
+					for (const word of line.split(' '))
+						expect((h.text() + told).replace(/\s/g, ''), `seed ${seed}: ${word}`).toContain(word);
+			a.close();
+			b.close();
+		}
+	});
+
+	it('grow by little with an Undo, however much was ever deleted in the note', () => {
+		const { a, b, pass } = two(0);
+		a.type('Opening words of a note');
+		for (let i = 0; i < 200; i++) {
+			a.undo.stopCapturing();
+			a.editor.commands.setTextSelection(9);
+			a.press(i % 2 ? 'Backspace' : 'Enter');
+			if (i % 2) a.editor.commands.joinBackward();
+		}
+		a.undo.stopCapturing();
+		a.type('x');
+		pass(1);
+		const [was, before] = [a.text(), Y.encodeStateAsUpdate(a.doc).length];
+		a.undo.stopCapturing();
+		a.editor.commands.toggleHeading({ level: 2 });
+		a.press('Mod-z');
+		pass(1);
+		expect(a.text()).toBe(was);
+		expect(b.text()).toBe(was);
+		expect(Y.encodeStateAsUpdate(a.doc).length - before).toBeLessThan(3000);
 	});
 
 	it('give what is typed next a line of its own when somebody took the line away', () => {

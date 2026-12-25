@@ -16,14 +16,31 @@
 //
 // And a block that breaks the editor's rules would be deleted with its words (fitting.ts).
 import Collaboration from '@tiptap/extension-collaboration';
-import { ySyncPluginKey, type ProsemirrorBinding } from '@tiptap/y-tiptap';
-import { Plugin } from '@tiptap/pm/state';
+import { ySyncPluginKey, yUndoPluginKey, type ProsemirrorBinding } from '@tiptap/y-tiptap';
+import { Plugin, type EditorState, type Transaction } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 import { takeOver, type Ties } from '../livetext/binding';
 import { keepFitting } from './fitting';
 import { writingBy } from './undo';
 
-export const LiveText = Collaboration.extend({
+/** Undo itself, which notes where letters went (undo.ts): Tiptap would note all the note ever lost. */
+const take =
+	(way: 'undo' | 'redo') =>
+	() =>
+	({ tr, state, dispatch }: { tr: Transaction; state: EditorState; dispatch?: unknown }) => {
+		tr.setMeta('preventDispatch', true);
+		const { undoManager } = yUndoPluginKey.getState(state) as { undoManager: Y.UndoManager };
+		if (!undoManager[`${way}Stack`].length) return false;
+		if (dispatch) undoManager[way]();
+		return true;
+	};
+
+const WithUndo = Collaboration.extend({
+	addCommands() {
+		return { undo: take('undo'), redo: take('redo') };
+	}
+});
+export const LiveText = WithUndo.extend({
 	addProseMirrorPlugins() {
 		const plugins = this.parent?.() ?? [];
 		const sync = plugins.find((p) => p.spec.key === ySyncPluginKey)!;

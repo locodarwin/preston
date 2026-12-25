@@ -30,6 +30,7 @@
 // its lines as they were, whatever became of the rest, a step goes back just as Yjs takes it.
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
+import { movesOf, noteUndone } from '../livetext/moves';
 import { isHalved, textOf } from './letters';
 import { copyOf, isAfter, isEmptied, look, nearest, without, type Places } from './undoLook';
 import { Lines } from './undoLines';
@@ -49,6 +50,8 @@ type Integrate = (this: Y.Item, tr: Y.Transaction, offset: number) => void;
 /** What the step being taken brings back, in the order Yjs does. */
 let returning: Y.Item[] = [];
 let next = 0;
+/** And what the last step taken has brought back. */
+let came: Y.Item[] = [];
 
 /** What an item just made is a copy of. */
 function originalOf(item: Y.Item): Y.Item | null {
@@ -431,6 +434,7 @@ export function undoOf(
 				return null;
 			} finally {
 				noteBrought(frag, returning);
+				came = returning;
 				takeBack();
 				from = [];
 				// The array's own again.
@@ -470,5 +474,33 @@ export function noteUndo(frag: Y.XmlFragment): Y.UndoManager {
 		captureTransaction: (tr) =>
 			tr.meta.get('addToHistory') !== false && (!active || active === undo)
 	});
+	for (const way of ['undo', 'redo'] as const) {
+		const go = undo[way].bind(undo);
+		// What went where is noted with it, in the one change, once anything is noted at all.
+		undo[way] = () => {
+			if (!movesOf(frag).size) return go();
+			const flag = way === 'undo' ? 'undoing' : 'redoing';
+			let step: Step | null = null;
+			try {
+				undo.doc.transact((tr) => {
+					came = [];
+					step = go();
+					undo[flag] = true;
+					undo.currStackItem = step;
+					noteUndone(
+						frag,
+						tr,
+						came.flatMap(({ id, length, redone }) =>
+							redone ? [{ client: id.client, clock: id.clock, length, redone }] : []
+						)
+					);
+				}, undo);
+			} finally {
+				undo[flag] = false;
+				undo.currStackItem = null;
+			}
+			return step;
+		};
+	}
 	return undo;
 }
