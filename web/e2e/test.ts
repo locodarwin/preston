@@ -13,14 +13,27 @@ interface Watched {
 	noPageErrors: void;
 }
 
+/** Firefox leaves files out of a paste that a page makes itself, as the tests do. */
+function keepPasted() {
+	window.ClipboardEvent = class extends ClipboardEvent {
+		constructor(type: string, init?: ClipboardEventInit) {
+			super(type, init);
+			Object.defineProperty(this, 'clipboardData', { value: init?.clipboardData ?? null });
+		}
+	};
+}
+
 export const test = base.extend<Watched>({
 	allowed: [[], { option: true }],
 	noPageErrors: [
 		async ({ browser, allowed }, use) => {
 			const errors: string[] = [];
+			const isFirefox = browser.browserType().name() === 'firefox';
 			const watch = (c: BrowserContext) =>
 				c.on('weberror', (e) => {
 					const err = e.error();
+					// Firefox says so of what a page still loads as it is left.
+					if (isFirefox && /Unable to preload CSS/.test(String(err))) return;
 					if (!allowed.some((a) => a.test(String(err)))) errors.push(err.stack || String(err));
 				});
 			for (const c of browser.contexts()) watch(c);
@@ -28,6 +41,7 @@ export const test = base.extend<Watched>({
 			browser.newContext = async (...options) => {
 				const made = await newContext.apply(browser, options);
 				watch(made);
+				if (isFirefox) await made.addInitScript(keepPasted);
 				return made;
 			};
 			await use();

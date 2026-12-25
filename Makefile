@@ -30,7 +30,7 @@ PW_IMAGE   := mcr.microsoft.com/playwright:v1.64.1-noble
 AIR        := github.com/air-verse/air@v1.67.4
 SQLC       := github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 
-.PHONY: build web server dev test test-go test-local test-pg test-web test-e2e lint generate clean \
+.PHONY: build web server dev test test-go test-local test-pg test-web test-e2e test-firefox lint generate clean \
 	budgets budgets-size budgets-go budgets-memory budgets-browser lighthouse visual visual-update \
 	lint-scripts desktop desktop-windows release-bins release-packages
 
@@ -118,6 +118,12 @@ test-pg:
 
 test-web: web/node_modules
 	cd web && npx vitest --run
+
+# Writing in Firefox: npx playwright install firefox, once.
+test-firefox: build
+	mkdir -p tmp/firefox-$(E2E_RUN)
+	cd web && PRESTON_E2E_DIR=tmp/firefox-$(E2E_RUN) PRESTON_E2E_PORT=$(E2E_PORT) \
+		npx playwright test -c playwright.firefox.config.ts --reporter=line
 
 # Each screen size in E2E_SHARDS parts, all at once, each with a server and a new folder of
 # its own under tmp/. Tests that change how everyone signs in (last) have a server to themselves.
