@@ -120,6 +120,8 @@ export class Moves {
 	#doc: Y.Doc;
 	#read = new Set<string>();
 	#all: Move[] = [];
+	/** Of all there are, those left out as well. */
+	#sources = new Map<number, Ranges>();
 	#from = new Map<number, Ranges>();
 	#to = new Map<number, Ranges>();
 	#edges = new Map<string, Noted[]>();
@@ -145,12 +147,23 @@ export class Moves {
 	}
 	/** Takes in what has been noted since the last time, and says what. */
 	read(): Move[] {
-		const fresh: Move[] = [];
+		const all: Move[] = [];
 		this.#store.forEach((move, key) => {
 			if (this.#read.has(key)) return;
 			this.#read.add(key);
 			if (!isMove(move)) return;
-			fresh.push(move);
+			all.push(move);
+			for (const { source, target } of move.transfers)
+				if (!source.boundary)
+					this.#in(this.#sources, source.client).add(source.clock, source.length, {
+						from: source,
+						length: source.length,
+						to: target,
+						move
+					});
+		});
+		const fresh = all.filter((move) => !this.#isRetold(move));
+		for (const move of fresh) {
 			this.#all.push(move);
 			for (const { source, target } of move.transfers) {
 				const noted = { from: source, length: source.length, to: target, move };
@@ -162,8 +175,24 @@ export class Moves {
 				this.#in(this.#from, source.client).add(source.clock, source.length, noted);
 				if (target) this.#in(this.#to, target.client).add(target.clock, source.length, noted);
 			}
-		});
+		}
 		return fresh;
+	}
+	/**
+	 * Whether a note tells again what others had told by then. The library's Undo, in older
+	 * versions, says of every letter that ever went that it went just now: whoever writes at
+	 * the same time would have whole lines follow.
+	 */
+	#isRetold(move: Move): boolean {
+		if (move.live || move.at !== undefined) return false;
+		return move.transfers.some(
+			({ source }) =>
+				!source.boundary &&
+				this.#sources
+					.get(source.client)
+					?.at(source.clock)
+					.some((x) => x.move !== move && hasSeen(this.#doc, move, x.move))
+		);
 	}
 	#in(all: Map<number, Ranges>, client: number): Ranges {
 		let ranges = all.get(client);
