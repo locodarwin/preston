@@ -69,6 +69,16 @@ func TestAnInvitationIsHandedOverWhereNoEmailGoesOut(t *testing.T) {
 		if list, err := svc.Notebooks(ctx, in.User.ID); err != nil || len(list) != 2 {
 			t.Errorf("Ben is in %d notebooks (%v), and never said yes to %s", len(list), err, garden)
 		}
+		// Nor once email goes out: this link still came by hand.
+		mails, err := accounts.New(st, &outbox{}, quiet, accounts.Config{
+			BaseURL: "http://localhost:8080", Origin: "http://localhost:8080", RPID: "localhost",
+			Secrets: keyfile.At(t.TempDir()),
+		})
+		if err != nil || !mails.SendsEmail() {
+			t.Fatalf("a server that sends email: %v", err)
+		}
+		_, _, err = mails.AcceptInvite(ctx, token, nil, "", accounts.Client{})
+		wantKind(t, err, accounts.Forbidden)
 		if _, _, err := svc.AcceptInvite(ctx, token, &in.User, "", accounts.Client{}); err != nil {
 			t.Errorf("signed in, Ben joins: %v", err)
 		}

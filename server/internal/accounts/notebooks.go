@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -462,6 +463,10 @@ type invitation struct {
 	subject, text     string
 }
 
+// byHand begins the token of an invitation whose link its inviter was given. It is part of
+// what is hashed, so that nobody can take it off, and still tells once email goes out.
+const byHand = "hand."
+
 // sendInvite makes an invitation and emails its link.
 func (s *Service) sendInvite(ctx context.Context, inviter store.User, i invitation) (Invited, error) {
 	notebookID := i.notebookID
@@ -478,6 +483,10 @@ func (s *Service) sendInvite(ctx context.Context, inviter store.User, i invitati
 			Message: fmt.Sprintf("This notebook has %d invitations waiting, the most it can have. Cancel some, or wait for them to be accepted.", maxPendingInvites)}
 	}
 	token, hash := newToken()
+	if !s.SendsEmail() {
+		token = byHand + token
+		hash = hashToken(token)
+	}
 	id := newID()
 	if err := s.st.CreateInvite(ctx, sqlitedb.CreateInviteParams{
 		ID: id, NotebookID: notebookID, Email: i.email, Role: string(i.role), TokenHash: hash,
@@ -579,11 +588,11 @@ func (s *Service) PreviewInvite(ctx context.Context, token string) (InvitePrevie
 }
 
 // AcceptInvite joins the invited notebook. Holding the link proves the
-// invited address where it was emailed, and is the invitation where it was not, so someone new gets an account for it on the spot. A
-// signed-in user joins as themselves, whatever address the invite named,
-// as a member or guest: a link to run the notebook (admin, owner) is for
-// the address it was sent to, since anyone it was passed on to would
-// otherwise take the role.
+// invited address where it was emailed, and is the invitation where it was
+// not, so someone new gets an account for it on the spot. A signed-in user
+// joins as themselves, whatever address the invite named, as a member or
+// guest: a link to run the notebook (admin, owner) is for the address it was
+// sent to, since anyone it was passed on to would otherwise take the role.
 // The result carries a session token only when a new account was made.
 // Joining goes in the person's security log.
 func (s *Service) AcceptInvite(ctx context.Context, token string, current *store.User, name string, c Client) (*SignedIn, string, error) {
@@ -621,7 +630,7 @@ func (s *Service) AcceptInvite(ctx context.Context, token string, current *store
 			user = *current
 		default:
 			user, err = q.GetUserByEmail(ctx, inv.Email)
-			if err == nil && !s.SendsEmail() {
+			if err == nil && (strings.HasPrefix(token, byHand) || !s.SendsEmail()) {
 				// The link came by hand, so holding it proves nothing of the address.
 				return &Error{Kind: Forbidden, Code: "sign_in_first",
 					Message: fmt.Sprintf("%s has an account here already. Sign in to it first, then join.", inv.Email)}
