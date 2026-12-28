@@ -1525,6 +1525,8 @@ class SyncEngine {
 	#back = () => {
 		this.#isLeft = false;
 		journal.hand('', this.#window, new Set(this.#queue.map((w) => w.key)));
+		// What others left meanwhile, it was not told of, or let be.
+		this.#takeOver(this.#journalOf(''));
 	};
 
 	/** Lets go of the lock that says this window is there, and has something in its hands. */
@@ -1578,7 +1580,8 @@ class SyncEngine {
 	}
 	/** Makes edits of a window that has gone this one's own, and shows them here. */
 	#takeOver(entries: journal.Entry[]) {
-		if (!this.#running || !entries.length) return;
+		// One that is going too would take them along: they are for a window that stays.
+		if (!this.#running || this.#isLeft || !entries.length) return;
 		journal.hand('', this.#window, new Set(entries.map((e) => e.key)));
 		for (const e of entries) this.#showQueued(e, this.replicas.get(e.ws));
 		this.#queue.push(...entries);

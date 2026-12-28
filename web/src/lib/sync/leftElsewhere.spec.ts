@@ -197,6 +197,19 @@ it('hands on what it has not sent as its page goes, with what is typed last', as
 	expect(kept.has('preston.left')).toBe(false);
 });
 
+it('takes nothing that another window leaves while it goes itself, until it is back', async () => {
+	noLocks();
+	page.dispatchEvent(new Event('pagehide'));
+	write(entry('one', ''));
+	says('preston.left', '1');
+	await wait(1000);
+	expect(journalIn(kept).map((e) => [e.key, e.by])).toEqual([['one', '']]);
+	expect(sent()).toEqual([]);
+	page.dispatchEvent(new Event('pageshow'));
+	await vi.waitFor(() => expect(sent()).toEqual(['one']), 2000);
+	expect(inJournal()).toEqual([]);
+});
+
 it('says nothing as it goes with everything sent', async () => {
 	const set = vi.spyOn(localStorage, 'setItem');
 	page.dispatchEvent(new Event('pagehide'));
