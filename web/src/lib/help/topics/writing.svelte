@@ -330,6 +330,21 @@
 	its own note; any other stays as words.
 </p>
 
+<h2 id="pasting" tabindex="-1">Pasting from other apps</h2>
+<p>
+	Text copied from a web page, a chat or a Markdown preview keeps its headings, lists, checklists,
+	tables, quotes, links, code and math. Boxes that were ticked stay ticked.
+</p>
+<p>
+	Markdown pasted as plain text, with its # and - [ ] marks, is turned into the same. Press
+	Ctrl+Shift+V (Shift+Command+V on a Mac) to paste the text exactly as it is, or undo once after
+	pasting.
+</p>
+<p>
+	Some pages leave their checkboxes out of what they let you copy. The checklist then arrives with
+	every box empty.
+</p>
+
 <h2 id="web-links" tabindex="-1">Links to web pages</h2>
 <p>
 	Paste an address into your text and it becomes a link. Select some words first and they become the

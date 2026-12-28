@@ -423,6 +423,7 @@
 				import('../../docs/diagrams'),
 				import('../../docs/imageInput'),
 				import('../../docs/linkTitle'),
+				import('../../docs/pasting'),
 				import('../../docs/undo'),
 				import('../../docs/markdownCopy'),
 				import('../../docs/readCursor'),
@@ -455,6 +456,7 @@
 				{ DiagramEditing },
 				{ ImageInput, takingMarkdown },
 				{ LinkTitle },
+				{ Pasting },
 				{ noteUndo, writingBy },
 				{ MarkdownCopy, placeIn, takeIn },
 				{ FreshCursor },
@@ -528,7 +530,8 @@
 									DiagramEditing,
 									// Pasted and dropped images, and other sites', go to the note's files.
 									ImageInput.configure({ ws, noteId: id, sounds: true }),
-									LinkTitle
+									LinkTitle,
+									Pasting
 								]
 							: []),
 						LinkView.configure({ noteFor, follow, rest: framed ? null : rest }),

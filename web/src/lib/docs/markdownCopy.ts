@@ -92,7 +92,7 @@ function withEmptyEnd(doc: Node, count: number): Node {
  * paragraph, and an empty one where a list item begins with something else. The editor would
  * delete such an item, or the whole list, as something that can't be shown.
  */
-function fit(json: JSONContent, schema: Schema): Node {
+export function fit(json: JSONContent, schema: Schema): Node {
 	const type = schema.nodes[json.type!];
 	if (!json.content || !type) return schema.nodeFromJSON(json);
 	const content: Node[] = [];
