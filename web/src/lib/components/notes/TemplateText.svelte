@@ -43,7 +43,8 @@
 				import('@tiptap/extensions'),
 				import('../../docs/extensions'),
 				import('../../docs/markdownCopy'),
-				import('../../docs/readCursor')
+				import('../../docs/readCursor'),
+				import('../../docs/pasting')
 			])
 		).then(
 			([
@@ -52,7 +53,8 @@
 				{ Placeholder, UndoRedo },
 				{ docExtensions },
 				copies,
-				{ FreshCursor }
+				{ FreshCursor },
+				{ Pasting }
 			]) => {
 				if (gone) return;
 				putTogether = copies.putTogether;
@@ -64,7 +66,8 @@
 						editorMarkdown(),
 						UndoRedo,
 						Placeholder.configure({ placeholder: 'Headings and words every note starts with' }),
-						FreshCursor
+						FreshCursor,
+						Pasting
 					],
 					content: said,
 					contentType: 'markdown',

@@ -12,7 +12,7 @@ export default {
 		{
 			name: 'firefox',
 			testMatch:
-				/\/(editor|writing|sync|quicknote|undo|unsent|sameline|listkeys|enterkey|today|notes|noteparts|noteformatting|lists|links|imageplace|tablemath|noteadditions|comments|search)\.e2e\.ts$/,
+				/\/(editor|writing|sync|quicknote|undo|unsent|sameline|listkeys|enterkey|today|notes|noteparts|noteformatting|lists|links|imageplace|tablemath|noteadditions|comments|search|pasting)\.e2e\.ts$/,
 			grepInvert:
 				/what is typed right after Backspace is all there while|no key said|a title too long for one line/,
 			dependencies: ['setup'],

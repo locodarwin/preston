@@ -625,6 +625,11 @@ export const HELP: Topic[] = [
 				]
 			},
 			{
+				id: 'pasting',
+				title: 'Pasting from other apps',
+				keywords: ['paste', 'copy', 'markdown', 'checkbox', 'table', 'chat', 'plain text']
+			},
+			{
 				id: 'web-links',
 				title: 'Links to web pages',
 				keywords: ['link', 'address', 'url', 'website', 'page title', 'paste']
