@@ -2,7 +2,7 @@
 
 Preston is one program with the app, the server and its database inside. Its data is one folder. It uses little memory when idle, so a small server, a Raspberry Pi or a NAS is enough.
 
-There is no release yet and nothing to download: no program, no package and no container image. Everything below starts from a copy of this repository.
+[Each release](https://github.com/locodarwin/preston/releases) has the server program, packages for Debian and Fedora, and the desktop app. While the repository is private, only those with access to it can download them. There is no container image to download: the steps with Docker or Podman build it from a copy of this repository.
 
 - [What you need](#what-you-need)
 - [With Docker or Podman](#with-docker-or-podman)
@@ -56,27 +56,29 @@ The network is `172.30.94.0/24`. If that is taken, set `PRESTON_SUBNET` in `.env
 
 ## On Linux without containers
 
-These steps need the files that this makes in `bin/release`, with Go 1.26 and Node 24. The version is yours to choose, as three numbers:
+Download the release's files into one folder: `install.sh`, `SHA256SUMS`, and the `.tar.gz` for your processor. Or make them yourself, in `bin/release`, with Go 1.26 and Node 24:
 
 ```sh
-make release-bins VERSION=v0.1.0
+make release-bins VERSION=v0.9.0
 ```
 
 ### The install script
 
-`deploy/install.sh` installs Preston on Linux with systemd, on amd64 or arm64. It checks the program, makes a `preston` user, asks for the domain and whether Preston gets its own certificate or sits behind a proxy, and prints the link for the first account. Read it before running it: it runs as root.
+`install.sh` installs Preston on Linux with systemd, on amd64 or arm64. It checks the program, makes a `preston` user, asks for the domain and whether Preston gets its own certificate or sits behind a proxy, and prints the link for the first account. Read it before running it: it runs as root.
+
+In the folder with the files:
 
 ```sh
-sudo sh deploy/install.sh --from bin/release --version v0.1.0
+sudo sh install.sh --from . --version v0.9.0
 ```
 
-`--help` lists its options. Run it again with a newer version to upgrade. `--uninstall` removes Preston and keeps its data; `--uninstall --purge` deletes the data too.
+Without `--from`, it downloads the latest release by itself, which works only once the repository is public. `--help` lists its options. Run it again with a newer version to upgrade. `--uninstall` removes Preston and keeps its data; `--uninstall --purge` deletes the data too.
 
 Settings are in `/etc/preston/preston.toml`, which only root and Preston can read, so passwords belong there. Apply a change with `sudo systemctl restart preston`. The data is in `/var/lib/preston`.
 
 ### A package
 
-`make release-packages`, after `make release-bins`, makes a `.deb` and an `.rpm` for amd64 and arm64. It needs `dpkg-deb` and `rpmbuild`. After installing one, set the domain in `/etc/preston/preston.toml`, then run `sudo systemctl enable --now preston`.
+Each release has a `.deb` and an `.rpm` for amd64 and arm64. `make release-packages`, after `make release-bins`, makes them too; it needs `dpkg-deb` and `rpmbuild`. After installing one, set the domain in `/etc/preston/preston.toml`, then run `sudo systemctl enable --now preston`.
 
 ### By hand
 
@@ -114,7 +116,7 @@ The setup link is in the container's log. For a domain with HTTPS, point the NAS
 
 The desktop app is for Windows and Linux. It keeps notebooks on the computer itself, with no server and no account, or connects to a server, and switches between them from its menu.
 
-`make desktop` and `make desktop-windows` build it in a container and leave it in `bin/desktop`. Add `APP_VERSION=0.1.0` for a version number.
+Each release has it for both. `make desktop` and `make desktop-windows` build it in a container and leave it in `bin/desktop`. Add `APP_VERSION=0.9.0` for a version number.
 
 | | Linux | Windows |
 |---|---|---|
@@ -124,7 +126,7 @@ The desktop app is for Windows and Linux. It keeps notebooks on the computer its
 
 The Windows app is built on Linux and has not been started on Windows yet. Its installer isn't signed by a certificate Windows knows, so Windows may warn about it: More info, then Run anyway.
 
-**Updates.** The app doesn't update itself yet: see [The app's own updates](#the-apps-own-updates). Build a newer one and put it in place of the old.
+**Updates.** The app doesn't update itself yet: see [The app's own updates](#the-apps-own-updates). Put a newer release's in place of the old.
 
 **Backing it up.** Close the app and copy the folder your notes are in.
 
@@ -191,7 +193,7 @@ Each setting is an environment variable, a flag to `preston serve`, or a line in
 | `PRESTON_INVITE_RATE` | `2` | Invitations a person may send an hour, after a burst of ten times as many. |
 | `PRESTON_OIDC_ALLOW_PRIVATE` | `off` | `on` lets signing in with your organization reach a provider inside your own network. |
 | `PRESTON_IMAGE_LINK_ALLOW` | none | Addresses inside your network, as `IP:port`, that an image put in by its link may be fetched from. Everyone with an account can then have Preston fetch from them, so name only what holds nothing private. |
-| `PRESTON_UPDATE_CHECK` | `off` | `on` asks GitHub once a day whether a newer Preston is out, sending nothing else. There is no release for it to find yet. |
+| `PRESTON_UPDATE_CHECK` | `off` | `on` asks GitHub once a day whether a newer Preston is out, sending nothing else. It finds nothing while the repository is private. |
 | `PRESTON_SPEECH_URL`, `PRESTON_SPEECH_MODEL`, `PRESTON_SPEECH_KEY` | none | A server that turns voice notes into text. See [Voice notes as text](#voice-notes-as-text). |
 | `PRESTON_FORGET_SEALED` | `off` | `on`, for one start, gives up secrets that a lost `secret.key` can't open. See [Backups](#backups). |
 | `PRESTON_LOG_FORMAT` | `json` | `json` or `text`. |
@@ -296,7 +298,7 @@ Backups are for Preston. For a copy of the notes that you can read without it, s
 
 ## Upgrading
 
-Get the newer code, then: with Docker, run the same `docker compose up` with `--build` again. With the install script, build the new version and run the script again. With a package, install the new one. By hand, replace the program and restart it.
+Get the newer code, then: with Docker, run the same `docker compose up` with `--build` again. With the install script, get the new version's files and run the script again. With a package, install the new one. By hand, replace the program and restart it.
 
 A new version updates the database as it starts, after backing it up. Preston won't start on a database that a newer version has updated, so going back means restoring the backup made just before the upgrade. It won't start on the database of a test build from before the first settled version either: it says so and changes nothing.
 
@@ -320,7 +322,7 @@ podman run --rm -p 127.0.0.1:8094:8094 -v preston-data:/data localhost/preston
 
 ## The app's own updates
 
-The desktop app has the code to update itself from Preston's releases on GitHub, when it is closed or when you say so. It is off: there are no releases, and the app has no key to check them with. A copy installed before there is a key never updates itself, and has to be replaced by hand.
+The desktop app has the code to update itself from Preston's releases on GitHub, when it is closed or when you say so. It is off: the repository is private, and the app has no key to check releases with. A copy installed before there is a key never updates itself, and has to be replaced by hand.
 
 For the maintainer, what it takes to turn it on:
 

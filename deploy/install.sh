@@ -9,7 +9,7 @@
 #   1. Takes the server program for this machine and SHA256SUMS from the folder
 #      they were built in (--from, with --version), or downloads them from
 #      Preston's latest release (or --version's), and checks the one against
-#      the other. Preston has no release yet, so --from is the way for now. It
+#      the other. Downloading works only while the repository is public. It
 #      never replaces Preston with an older version unless --version names it.
 #   2. Installs the program as /usr/local/bin/preston and the systemd unit as
 #      /etc/systemd/system/preston.service, and makes the system user preston.
