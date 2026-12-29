@@ -8,7 +8,7 @@ Say what you found, how to reproduce it, and what someone could do with it. You 
 
 ## Supported versions
 
-Preston has no release yet, so fixes go to the `main` branch only. Upgrading is described in [docs/hosting.md](docs/hosting.md#upgrading).
+Fixes go into the next release, and only the latest release gets them. Upgrading is described in [docs/hosting.md](docs/hosting.md#upgrading).
 
 ## Running it safely
 
