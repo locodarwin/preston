@@ -1372,6 +1372,14 @@ fn main() {
         ])
         .setup(move |tauri_app| {
             let _ = VERSION.set(tauri_app.package_info().version.to_string());
+            // The window's own folders hold its sign-ins and a copy of the notes to work offline.
+            // The webview makes them for everyone on this computer to read.
+            #[cfg(unix)]
+            for dir in [tauri_app.path().app_local_data_dir(), tauri_app.path().app_cache_dir()].into_iter().flatten() {
+                if let Err(e) = places::prepare_home(&dir) {
+                    eprintln!("could not keep {} to this person: {e}", dir.display());
+                }
+            }
             let app = tauri_app.handle().clone();
             let nav = app.clone();
             let loaded = app.clone();

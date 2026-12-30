@@ -216,6 +216,7 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 	var actor, target store.User
 	var keys []sqlitedb.Passkey
 	steps := 0
+	emailedIn := false
 	var invites int64
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		var err error
@@ -276,6 +277,19 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 		if steps, err = secondStepGone(ctx, q, s, target, actor.Name, c); err != nil {
 			return err
 		}
+		// Whoever had the account may know the address that makes notes, or have let another
+		// one send to it.
+		if _, err = q.GetInboundAddress(ctx, targetID); err == nil {
+			emailedIn = true
+			if err := q.DeleteInboundAddress(ctx, targetID); err != nil {
+				return err
+			}
+			if _, err := record(ctx, q, targetID, EventEmailInEnded, MethodAdmin, actor.Name, c, false, now); err != nil {
+				return err
+			}
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
 		_, err = record(ctx, q, targetID, EventSignedOut, MethodAdmin, actor.Name, c, false, now)
 		return err
 	})
@@ -299,6 +313,9 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 	more := ""
 	if invites > 0 {
 		more = " " + plural(int(invites), "An invitation you had sent and nobody had accepted was canceled.", fmt.Sprintf("%d invitations you had sent and nobody had accepted were canceled.", invites))
+	}
+	if emailedIn {
+		more += " The address that turned your email into notes was turned off: you can make a new one in Settings."
 	}
 	if err := s.mail.Send(ctx, mailer.Message{
 		To:      target.Email,

@@ -24,6 +24,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/apperr"
 	"github.com/locodarwin/preston/server/internal/authz"
 	"github.com/locodarwin/preston/server/internal/db"
+	"github.com/locodarwin/preston/server/internal/ids"
 	"github.com/locodarwin/preston/server/internal/store"
 	"github.com/locodarwin/preston/server/internal/store/sqlitedb"
 )
@@ -918,7 +919,10 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			return usedUp()
 		}
 	}
-	if r.exists && (e.privateTo != "" || r.notebookID == notebookID) && !v.sees(before) {
+	// An ID that Preston works out can be worked out by others too, to ask whether the row is
+	// there: in another notebook it is answered as one that is not.
+	elsewhere := r.exists && r.notebookID != notebookID && ids.IsHashed(r.id) && !op.trusted && !op.derived && !op.serverID
+	if elsewhere || r.exists && (e.privateTo != "" || r.notebookID == notebookID) && !v.sees(before) {
 		// Nobody is to learn what is in a list of someone else's, or a
 		// subnotebook they are not in, where the ID of a word can be worked out to ask
 		// for it: the op goes as it would on a row that is not there, until

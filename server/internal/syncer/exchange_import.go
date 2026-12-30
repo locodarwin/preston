@@ -826,6 +826,15 @@ func (p *importPlan) files(context.Context) error {
 			p.ids[in.id] = p.fresh(in)
 			p.one(file, in, p.ids[in.id], values)
 		}
+		if was != nil {
+			// As for an upload: nobody adds a version while someone else has the file.
+			if holder := text(was, "checked_out_by"); holder != "" && !p.v.is(holder) {
+				if slices.ContainsFunc(list, func(ver *inRow) bool { return p.there[ver.id] == nil }) {
+					p.count("%d files are checked out by someone else, so they get no new version.")
+				}
+				list = slices.DeleteFunc(list, func(ver *inRow) bool { return p.there[ver.id] == nil })
+			}
+		}
 		slices.SortFunc(list, func(a, b *inRow) int {
 			x, _ := a.row.values["number"].(int64)
 			y, _ := b.row.values["number"].(int64)
@@ -1810,6 +1819,15 @@ func (s *Service) UndoImport(ctx context.Context, userID string, did *Imported) 
 			if !v.sees(in) {
 				continue
 			}
+			// They may have fewer rights than when they imported it.
+			if err := v.mayWriteIn(e, in, e.needs(), nil); err != nil {
+				return err
+			}
+			if held, err := s.isHeld(ctx, tx, v, e, r); err != nil {
+				return err
+			} else if held {
+				continue // a locked note stays, and a file that someone else has checked out
+			}
 			if err := s.follow(ctx, q, tx, userID, did.Notebook, e, r.id, serverHLC(now), map[string]any{"deleted_at": now}, in, now); err != nil {
 				return err
 			}
@@ -1852,6 +1870,31 @@ func (s *Service) UndoImport(ctx context.Context, userID string, did *Imported) 
 		return rejectionError(err)
 	}
 	return s.changed(ctx, did.Notebook, since)
+}
+
+// isHeld says whether a lock or someone else's check-out keeps a row out of the trash.
+func (s *Service) isHeld(ctx context.Context, q querier, v *viewer, e *entity, r *row) (bool, error) {
+	dialect := s.st.DB().Dialect
+	switch {
+	case e.name == "note" && r.values["locked_by"] != nil && !v.is(text(r, "locked_by")):
+		return true, nil // a lock that came with the import is their own
+	case e.name == "note":
+		_, found, err := lockedUnder(ctx, q, dialect, r.id, v.userID)
+		return found, err
+	case e.parentEntity == "note":
+		note, err := loadRow(ctx, q, dialect, entities["note"], text(r, "note_id"))
+		return err == nil && note.values["locked_by"] != nil && !v.is(text(note, "locked_by")), err
+	case e.name == "file":
+		holder := text(r, "checked_out_by")
+		return holder != "" && !v.is(holder), nil
+	case e.name == "file_version":
+		_, holder, _, _, err := fileHolder(ctx, q, dialect, text(r, "file_id"))
+		return holder != "" && !v.is(holder), err
+	case e.name == "folder":
+		_, _, _, found, err := checkedOutUnder(ctx, q, dialect, r.id, v.actor)
+		return found, err
+	}
+	return false, nil
 }
 
 // othersIn says whether a subnotebook holds something live that is not among some rows.

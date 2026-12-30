@@ -148,7 +148,9 @@
 					? `Changed whom your address for emailing notes takes mail from: ${e.detail}`
 					: 'Your address for emailing notes takes mail from you alone again';
 			case 'email_in_ended':
-				return 'Turned off the address for emailing notes in';
+				return e.method === 'admin'
+					? `The address for emailing notes in was turned off by ${e.detail}, an admin`
+					: 'Turned off the address for emailing notes in';
 		}
 		return e.kind;
 	}

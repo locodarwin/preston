@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -92,11 +93,16 @@ type handlers struct {
 	mailbox        *inbound.Reader
 	mailboxAddress string
 	exports        chan struct{}
+	// exporting is who has one of those turns.
+	exportsMu sync.Mutex
+	exporting map[string]bool
 	// scheduled is the export made every day, or nil.
 	scheduled *exchange.Schedule
 	// writeBytes is what each person writes through sync and REST, in
 	// bytes (writebudget.go).
 	writeBytes *ratelimit.Limiter
+	// pushWork is how long each person's pushes took, in seconds.
+	pushWork *ratelimit.Limiter
 	// For the admin page.
 	backup   *backup.Service
 	schema   Schema

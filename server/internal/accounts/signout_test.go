@@ -143,3 +143,28 @@ func TestSignOutEverywhereEndsInvitesAndDevices(t *testing.T) {
 		}
 	})
 }
+
+// The address that makes notes of email goes too, with whoever was let send to it.
+func TestSignOutEverywhereEndsTheEmailAddress(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		owner := f.setup(t).User
+		dana := f.member(t, owner, "dana@example.com", "Dana")
+		if err := f.svc.NewEmailIn(ctx, dana.ID, accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.svc.SetEmailSenders(ctx, dana.ID, []string{"taker@example.com"}, accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		if in, err := f.svc.EmailIn(ctx, dana.ID); err != nil || in.On || len(in.Senders) != 0 {
+			t.Errorf("the address after: %+v, %v", in, err)
+		}
+		if !strings.Contains(f.mail.sentTo("dana@example.com", "signed out"), "email into notes was turned off") {
+			t.Error("the email doesn't say the address went")
+		}
+	})
+}

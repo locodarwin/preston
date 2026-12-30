@@ -25,7 +25,7 @@ getrandom = "0.3"
 dirs = "6"
 url = "2"
 # To unpack an export for the readable copy of the notes, and to see what changed in it.
-zip = { version = "4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 crc32fast = "1"
 
 # The system's own dialog, which no page can answer (src/confirm.rs); the same GTK the

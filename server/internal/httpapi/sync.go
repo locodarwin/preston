@@ -7,6 +7,7 @@ import (
 	"fmt"
 	mimelib "mime"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -151,6 +152,11 @@ func (h *handlers) SyncPush(w http.ResponseWriter, r *http.Request, notebookID a
 	if !h.spend(w, r, a.User.ID, opsSize(body.Ops)) {
 		return
 	}
+	if ok, wait := h.pushWork.Take(a.User.ID, 0); !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+		writeError(w, http.StatusTooManyRequests, "rate_limited", "Your changes are taking the server too much work. Try again in a few minutes.")
+		return
+	}
 	at := int64(syncer.NoSeq)
 	if body.Seq != nil {
 		at = max(0, *body.Seq)
@@ -159,6 +165,8 @@ func (h *handlers) SyncPush(w http.ResponseWriter, r *http.Request, notebookID a
 		h.fail(w, r, err)
 		return
 	}
+	began := time.Now()
+	defer func() { h.pushWork.Owe(a.User.ID, time.Since(began).Seconds()) }()
 	results, seq, err := h.sync.PushFrom(r.Context(), a.User.ID, notebookID, at, body.Ops)
 	if err != nil {
 		h.fail(w, r, err)
@@ -231,6 +239,9 @@ func (h *handlers) DuplicateNote(w http.ResponseWriter, r *http.Request, noteboo
 	if body.SortKey != nil {
 		at = *body.SortKey
 	}
+	if !h.spendCopy(w, r, a.User.ID, notebookID, []string{noteID}, true) {
+		return
+	}
 	id, err := h.sync.DuplicateNote(r.Context(), a.User.ID, notebookID, noteID, at)
 	if err != nil {
 		h.fail(w, r, err)
@@ -241,9 +252,9 @@ func (h *handlers) DuplicateNote(w http.ResponseWriter, r *http.Request, noteboo
 
 // MergeNotes merges other notes into one.
 func (h *handlers) MergeNotes(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
-	a := h.requireUser(w, r)
+	a := h.apiUser(w, r, true)
 	var body api.MergeNotesJSONBody
-	if a == nil || !h.decode(w, r, &body) {
+	if a == nil || !h.decode(w, r, &body) || !h.spendCopy(w, r, a.User.ID, notebookID, append([]string{noteID}, body.NoteIds...), false) {
 		return
 	}
 	if err := h.sync.MergeNotes(r.Context(), a.User.ID, notebookID, noteID, body.NoteIds); err != nil {
@@ -255,8 +266,8 @@ func (h *handlers) MergeNotes(w http.ResponseWriter, r *http.Request, notebookID
 
 // SplitNote splits a note at its headings.
 func (h *handlers) SplitNote(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
-	a := h.requireUser(w, r)
-	if a == nil {
+	a := h.apiUser(w, r, true)
+	if a == nil || !h.spendCopy(w, r, a.User.ID, notebookID, []string{noteID}, false) {
 		return
 	}
 	made, err := h.sync.SplitNote(r.Context(), a.User.ID, notebookID, noteID)

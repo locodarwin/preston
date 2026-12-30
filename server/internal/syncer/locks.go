@@ -112,7 +112,7 @@ func checkNoteLock(ctx context.Context, tx *sql.Tx, dialect db.Dialect, r *row, 
 	if !moving && !deleting {
 		return nil
 	}
-	title, found, err := lockedUnder(ctx, tx, dialect, r.id)
+	title, found, err := lockedUnder(ctx, tx, dialect, r.id, "")
 	if err != nil || !found {
 		return err
 	}
@@ -166,8 +166,8 @@ func fillHeldAt(r *row, previous map[string]any, atClock string, op Op, accepted
 }
 
 // lockedUnder finds a locked note anywhere under a note, among those not
-// in the trash, and gives what it is called.
-func lockedUnder(ctx context.Context, q querier, dialect db.Dialect, noteID string) (string, bool, error) {
+// in the trash, and gives what it is called. One that but locked doesn't count.
+func lockedUnder(ctx context.Context, q querier, dialect db.Dialect, noteID, but string) (string, bool, error) {
 	var title, day, body string
 	err := q.QueryRowContext(ctx, rebind(dialect, `WITH RECURSIVE under(id) AS (
 			SELECT id FROM notes WHERE parent_id = ? AND deleted_at IS NULL
@@ -175,7 +175,7 @@ func lockedUnder(ctx context.Context, q querier, dialect db.Dialect, noteID stri
 			SELECT p.id FROM notes p JOIN under u ON p.parent_id = u.id WHERE p.deleted_at IS NULL
 		)
 		SELECT p.title, COALESCE(p.day, ''), p.body FROM notes p JOIN under u ON p.id = u.id
-		WHERE p.locked_by IS NOT NULL ORDER BY p.sort_key, p.id LIMIT 1`), noteID).Scan(&title, &day, &body)
+		WHERE p.locked_by IS NOT NULL AND p.locked_by <> ? ORDER BY p.sort_key, p.id LIMIT 1`), noteID, but).Scan(&title, &day, &body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, nil
 	}

@@ -57,7 +57,8 @@ test('a note shows inside another as it is, and never inside itself', async ({ p
 	await expect(page.getByRole('option', { name: /^Moon/ })).toBeVisible();
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('After');
-	const box = page.getByRole('region', { name: 'Moon, shown here' });
+	// The first: the note it shows may show this one again for a moment.
+	const box = page.getByRole('region', { name: 'Moon, shown here' }).first();
 	await expect(box).toContainText('It pulls the water.');
 	// As high as its text, and not as a note by itself is.
 	expect((await box.boundingBox())!.height).toBeLessThan(200);

@@ -6,8 +6,10 @@ package syncer
 // each other from then on.
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -34,14 +36,51 @@ type copying struct {
 	v          *viewer // who copies, if what they do is to be undone (runs.go)
 	notebookID string
 	now        time.Time
-	// pairs are the IDs copied so far, each with the copy's: texts and values name them too.
-	pairs []string
+	// ids are the copies' IDs so far, by those they were copied from: texts and values name
+	// them too.
+	ids map[string]string
 }
 
 // name says what a row's copy is called from now on.
-func (c *copying) name(was, is string) { c.pairs = append(c.pairs, was, is) }
-func (c *copying) renamed(text string) string {
-	return strings.NewReplacer(c.pairs...).Replace(text)
+func (c *copying) name(was, is string) {
+	if c.ids == nil {
+		c.ids = map[string]string{}
+	}
+	c.ids[was] = is
+}
+
+// renamed is a text with the copies' IDs in it, and renamedID an ID alone.
+func (c *copying) renamed(text string) string { return renameText(text, c.ids) }
+func (c *copying) renamedID(id string) string { return cmp.Or(c.ids[id], id) }
+
+// namesOne says whether a field of a row holds one ID and nothing else.
+func namesOne(e *entity, f *field, r *row) bool {
+	if e.name == "note_field" && f.name == "value" {
+		return r.values["kind"] == "link" || r.values["kind"] == "picture"
+	}
+	return f.kind == kRef || f.name == "field_id"
+}
+
+// renamedValue is what a field of a row holds, with the new IDs of what it names. Inside a
+// text only whole UUIDs are looked for: a person or a script may choose an ID such as "a",
+// which is in every text without naming anything.
+func renamedValue(e *entity, f *field, r *row, ids map[string]string) any {
+	switch v := r.values[f.name].(type) {
+	case jsonText:
+		if now, ok := renameKept(e, f.name, v, ids).(jsonText); ok {
+			v = now
+		}
+		return jsonText(renameText(string(v), ids))
+	case string:
+		if f.name == "storage_key" {
+			return v
+		}
+		if now, ok := ids[v]; ok && namesOne(e, f, r) {
+			return now
+		}
+		return renameText(v, ids)
+	}
+	return r.values[f.name]
 }
 
 // rows copies the live rows of some entities from one note to another, but for those that
@@ -67,24 +106,19 @@ func (c *copying) rows(ctx context.Context, from string, to *row, names []string
 			}
 			c.name(r.id, fresh[r.id])
 		}
-		renamed := strings.NewReplacer(append(slices.Clone(c.pairs), from, to.id)...)
+		ids := maps.Clone(c.ids)
+		if ids == nil {
+			ids = map[string]string{}
+		}
+		ids[from] = to.id
 		for _, r := range list {
 			made := &row{id: fresh[r.id], notebookID: c.notebookID, values: map[string]any{}, clocks: map[string]string{}}
 			fields := make([]string, 0, len(e.fields))
 			for _, f := range e.fields {
-				val := r.values[f.name]
-				switch v := val.(type) {
-				case jsonText:
-					val = jsonText(renamed.Replace(string(v)))
-				case string:
-					if f.name != "storage_key" {
-						val = renamed.Replace(v)
-					}
-					if e.name == "note_thread" && f.name == "anchor" {
-						val = "" // a place in the other document: its quote finds it here
-					}
+				made.values[f.name] = renamedValue(e, &f, r, ids)
+				if e.name == "note_thread" && f.name == "anchor" {
+					made.values[f.name] = "" // a place in the other document: its quote finds it here
 				}
-				made.values[f.name] = val
 				made.clocks[f.name] = hlc
 				if e.level != 0 && r.clocks[f.name] != "" {
 					// A comment is as old as it was.
@@ -196,7 +230,7 @@ func (s *Service) DuplicateNote(ctx context.Context, userID, notebookID, noteID,
 				fields["body"] = c.renamed(body)
 			}
 			if picture, _ := r.values["picture_id"].(string); picture != "" {
-				if own := c.renamed(picture); own != picture {
+				if own := c.renamedID(picture); own != picture {
 					fields["picture_id"] = own
 				}
 			}
@@ -210,6 +244,47 @@ func (s *Service) DuplicateNote(ctx context.Context, userID, notebookID, noteID,
 		return nil
 	})
 	return copyID, err
+}
+
+// SizeOf is about how much some notes hold, and with under those that a copy takes along:
+// what a copy or a merge of them writes. One that they can't see counts for nothing, as one
+// that isn't there.
+func (s *Service) SizeOf(ctx context.Context, userID, notebookID string, noteIDs []string, under bool) (int, error) {
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
+	if err != nil {
+		return 0, err
+	}
+	d := s.st.DB()
+	e := entities["note"]
+	total := 0
+	for i, id := range noteIDs {
+		if i == maxTogether {
+			break
+		}
+		r, err := loadRow(ctx, d, d.Dialect, e, id)
+		if err != nil {
+			return 0, err
+		}
+		if !r.exists || r.notebookID != notebookID || !v.sees(ownScope(e, r)) {
+			continue
+		}
+		below := ""
+		if under {
+			below = " UNION SELECT n.id FROM notes n JOIN these t ON n.parent_id = t.id WHERE n.deleted_at IS NULL AND n.archived_at IS NULL"
+		}
+		var size int
+		if err := d.QueryRowContext(ctx, rebind(d.Dialect, "WITH RECURSIVE these(id) AS (SELECT id FROM notes WHERE id = ?"+below+`)
+			SELECT CAST(COALESCE((SELECT SUM(LENGTH(body)) FROM notes WHERE id IN (SELECT id FROM these)), 0)
+				+ COALESCE((SELECT SUM(LENGTH(data)) FROM note_updates WHERE deleted_at IS NULL AND note_id IN (SELECT id FROM these)), 0)
+				+ COALESCE((SELECT SUM(LENGTH(value)) FROM note_fields WHERE deleted_at IS NULL AND note_id IN (SELECT id FROM these)), 0)
+				+ COALESCE((SELECT SUM(LENGTH(body)) FROM note_comments WHERE deleted_at IS NULL AND note_id IN (SELECT id FROM these)), 0)
+				+ COALESCE((SELECT SUM(LENGTH(COALESCE(points, '')) + LENGTH(text) + LENGTH(style)) FROM drawing_shapes WHERE deleted_at IS NULL AND note_id IN (SELECT id FROM these)), 0)
+			AS BIGINT)`), id).Scan(&size); err != nil {
+			return 0, err
+		}
+		total += size
+	}
+	return total, nil
 }
 
 // copyTitle is what the copy of a note is called. One without a title goes by its text, as
