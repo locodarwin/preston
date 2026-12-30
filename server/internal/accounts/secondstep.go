@@ -304,15 +304,24 @@ func (h held) methods(withPasskeys bool) []string {
 
 // stepNeed is what an email link's sign-in needs of a person.
 type stepNeed struct {
-	// methods are what to ask for; none signs them in at once.
-	methods []string
-	// due is set when this Preston requires a second step of them and they
-	// have none yet, while their days to set one up still run: when they
-	// end.
-	due *time.Time
-	// refused is set when those days are over.
-	refused bool
+	is      stepNeedKind
+	methods []string  // for stepAsked: what to ask for
+	due     time.Time // for stepDue: when their days end
 }
+
+type stepNeedKind int
+
+const (
+	// stepNone signs them in at once.
+	stepNone stepNeedKind = iota
+	// stepAsked asks for their second step first.
+	stepAsked
+	// stepDue signs them in: this Preston requires a second step of them and they have
+	// none yet, and their days to set one up still run.
+	stepDue
+	// stepOverdue refuses them: those days are over.
+	stepOverdue
+)
 
 // secondStepNeeded decides, in one place, what an email link's sign-in
 // needs: someone with a second step is asked for it (their passkeys count
@@ -325,23 +334,23 @@ func (s *Service) secondStepNeeded(ctx context.Context, q store.Queries, user st
 		return stepNeed{}, err
 	}
 	if h.any() {
-		return stepNeed{methods: h.methods(s.webauthn != nil)}, nil
+		return stepNeed{is: stepAsked, methods: h.methods(s.webauthn != nil)}, nil
 	}
 	rule, err := s.secondStepRule(ctx, q)
 	if err != nil || !rule.appliesTo(user) {
 		return stepNeed{}, err
 	}
 	if len(h.fresh) > 0 && s.webauthn != nil {
-		return stepNeed{methods: h.methods(true)}, nil
+		return stepNeed{is: stepAsked, methods: h.methods(true)}, nil
 	}
 	due, err := startDue(ctx, q, user.ID, rule)
 	if err != nil {
 		return stepNeed{}, err
 	}
 	if !store.Now().Before(due) {
-		return stepNeed{refused: true}, nil
+		return stepNeed{is: stepOverdue}, nil
 	}
-	return stepNeed{due: &due}, nil
+	return stepNeed{is: stepDue, due: due}, nil
 }
 
 // startDue is when someone's days to set up a second step end, starting
@@ -387,10 +396,11 @@ func (s *Service) finishEmailLink(ctx context.Context, user store.User, c Client
 	if err != nil {
 		return nil, err
 	}
-	switch {
-	case need.refused:
+	var due *time.Time
+	switch need.is {
+	case stepOverdue:
 		return nil, fail(Forbidden, "This Preston requires a second step, and the days to set one up are over, so an email link alone can't sign you in. Sign in with a passkey, or ask an admin of this Preston to reset your second step.")
-	case len(need.methods) > 0:
+	case stepAsked:
 		token, hash := newToken()
 		now := store.Now()
 		if err := s.st.CreateSignInStep(ctx, sqlitedb.CreateSignInStepParams{
@@ -399,12 +409,14 @@ func (s *Service) finishEmailLink(ctx context.Context, user store.User, c Client
 			return nil, err
 		}
 		return &EmailSignIn{Step: &PendingStep{Token: token, User: user, Methods: need.methods}}, nil
+	case stepDue:
+		due = &need.due
 	}
 	in, err := s.startSession(ctx, user, c, MethodMagicLink)
 	if err != nil {
 		return nil, err
 	}
-	return &EmailSignIn{SignedIn: in, Due: need.due}, nil
+	return &EmailSignIn{SignedIn: in, Due: due}, nil
 }
 
 var stepExpired = fail(Unauthenticated, "That took too long. Open a new sign-in link to try again.")

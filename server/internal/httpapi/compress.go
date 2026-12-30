@@ -39,31 +39,40 @@ func compressJSON(next http.Handler) http.Handler {
 // answer is large enough to compress.
 type gzipWriter struct {
 	http.ResponseWriter
-	status  int
-	buf     []byte
-	decided bool
-	gz      *gzip.Writer
+	status int
+	stage  gzipStage
+	buf    []byte       // what is held back
+	gz     *gzip.Writer // while compressed
 }
 
+// gzipStage is how far an answer is. It goes from held back to one of the others, once.
+type gzipStage int
+
+const (
+	gzipHeld gzipStage = iota // its header is not sent
+	gzipPlain
+	gzipCompressed
+)
+
 func (g *gzipWriter) WriteHeader(code int) {
-	if !g.decided {
+	if g.stage == gzipHeld {
 		g.status = code
 	}
 }
 
 func (g *gzipWriter) Write(p []byte) (int, error) {
-	if !g.decided {
+	if g.stage == gzipHeld {
 		h := g.Header()
 		// Only answers of the API's own: a file is served with its
 		// disposition, and may be asked for by range.
 		answer := strings.HasPrefix(h.Get("Content-Type"), "application/json") &&
 			h.Get("Content-Disposition") == "" && h.Get("Content-Encoding") == ""
 		if !answer || g.status != http.StatusOK && g.status != http.StatusCreated && g.status < 400 {
-			g.start(false)
+			g.start(gzipPlain)
 		} else if g.buf = append(g.buf, p...); len(g.buf) < gzipMin {
 			return len(p), nil
 		} else {
-			g.start(true)
+			g.start(gzipCompressed)
 			if _, err := g.gz.Write(g.buf); err != nil {
 				return 0, err
 			}
@@ -71,16 +80,16 @@ func (g *gzipWriter) Write(p []byte) (int, error) {
 			return len(p), nil
 		}
 	}
-	if g.gz != nil {
+	if g.stage == gzipCompressed {
 		return g.gz.Write(p)
 	}
 	return g.ResponseWriter.Write(p)
 }
 
-// start sends the header, compressed or not.
-func (g *gzipWriter) start(compress bool) {
-	g.decided = true
-	if compress {
+// start sends the header, for an answer that is compressed or not.
+func (g *gzipWriter) start(as gzipStage) {
+	g.stage = as
+	if as == gzipCompressed {
 		h := g.Header()
 		h.Set("Content-Encoding", "gzip")
 		h.Del("Content-Length")
@@ -93,7 +102,7 @@ func (g *gzipWriter) start(compress bool) {
 // FlushError sends what there is on its way, for an answer that is written bit by bit
 // (http.ResponseController asks for it by this name).
 func (g *gzipWriter) FlushError() error {
-	if !g.decided || g.gz != nil {
+	if g.stage != gzipPlain {
 		return nil // held back, or compressed: sent when it ends
 	}
 	return http.NewResponseController(g.ResponseWriter).Flush()
@@ -101,14 +110,14 @@ func (g *gzipWriter) FlushError() error {
 
 // finish sends what is held back, or ends the compressed stream.
 func (g *gzipWriter) finish() {
-	if !g.decided {
-		g.start(false)
+	if g.stage == gzipHeld {
+		g.start(gzipPlain)
 		if len(g.buf) > 0 {
 			_, _ = g.ResponseWriter.Write(g.buf)
 		}
 		return
 	}
-	if g.gz != nil {
+	if g.stage == gzipCompressed {
 		_ = g.gz.Close()
 		g.gz.Reset(nil)
 		gzipWriters.Put(g.gz)
