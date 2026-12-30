@@ -24,6 +24,17 @@ import type { Made } from './hlc';
 import { sayNoRoom } from './noRoom';
 import { goesFor, goesOnFrom, onePush, PUSH_BATCH, upgrade, wholeWords } from './outbox';
 import { settled as allSettled } from './settled';
+import {
+	fitted,
+	notWritten,
+	refusedAgain,
+	TAKEN,
+	WRITTEN,
+	type Line,
+	type Sent,
+	type Shelf,
+	type Stored
+} from './states';
 import { follow } from './follow';
 import { forgetFiles, forgetFilesBut, forgetNoteFiles } from '../fileCache';
 import { markSynced } from '../perf';
@@ -49,6 +60,7 @@ import { shownName } from '../noteName';
 import { makeFirst } from './unmade';
 import type { SubnotebookRole } from '../roles';
 import { insist } from '../part';
+import { Rounds } from '../rounds';
 import { isAnothers } from '../owner';
 
 /** Why what was written on a note that has gone is in Recovered text. */
@@ -174,26 +186,26 @@ class SyncEngine {
 	updateRequired = $state(false);
 	#busy = $state(0);
 	#online = $state(true);
-	/** The server has not taken the last edits sent, though it answers. */
-	#waiting = $state(false);
-	/** A copy from before a restore of the server stays, as what is only in it could not be kept. */
-	#full = $state(false);
+	/** Whether the server took the last edits sent, or answered and did not. */
+	#sent = $state.raw<Sent>(TAKEN);
+	/** While it is full, a copy from before a restore of the server stays: what is only in it could not be kept. */
+	#shelf = $state<Shelf>('has room');
 	/** How many edits that can't be written to IndexedDB now wait to be sent (#queue). */
 	#unwritten = $state(0);
-	/** How many of those the journal has no room for either. */
-	#unsaved = $state(0);
+	/** Since when some of those are in this page only, the journal having no room for them either. */
+	#unsavedSince = $state<number | null>(null);
 	/** Whether signing out here would lose that. */
 	get notKept() {
-		return this.#full;
+		return this.#shelf === 'full';
 	}
 	state: SyncState = $derived(
-		this.#unsaved > 0
+		this.#unsavedSince !== null
 			? 'unsaved'
 			: this.updateRequired
 				? 'paused'
 				: !this.#online
 					? 'offline'
-					: this.#waiting || this.#full || this.#unwritten > 0
+					: this.#sent.is === 'refused' || this.#shelf === 'full' || this.#unwritten > 0
 						? 'waiting'
 						: this.#busy > 0
 							? 'syncing'
@@ -232,12 +244,8 @@ class SyncEngine {
 	get device() {
 		return this.#clock.device;
 	}
-	#socket: WebSocket | null = null;
+	#line: Line | null = null;
 	#retry = 0;
-	/** How many times in a row that has been. */
-	#refusals = 0;
-	/** The message that says so. */
-	#told: number | undefined;
 	#retryTimer: ReturnType<typeof setTimeout> | undefined;
 	#flushTimer: ReturnType<typeof setTimeout> | undefined;
 	#running = false;
@@ -291,8 +299,7 @@ class SyncEngine {
 		globalThis.document?.removeEventListener('visibilitychange', this.#asideListener);
 		clearTimeout(this.#retryTimer);
 		clearTimeout(this.#flushTimer);
-		clearTimeout(this.#typedTimer);
-		this.#typedSince = 0;
+		this.#typedGoes();
 		this.#typing = null;
 		this.#flushTimer = undefined;
 		clearTimeout(this.#leaveTimer);
@@ -305,8 +312,8 @@ class SyncEngine {
 		this.#leftElsewhere?.();
 		this.#leftElsewhere = undefined;
 		this.#undoneTo.clear();
-		this.#socket?.close();
-		this.#socket = null;
+		this.#line?.socket.close();
+		this.#line = null;
 		this.replicas.clear();
 		this.#loading.clear();
 		this.#samples.clear();
@@ -317,12 +324,10 @@ class SyncEngine {
 		this.#apart.clear();
 		this.#owed.clear();
 		this.#behind.clear();
-		this.#full = false;
-		this.#saidNoRoom = false;
+		this.#shelf = 'has room';
 		// The journal has them still, for the next start.
 		this.#queue = [];
 		this.#hold();
-		this.#isRoomless = false;
 		this.#written();
 		this.#tally();
 		this.#forgetSteps(() => true);
@@ -461,7 +466,7 @@ class SyncEngine {
 					if (found.held?.notebook === 'open')
 						return this.#leaveLater(1000, () => this.onNotebooksChanged());
 					m.sayRestored(before.user, restored.epoch, found);
-					this.#full = false;
+					this.#shelf = fitted(this.#shelf);
 				} finally {
 					done();
 				}
@@ -855,16 +860,15 @@ class SyncEngine {
 		this.#pullTries = 0;
 	}
 
-	#saidNoRoom = false;
 	/** Says, once, that Recovered text can't be added to, and tries again in a while. */
 	#noRoom(restored: boolean) {
-		this.#full = true;
+		const isSaid = this.#shelf !== 'has room';
+		this.#shelf = 'full';
 		this.#leaveLater(60_000, () => {
 			void this.setNotebooks([...this.replicas.keys()]);
 			for (const ws of this.replicas.keys()) void this.pull(ws);
 		});
-		if (this.#saidNoRoom) return;
-		this.#saidNoRoom = true;
+		if (isSaid) return;
 		toasts.show(
 			`${restored ? 'The server was restored from an earlier backup. Newer writing on this device' : 'Writing on this device, from a notebook you are no longer in,'} could not be put in Recovered text. This device may be out of room. The writing stays here for now: free up some space, then reload Preston.`,
 			{ tone: 'error', sticky: true, closable: true }
@@ -1267,18 +1271,19 @@ class SyncEngine {
 		return isLast ? last.opId : undefined;
 	}
 
-	/** Since when typing in a field waits to be sent. */
-	#typedSince = 0;
-	#typedTimer: ReturnType<typeof setTimeout> | undefined;
+	/** Typing in a field that waits to be sent: since when, and what sends it. */
+	#typed: { since: number; timer: ReturnType<typeof setTimeout> } | null = null;
+	/** It goes now, or not at all. */
+	#typedGoes() {
+		clearTimeout(this.#typed?.timer);
+		this.#typed = null;
+	}
 	/** Sends what is typed in a field once whoever types it pauses, and now and then if they don't. */
 	#sendTyped() {
-		this.#typedSince ||= Date.now();
-		clearTimeout(this.#typedTimer);
-		const latest = this.#typedSince + TYPED_LATEST - Date.now();
-		this.#typedTimer = setTimeout(
-			() => void this.flush(),
-			Math.max(0, Math.min(TYPED_PAUSE, latest))
-		);
+		const since = this.#typed?.since ?? Date.now();
+		clearTimeout(this.#typed?.timer);
+		const wait = Math.max(0, Math.min(TYPED_PAUSE, since + TYPED_LATEST - Date.now()));
+		this.#typed = { since, timer: setTimeout(() => void this.flush(), wait) };
 	}
 
 	/**
@@ -1287,8 +1292,8 @@ class SyncEngine {
 	 * whenever there is more to write. Meanwhile the server gets them from here (flush).
 	 */
 	#queue: Writing[] = [];
-	#writes = 0;
-	#writeTimer: ReturnType<typeof setTimeout> | undefined;
+	/** Whether all of them are written, and where they are if not. */
+	#stored: Stored = WRITTEN;
 
 	#queued(ws?: string): Pending[] {
 		return this.#queue
@@ -1307,23 +1312,22 @@ class SyncEngine {
 		if (this.#unwritten) this.#tally();
 	}
 
-	/** Neither IndexedDB nor the journal had room for the last edit. */
-	#isRoomless = false;
-	/** Since when an edit has been in this page only. */
-	#unsavedSince = 0;
 	/** Counts what is not written, and says so if what someone writes is kept nowhere on this device. */
 	#tally() {
-		this.#unwritten = this.#writes || this.#isRoomless ? this.#queued().length : 0;
+		const isOnPage = this.#stored.is === 'on the page';
+		this.#unwritten = this.#stored.is === 'written' ? 0 : this.#queued().length;
 		const nowhere = new Set(journal.onPage().map((e) => e.key));
-		const those = this.#isRoomless ? this.#queue.filter((w) => nowhere.has(w.key)) : [];
-		this.#unsaved = those.reduce((n, w) => n + w.ops.length, 0);
-		if (!this.#unsaved) this.#unsavedSince = 0;
-		else this.#unsavedSince ||= Date.now();
+		const isUnsaved = isOnPage && this.#queue.some((w) => w.ops.length > 0 && nowhere.has(w.key));
+		const since = isUnsaved ? (this.#unsavedSince ?? Date.now()) : null;
+		this.#unsavedSince = since;
 		// Sending takes a moment, and it is all right until that takes too long.
 		const goes =
-			this.#online && !this.#waiting && !this.updateRequired && navigator.onLine !== false;
-		const isLate = this.#unsaved > 0 && (!goes || Date.now() - this.#unsavedSince > SENT_WITHIN);
-		sayNoRoom('edits', !this.#isRoomless ? null : isLate ? 'lost' : 'sent');
+			this.#online &&
+			this.#sent.is === 'taken' &&
+			!this.updateRequired &&
+			navigator.onLine !== false;
+		const isLate = since !== null && (!goes || Date.now() - since > SENT_WITHIN);
+		sayNoRoom('edits', !isOnPage ? null : isLate ? 'lost' : 'sent');
 	}
 
 	/** Has what waits written after every earlier write. */
@@ -1356,16 +1360,13 @@ class SyncEngine {
 		if (left.length) {
 			// What was said of it stays said until something is kept again.
 			const waited = journal.onPage().length;
-			if (!journal.again()) this.#isRoomless = true;
-			else if (waited) this.#isRoomless = false;
-			this.#writeLater();
+			this.#writeLater(notWritten(this.#stored, journal.again(), waited > 0));
 			if (left.length < writing.length) void this.#recount();
 			this.#tally();
 			this.pending = Math.max(this.pending, this.#unwritten);
 			this.#scheduleFlush();
 			return;
 		}
-		this.#isRoomless = false;
 		this.#written();
 		this.#tally();
 		if (isTyped) this.#sendTyped();
@@ -1453,20 +1454,22 @@ class SyncEngine {
 	}
 
 	/** Tries again in a while to write what could not be. */
-	#writeLater() {
-		if (!this.#running) return;
-		this.#writeTimer ??= setTimeout(
+	#writeLater(now = notWritten(this.#stored, true, false)) {
+		// Signed out: nothing is tried again, and what the journal has waits for the next start.
+		if (!this.#running) return void (this.#stored = now.is === 'on the page' ? now : WRITTEN);
+		this.#stored = now;
+		if (now.is === 'written' || now.timer !== undefined) return;
+		now.timer = setTimeout(
 			() => {
-				this.#writeTimer = undefined;
+				if (this.#stored.is !== 'written') this.#stored.timer = undefined;
 				void this.#writeQueue().then(() => this.flush());
 			},
-			Math.min(WRITE_LATEST, WRITE_AGAIN * 2 ** this.#writes++)
+			Math.min(WRITE_LATEST, WRITE_AGAIN * 2 ** now.tries++)
 		);
 	}
 	#written() {
-		clearTimeout(this.#writeTimer);
-		this.#writeTimer = undefined;
-		this.#writes = 0;
+		if (this.#stored.is !== 'written') clearTimeout(this.#stored.timer);
+		this.#stored = WRITTEN;
 	}
 
 	/**
@@ -1596,7 +1599,7 @@ class SyncEngine {
 	}
 	/** Sends what waits in the outbox. When nothing can go, the next try has it with the rest. */
 	async #sendLeft() {
-		if (!this.#online || this.#waiting) return;
+		if (!this.#online || this.#sent.is === 'refused') return;
 		if (await local.outbox.filter(this.#goes).first()) await this.flush();
 	}
 
@@ -1639,8 +1642,7 @@ class SyncEngine {
 
 	/** Sends unsent edits, oldest first. One tab at a time does this. */
 	async flush() {
-		clearTimeout(this.#typedTimer);
-		this.#typedSince = 0;
+		this.#typedGoes();
 		if (!this.#running || this.updateRequired) return;
 		// This is the one that was to come.
 		clearTimeout(this.#flushTimer);
@@ -1714,10 +1716,9 @@ class SyncEngine {
 		try {
 			await this.#inLine('preston-flush', run);
 			this.#online = true;
-			this.#waiting = false;
-			this.#refusals = 0;
-			if (this.#told !== undefined) toasts.dismiss(this.#told);
-			this.#told = undefined;
+			const was = this.#sent;
+			this.#sent = TAKEN;
+			if (was.is === 'refused' && was.told !== undefined) toasts.dismiss(was.told);
 		} catch (err) {
 			this.#notSent(err);
 		} finally {
@@ -1740,7 +1741,11 @@ class SyncEngine {
 	 */
 	async settled(): Promise<void> {
 		const isAll = () =>
-			this.#running && this.#online && !this.#waiting && !this.#queue.length && !this.pending;
+			this.#running &&
+			this.#online &&
+			this.#sent.is === 'taken' &&
+			!this.#queue.length &&
+			!this.pending;
 		for (; ; await new Promise((ok) => setTimeout(ok, LOOKS_AGAIN))) {
 			if (!this.#running) return new Promise(() => {});
 			if (!isAll()) continue;
@@ -2022,31 +2027,18 @@ class SyncEngine {
 
 	// One pull or first copy of a notebook at a time: an older answer taken in
 	// after a newer one could put back a note that has gone.
-	#turns = new Map<string, { again: boolean; done: Promise<void> }>();
+	#turns = new Map<string, Rounds>();
 
 	#inTurn(ws: string, first: () => Promise<void>): Promise<void> {
-		const turn = { again: false, done: Promise.resolve() };
+		const turn = new Rounds();
 		this.#turns.set(ws, turn);
-		turn.done = (async () => {
-			try {
-				await first();
-				while (turn.again) {
-					turn.again = false;
-					await this.#pullOnce(ws);
-				}
-			} finally {
-				if (this.#turns.get(ws) === turn) this.#turns.delete(ws);
-			}
-		})();
-		return turn.done;
+		return turn.run(first, () => this.#pullOnce(ws));
 	}
 
 	/** Pulls everything after this device's last change number. */
 	pull(ws: string): Promise<void> {
-		const turn = this.#turns.get(ws);
-		if (!turn) return this.#inTurn(ws, () => this.#pullOnce(ws));
-		turn.again = true;
-		return turn.done;
+		const pull = () => this.#pullOnce(ws);
+		return this.#turns.get(ws)?.run(pull) ?? this.#inTurn(ws, pull);
 	}
 
 	/**
@@ -2449,7 +2441,7 @@ class SyncEngine {
 			void this.#forgetHidden(ws);
 			markSynced(ws, snap.rows.length);
 			if (restored) {
-				this.#full = false;
+				this.#shelf = fitted(this.#shelf);
 				// Undo would put back what the server no longer has, in pieces.
 				this.#forgetSteps((s) => s.ws === ws);
 				await this.#recount();
@@ -2476,12 +2468,13 @@ class SyncEngine {
 			return this.#failed(err);
 		console.warn('Preston: edits not sent:', err);
 		this.#online = true;
-		this.#waiting = true;
-		this.#refusals++;
+		const refused = refusedAgain(this.#sent);
+		this.#sent = refused;
+		const isUnsaved = this.#unsavedSince !== null;
 		if (status === 429 || status === 503) {
 			// It said when to send them again.
 			// Edits that are not on this device have a message of their own (#tally).
-			if (this.#refusals === 1 && !this.#unsaved)
+			if (refused.times === 1 && !isUnsaved)
 				toasts.show(
 					status === 429
 						? 'Preston has saved a great deal in the last hour. Your other changes are kept on this device and go in a few minutes.'
@@ -2491,12 +2484,12 @@ class SyncEngine {
 			return this.#reconnect(Math.min(3600, Math.max(5, wait)) * 1000);
 		}
 		// A server starting again answers so for a moment: the second time is told.
-		if (this.#refusals === 2 && status !== 410 && !this.#unsaved)
-			this.#told = toasts.show(
+		if (refused.times === 2 && status !== 410 && !isUnsaved)
+			refused.told = toasts.show(
 				`Your latest changes are not saved to the server. ${err instanceof ApiError ? err.message : 'Something went wrong on this device.'} They are kept on this device, and Preston keeps trying to send them.`,
 				{ tone: 'error', sticky: true, closable: true }
 			);
-		this.#reconnect(Math.min(60_000, 1000 * 2 ** this.#refusals));
+		this.#reconnect(Math.min(60_000, 1000 * 2 ** refused.times));
 	}
 
 	#failed(err: unknown) {
@@ -2543,13 +2536,13 @@ class SyncEngine {
 	// The socket only says when to pull; everything else is HTTP.
 
 	#connect() {
-		if (!this.#running || this.#socket) return;
+		if (!this.#running || this.#line) return;
 		const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/sync/ws`;
 		const socket = new WebSocket(url);
-		this.#socket = socket;
-		let opened = false;
+		const line: Line = { is: 'opening', socket };
+		this.#line = line;
 		socket.onopen = () => {
-			opened = true;
+			line.is = 'open';
 			this.#retry = 0;
 			this.#online = true;
 			this.reached++;
@@ -2597,12 +2590,12 @@ class SyncEngine {
 			}
 		};
 		socket.onclose = () => {
-			if (this.#socket === socket) this.#socket = null;
+			if (this.#line === line) this.#line = null;
 			if (!this.#running) return;
 			this.#reconnect();
 			// A socket refused says nothing of why, and nothing else may be
 			// asking: only an answer can tell that the session has ended.
-			if (!opened)
+			if (line.is === 'opening')
 				void call(api.GET('/me')).catch((err) => {
 					if (err instanceof ApiError && err.status === 401) this.#failed(err);
 				});
@@ -2630,7 +2623,8 @@ class SyncEngine {
 		const entry = { heard, rejoin };
 		this.#presence.set(key, entry);
 		const send = (m: object) => {
-			if (this.#socket?.readyState === WebSocket.OPEN) this.#socket.send(JSON.stringify(m));
+			const socket = this.#line?.socket;
+			if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m));
 		};
 		return {
 			say: (update) => send({ type: 'presence', notebook: ws, doc, update }),
@@ -2674,7 +2668,7 @@ class SyncEngine {
 		if (!this.#running) return;
 		const wait = delay ?? Math.min(30_000, 1000 * 2 ** this.#retry++);
 		this.#retryTimer = setTimeout(() => {
-			if (!this.#socket) this.#connect();
+			if (!this.#line) this.#connect();
 			else {
 				void this.flush();
 				for (const ws of this.#behind) void this.pull(ws);
