@@ -81,6 +81,33 @@ test('a voice note outlives its page and a lost connection', async ({ browser })
 	await expect(player(owen).getByRole('slider')).toHaveAttribute('aria-valuetext', /of 0:0[3-9]$/);
 });
 
+test('a voice note that cannot be had is asked for once, and again when the person asks', async ({
+	browser
+}) => {
+	const { ada, owen, at } = await two(browser);
+	await begin(ada);
+	await seconds(ada, 1);
+	await bar(ada).getByRole('button', { name: 'Stop' }).click();
+	await synced(ada);
+	await owen.addInitScript(() => {
+		const real = window.fetch;
+		const w = window as unknown as { asked: number; isAway: boolean };
+		[w.asked, w.isAway] = [0, true];
+		window.fetch = (what, how) => {
+			if (!/\/file$/.test(String(what)) || !w.isAway) return real(what, how);
+			w.asked++;
+			return Promise.reject(new TypeError('away'));
+		};
+	});
+	await owen.goto(at);
+	await expect(player(owen)).toContainText('This recording needs a connection');
+	await owen.waitForTimeout(500);
+	expect(await owen.evaluate('asked')).toBe(1);
+	await owen.evaluate('isAway = false');
+	await player(owen).getByRole('button', { name: 'Try again' }).click();
+	await expect(player(owen).getByRole('slider')).toBeVisible();
+});
+
 test('a quick note is recorded into', async ({ browser }, info) => {
 	const { ada, ws } = await two(browser);
 	await ada.goto('/unfiled');
