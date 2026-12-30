@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds and tries the Linux app inside desktop/scripts/Containerfile's Ubuntu 22.04, for
+# Builds and tries the Linux app inside desktop/scripts/Containerfile's Ubuntu 24.04, for
 # `make desktop`: tests, the AppImage, and a try of it. The Preston it runs on this
 # computer is already in src-tauri/binaries. APP_VERSION, when set, is the version it is
 # built as. The AppImage goes to /out.

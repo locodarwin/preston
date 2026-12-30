@@ -59,7 +59,7 @@ The network is `172.30.94.0/24`. If that is taken, set `PRESTON_SUBNET` in `.env
 Download the release's files into one folder: `install.sh`, `SHA256SUMS`, and the `.tar.gz` for your processor. Or make them yourself, in `bin/release`, with Go 1.26 and Node 24:
 
 ```sh
-make release-bins VERSION=v0.9.1
+make release-bins VERSION=v0.9.2
 ```
 
 ### The install script
@@ -69,7 +69,7 @@ make release-bins VERSION=v0.9.1
 In the folder with the files:
 
 ```sh
-sudo sh install.sh --from . --version v0.9.1
+sudo sh install.sh --from . --version v0.9.2
 ```
 
 Without `--from`, it downloads the latest release by itself, which works only once the repository is public. `--help` lists its options. Run it again with a newer version to upgrade. `--uninstall` removes Preston and keeps its data; `--uninstall --purge` deletes the data too.
@@ -116,11 +116,12 @@ The setup link is in the container's log. For a domain with HTTPS, point the NAS
 
 The desktop app is for Windows and Linux. It keeps notebooks on the computer itself, with no server and no account, or connects to a server, and switches between them from its menu.
 
-Each release has it for both. `make desktop` and `make desktop-windows` build it in a container and leave it in `bin/desktop`. Add `APP_VERSION=0.9.1` for a version number.
+Each release has it for both. `make desktop` and `make desktop-windows` build it in a container and leave it in `bin/desktop`. Add `APP_VERSION=0.9.2` for a version number.
 
 | | Linux | Windows |
 |---|---|---|
 | The file | `Preston_<version>_amd64.AppImage` | `Preston_<version>_x64-setup.exe`, or the portable zip |
+| Runs on | Ubuntu 24.04, Debian 13, Fedora 40, or newer (glibc 2.39) | Made for Windows 10 and 11 |
 | Where your notes are | `~/.local/share/preston` | `%LOCALAPPDATA%\Preston Data` |
 | The window's own files | `~/.local/share/com.locodarwin.preston` | `%LOCALAPPDATA%\com.locodarwin.preston` |
 

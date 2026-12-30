@@ -21,9 +21,10 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca
  && tar -xzf /tmp/xwin.tar.gz -C /tools/bin --no-same-owner cargo-xwin \
  && chmod 0755 /tools/bin/rustup-init /tools/bin/cargo-xwin
 
-# The Linux app, which is also tried here with no screen: Ubuntu 22.04, for its older
-# glibc, the oldest with WebKitGTK 4.1 (https://v2.tauri.app/distribute/appimage/).
-FROM docker.io/library/ubuntu:22.04 AS linux
+# The Linux app, which is also tried here with no screen. The AppImage carries this
+# system's .so files and needs its glibc or a newer one: Ubuntu 24.04 is the oldest whose
+# libsoup still gets security fixes. Debian 13 and Fedora 40 run what it makes.
+FROM docker.io/library/ubuntu:24.04 AS linux
 RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
     curl ca-certificates build-essential pkg-config file xz-utils libwebkit2gtk-4.1-dev libssl-dev libgtk-3-dev \
     libayatana-appindicator3-dev librsvg2-dev libxdo-dev xdg-utils xvfb dbus-x11 imagemagick librsvg2-bin x11-apps \
