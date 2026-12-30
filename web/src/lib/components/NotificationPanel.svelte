@@ -52,10 +52,8 @@
 	let heading = $state<HTMLElement>();
 	let clearAllButton = $state<HTMLElement>();
 	let moreButton = $state<HTMLElement>();
-	/** Show older is loading. */
-	let loadingMore = $state(false);
-	/** Show older found nothing unread further back. */
-	let nothingFurther = $state(false);
+	/** What Show older is at, or found: older ones may be there, or none that are unread. */
+	let older = $state<'unknown' | 'loading' | 'none unread'>('unknown');
 	/** Clear all asks once, in place: there is no taking it back. */
 	let confirming = $state(false);
 
@@ -89,18 +87,17 @@
 	}
 
 	async function more() {
-		if (loadingMore) return;
+		if (older === 'loading') return;
 		const focused = document.activeElement === moreButton;
-		loadingMore = true;
-		nothingFurther = false;
+		older = 'loading';
 		try {
 			const shown = await onmore?.();
 			if (hideRead && shown === 0) {
-				nothingFurther = true;
+				older = 'none unread';
 				announce('No unread notifications further back');
 			}
 		} finally {
-			loadingMore = false;
+			if (older === 'loading') older = 'unknown';
 		}
 		// A disabled button loses focus: give it back, or the heading once the list has ended.
 		if (!focused) return;
@@ -129,7 +126,7 @@
 			onshow?.();
 		} else {
 			confirming = false;
-			nothingFurther = false;
+			if (older === 'none unread') older = 'unknown';
 			if (!opening) onhide?.();
 			opening = false;
 		}
@@ -222,7 +219,7 @@
 			{/each}
 		</ul>
 	{/if}
-	{#if hideRead && nothingFurther}
+	{#if hideRead && older === 'none unread'}
 		<p class="further">No unread notifications further back.</p>
 	{/if}
 	{#if hasMore}
@@ -230,8 +227,8 @@
 			title="Show older notifications"
 			type="button"
 			class="link more"
-			disabled={loadingMore}
-			aria-busy={loadingMore}
+			disabled={older === 'loading'}
+			aria-busy={older === 'loading'}
 			bind:this={moreButton}
 			onclick={more}>Show older</button
 		>

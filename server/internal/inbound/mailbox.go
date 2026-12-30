@@ -570,6 +570,15 @@ func (r *Reader) try(ctx context.Context, client *session, at *position, uid uin
 	return r.settle(ctx, client, at, uid, got, err)
 }
 
+// settled is what becomes of a message that was tried.
+type settled int
+
+const (
+	doneWith settled = iota
+	tryAgain
+	passOver // tried long enough
+)
+
 // settle writes down what became of a message: done with, or to be tried again. It returns
 // problem, or what went wrong in here.
 func (r *Reader) settle(ctx context.Context, client *session, at *position, uid uint32, got fate, problem error) error {
@@ -583,22 +592,27 @@ func (r *Reader) settle(ctx context.Context, client *session, at *position, uid 
 	w.Limited = got.limited
 	w.Screened = w.Screened || got.screened
 	w.Next = now.Add(time.Hour)
-	again, gaveUp := problem != nil || got.waits(), false
+	verdict := doneWith
+	if problem != nil || got.waits() {
+		verdict = tryAgain
+	}
 	switch {
 	case errors.Is(problem, errRefused):
 		w.Refused++
 		if w.Tries == 1 {
 			w.Next = now.Add(10 * time.Minute)
 		}
-		gaveUp = w.Refused >= maxRefusals
+		if w.Refused >= maxRefusals {
+			verdict = passOver
+		}
 	case problem != nil && w.Tries < 3:
 		// The connection or the database, and not the message's fault.
 		w.Next = now
 	}
-	if again && now.Sub(w.Since) > keepMail {
-		gaveUp = true
+	if verdict == tryAgain && now.Sub(w.Since) > keepMail {
+		verdict = passOver
 	}
-	if i < 0 && again && !gaveUp {
+	if i < 0 && verdict == tryAgain {
 		limited := 0
 		for _, other := range at.Waiting {
 			if other.Limited {
@@ -608,7 +622,7 @@ func (r *Reader) settle(ctx context.Context, client *session, at *position, uid 
 		switch {
 		case w.Limited && problem == nil && !got.noRoom && limited >= maxLimited:
 			r.svc.log.Warn("email to notes: too much mail over the daily limit, so some is left in the mailbox")
-			again = false
+			verdict = doneWith
 		case len(at.Waiting) >= maxWaiting:
 			// Not passed over, so the mail after it waits too.
 			at.Trying = 0
@@ -616,7 +630,7 @@ func (r *Reader) settle(ctx context.Context, client *session, at *position, uid 
 		}
 	}
 	switch {
-	case !again || gaveUp:
+	case verdict != tryAgain:
 		if i >= 0 {
 			at.Waiting = slices.Delete(at.Waiting, i, i+1)
 		}
@@ -630,7 +644,7 @@ func (r *Reader) settle(ctx context.Context, client *session, at *position, uid 
 	if err := r.savePosition(ctx, *at); err != nil {
 		return err
 	}
-	if gaveUp {
+	if verdict == passOver {
 		r.svc.log.Warn("email to notes: a message is passed over, after trying it again and again. It stays in the mailbox", "uid", uid)
 		r.giveUp(ctx, client, imap.UID(uid))
 	}

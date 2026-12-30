@@ -47,21 +47,27 @@ interface Running {
 	/** What is still being put on the device. */
 	writing: Promise<unknown>;
 	timer: ReturnType<typeof setInterval>;
-	/** Set when nothing of it is to be kept. */
-	thrown: boolean;
+	/** It goes on, or it has ended and is kept, or it has and nothing of it is to be. */
+	is: 'going on' | 'ended' | 'thrown away';
 	/** Lets go of the lock. */
 	free: () => void;
 	over: Promise<void>;
 }
-let running: Running | null = null;
-let isAsking = false;
+/** Waiting for the person to let the page use the microphone. */
+interface Asking {
+	is: 'asking';
+}
+/** The one there can be: none, one that is asked for, or one that is under way. */
+let now: Running | Asking | null = null;
+const underWay = () => (now?.is === 'asking' ? null : now);
 
 /** Begins one in a note, once the person lets the page use the microphone. */
 export async function start(ws: string, note: string): Promise<Recording> {
 	const why = whyNot();
 	if (why) throw new CantRecord(why);
-	if (running || isAsking) throw new CantRecord('A voice note is being recorded already.');
-	isAsking = true;
+	if (now) throw new CantRecord('A voice note is being recorded already.');
+	const asking: Asking = { is: 'asking' };
+	now = asking;
 	try {
 		const stream = await navigator.mediaDevices
 			.getUserMedia({ audio: { channelCount: 1 } })
@@ -70,18 +76,28 @@ export async function start(ws: string, note: string): Promise<Recording> {
 				throw new CantRecord(REFUSED[err.name] ?? 'The microphone could not be started.');
 			});
 		try {
-			return await record(stream, ws, note);
+			return await record(stream, ws, note, asking);
 		} catch (err) {
 			for (const track of stream.getTracks()) track.stop();
 			console.warn('Preston: recording did not begin:', err);
 			throw new CantRecord('Recording could not be started.');
 		}
 	} finally {
-		isAsking = false;
+		if (now === asking) now = null;
 	}
 }
 
-async function record(stream: MediaStream, ws: string, note: string): Promise<Recording> {
+async function record(
+	stream: MediaStream,
+	ws: string,
+	note: string,
+	asking: Asking
+): Promise<Recording> {
+	// Signed out before the answer: there is nobody to record for.
+	const stillAsked = () => {
+		if (now !== asking) throw new Error('Signed out meanwhile.');
+	};
+	stillAsked();
 	const kind = pickKind((k) => MediaRecorder.isTypeSupported(k));
 	const recorder = new MediaRecorder(stream, {
 		...(kind ? { mimeType: kind } : {}),
@@ -91,6 +107,12 @@ async function record(stream: MediaStream, ws: string, note: string): Promise<Re
 	const id = timedUuid();
 	const of = { id, ws, note, mime, user: engine.user ?? '', name: soundName(mime, new Date()) };
 	const free = await holdLock(id);
+	try {
+		stillAsked();
+	} catch (err) {
+		free();
+		throw err;
+	}
 	makeNote(note);
 	toWrite.begun(id);
 	try {
@@ -99,6 +121,12 @@ async function record(stream: MediaStream, ws: string, note: string): Promise<Re
 		// It is kept in the page until it is over, and goes to the server then.
 		console.warn('Preston: a recording is not kept as it goes:', err);
 	}
+	if (now !== asking) {
+		free();
+		toWrite.done(id);
+		await drop(id).catch(() => {});
+		stillAsked();
+	}
 	let ended = () => {};
 	const mine: Running = {
 		of,
@@ -106,7 +134,7 @@ async function record(stream: MediaStream, ws: string, note: string): Promise<Re
 		begun: performance.now(),
 		pieces: [],
 		writing: Promise.resolve(),
-		thrown: false,
+		is: 'going on',
 		free,
 		timer: setInterval(tick, 250),
 		over: new Promise((done) => (ended = done))
@@ -118,7 +146,7 @@ async function record(stream: MediaStream, ws: string, note: string): Promise<Re
 		mine.writing = mine.writing.then(async () => {
 			const piece = { of: id, n, ms, bytes: await data.arrayBuffer() };
 			mine.pieces[n] = piece;
-			if (!mine.thrown) await add(piece).catch(() => noRoom(mine));
+			if (mine.is !== 'thrown away') await add(piece).catch(() => noRoom(mine));
 		});
 		// Its place is taken at once, so that the next has the next number.
 		mine.pieces.length = n + 1;
@@ -129,7 +157,7 @@ async function record(stream: MediaStream, ws: string, note: string): Promise<Re
 	recorder.onstop = () => void close(mine).finally(ended);
 	recorder.start(PIECE);
 	mine.begun = performance.now();
-	running = mine;
+	now = mine;
 	recording.now = { id, note, seconds: 0 };
 	announce(`Recording. A voice note can be ${MOST_MINUTES} minutes long.`);
 	return of;
@@ -144,6 +172,7 @@ function holdLock(id: string): Promise<() => void> {
 }
 
 function tick() {
+	const running = underWay();
 	if (!running || !recording.now) return;
 	const seconds = (performance.now() - running.begun) / 1000;
 	recording.now.seconds = seconds;
@@ -154,16 +183,19 @@ function tick() {
 		);
 }
 
+/** Ends one that goes on, for a reason the person is told: once, as it has ended then. */
 function end(mine: Running, why: string) {
-	if (mine.recorder.state === 'inactive') return;
+	if (mine.is !== 'going on' || mine.recorder.state === 'inactive') return;
 	toasts.show(why, { sticky: true, closable: true });
-	mine.recorder.stop();
+	halt(mine);
 }
 
-let isSaid = false;
+function halt(mine: Running, as: 'ended' | 'thrown away' = 'ended') {
+	if (mine.is !== 'thrown away') mine.is = as;
+	if (mine.recorder.state !== 'inactive') mine.recorder.stop();
+}
+
 function noRoom(mine: Running) {
-	if (isSaid) return;
-	isSaid = true;
 	end(mine, 'This device has no room for more of the voice note. What was recorded is kept.');
 }
 
@@ -171,21 +203,20 @@ function noRoom(mine: Running) {
 async function close(mine: Running): Promise<void> {
 	clearInterval(mine.timer);
 	for (const track of mine.recorder.stream.getTracks()) track.stop();
-	if (running === mine) {
-		running = null;
-		isSaid = false;
-	}
+	// The browser may have ended it.
+	halt(mine);
+	if (now === mine) now = null;
 	const { of } = mine;
 	try {
 		await mine.writing;
-		if (mine.thrown) {
+		if (mine.is === 'thrown away') {
 			toWrite.done(of.id);
 			await drop(of.id);
 		} else await finish(of, mine.pieces);
 	} catch (err) {
 		console.warn('Preston: a voice note could not be kept:', err);
 		const file = whole(of, mine.pieces);
-		if (file && !mine.thrown) {
+		if (file && mine.is !== 'thrown away') {
 			saveBlob(file, of.name);
 			toasts.error('The voice note could not be kept in Preston, so it was saved as a download.');
 		}
@@ -196,24 +227,21 @@ async function close(mine: Running): Promise<void> {
 }
 
 /** Ends the recording and keeps it as a file of its note. */
-export async function stop(): Promise<void> {
-	const mine = running;
+export async function stop(as: 'ended' | 'thrown away' = 'ended'): Promise<void> {
+	const mine = underWay();
 	if (!mine) return;
-	if (mine.recorder.state !== 'inactive') mine.recorder.stop();
+	halt(mine, as);
 	await mine.over;
 }
 
 /** Ends the recording, and keeps nothing of it. */
-export async function discard(): Promise<void> {
-	if (running) running.thrown = true;
-	await stop();
-}
+export const discard = (): Promise<void> => stop('thrown away');
 
 // Signed out: what is on the device stays or goes as the rest of what was not sent does.
 onSignOut(() => {
-	if (!running) return;
-	const mine = running;
-	running = null;
+	const mine = underWay();
+	now = null;
+	if (!mine) return;
 	recording.now = null;
 	mine.recorder.onstop = null;
 	mine.recorder.ondataavailable = null;

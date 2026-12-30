@@ -318,17 +318,23 @@
 		void focusItem(id);
 	}
 	function click(e: MouseEvent, id: string) {
-		if (dragged) dragged = false;
+		if (drag.is === 'let go') drag = { is: 'none' };
 		else if (pick && (e.shiftKey || pick.byRow))
 			choose(id, e.shiftKey || !pick.has(id), e.shiftKey);
 		else onopen(id);
 	}
 
 	// Dragging a note: before, after or into another, by where it is dropped.
-	let drag = $state<{ id: string; x: number; y: number; moved: boolean } | null>(null);
-	// A drag that ends over a note does not also open it.
-	let dragged = false;
-	let drop = $state<{ id: string; where: 'before' | 'after' | 'into' } | null>(null);
+	type Drop = { id: string; where: 'before' | 'after' | 'into' };
+	type Drag =
+		| { is: 'none' }
+		/** Held down, and not moved far enough to be a drag. */
+		| { is: 'pressed'; id: string; x: number; y: number }
+		| { is: 'dragging'; id: string; drop: Drop | null }
+		/** The click that follows one does not also open the note it ends over. */
+		| { is: 'let go' };
+	let drag = $state.raw<Drag>({ is: 'none' });
+	const drop = $derived(drag.is === 'dragging' ? drag.drop : null);
 
 	/** Whether a note is the one dragged or below it, where it cannot go. */
 	function within(id: string, of: string): boolean {
@@ -340,52 +346,46 @@
 
 	function down(e: PointerEvent, id: string) {
 		if (fixed || e.button !== 0 || (touch && e.pointerType !== 'mouse')) return;
-		dragged = false;
-		drag = { id, x: e.clientX, y: e.clientY, moved: false };
+		drag = { is: 'pressed', id, x: e.clientX, y: e.clientY };
 		// From the start: a quick move is on another row, or out of the list, by the time it
 		// is first heard.
 		(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
 	}
 	function moveDrag(e: PointerEvent) {
-		if (!drag) return;
-		if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
-		if (!drag.moved) {
-			drag.moved = true;
-			const load = carry?.(drag.id);
+		if (drag.is === 'pressed') {
+			if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+			const { id } = drag;
+			drag = { is: 'dragging', id, drop: null };
+			const load = carry?.(id);
 			if (load) carrying.lift(load);
 			// What is dragged stays drawn, however far the list scrolls.
-			focused = drag.id;
+			focused = id;
 		}
+		if (drag.is === 'dragging') drag = { ...drag, drop: dropAt(e, drag.id) };
+	}
+	/** Where in the list the note dragged would go, or null for nowhere in it. */
+	function dropAt(e: PointerEvent, dragged: string): Drop | null {
 		// Escape let go of it.
-		if (carry && !carrying.load) {
-			drop = null;
-			return;
-		}
-		if (carrying.moved(e.clientX, e.clientY)) {
-			drop = null;
-			return;
-		}
+		if (carry && !carrying.load) return null;
+		if (carrying.moved(e.clientX, e.clientY)) return null;
 		const target = document
 			.elementsFromPoint(e.clientX, e.clientY)
 			.map((el) => (el as HTMLElement).closest?.<HTMLElement>('[data-note-row]'))
 			.find((el) => el && root?.contains(el));
 		const id = target?.dataset.noteRow;
-		if (!target || !id || within(id, drag.id)) {
-			drop = null;
-			return;
-		}
+		if (!target || !id || within(id, dragged)) return null;
 		const r = target.getBoundingClientRect();
 		const y = (e.clientY - r.top) / r.height;
-		drop = { id, where: y < 0.3 ? 'before' : y > 0.7 ? 'after' : 'into' };
+		return { id, where: y < 0.3 ? 'before' : y > 0.7 ? 'after' : 'into' };
 	}
 	async function up() {
 		const d = drag;
-		const letGo = !!d?.moved && !!carry && !carrying.load;
-		const target = letGo || (d?.moved && carrying.drop()) ? null : drop;
-		drag = null;
-		drop = null;
-		if (d?.moved) dragged = true;
-		if (!d?.moved || !target) return;
+		if (d.is === 'pressed') drag = { is: 'none' };
+		if (d.is !== 'dragging') return;
+		const isLetGo = !!carry && !carrying.load;
+		const target = isLetGo || carrying.drop() ? null : d.drop;
+		drag = { is: 'let go' };
+		if (!target) return;
 		const note = byId.get(d.id);
 		const onto = byId.get(target.id);
 		if (!note || !onto) return;
@@ -432,7 +432,7 @@
 			class="item"
 			class:on={note.id === current}
 			class:picked={pick?.has(note.id)}
-			class:lifted={carry ? carrying.holds(note.id) : drag?.moved && drag.id === note.id}
+			class:lifted={carry ? carrying.holds(note.id) : drag.is === 'dragging' && drag.id === note.id}
 			class:into={drop?.id === note.id && drop.where === 'into'}
 			class:before={drop?.id === note.id && drop.where === 'before'}
 			class:after={drop?.id === note.id && drop.where === 'after'}
@@ -443,10 +443,7 @@
 			onpointerdown={(e) => down(e, note.id)}
 			onpointermove={moveDrag}
 			onpointerup={up}
-			onpointercancel={() => {
-				drag = null;
-				drop = null;
-			}}
+			onpointercancel={() => (drag = { is: 'none' })}
 		>
 			{#if item.kids}
 				<!-- The mouse's way to fold; Left and Right do it from the keyboard. -->

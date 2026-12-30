@@ -63,12 +63,10 @@
 	}
 
 	let Editor = $state<Component<Record<string, unknown>> | null>(null);
-	let open = $state(false);
-	let readonly = $state(false);
+	let open = $state<null | 'to edit' | 'to look'>(null);
 	async function openEditor(asReader: boolean) {
-		readonly = asReader;
 		Editor ??= (await import('./DrawingEditor.svelte')).default as never;
-		open = true;
+		open = asReader ? 'to look' : 'to edit';
 	}
 	let started = false;
 	$effect(() => {
@@ -124,9 +122,9 @@
 		{ws}
 		{noteId}
 		{id}
-		{readonly}
+		readonly={open === 'to look'}
 		onclose={(changed: boolean) => {
-			open = false;
+			open = null;
 			onclosed(changed);
 		}}
 	/>

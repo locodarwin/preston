@@ -46,17 +46,24 @@
 		tabbable = true
 	}: Props = $props();
 
-	let start: { x: number; value: number } | null = null;
+	type At =
+		| { is: 'still' }
+		/** Dragged from here; it has moved once the width has changed. */
+		| { is: 'held'; x: number; value: number; moved: boolean }
+		| { is: 'just moved'; until: ReturnType<typeof setTimeout> };
+	let at = $state.raw<At>({ is: 'still' });
 	const sign = $derived(grows === 'right' ? 1 : -1);
 
 	// The width shows while it moves, and a moment after.
-	let moved = $state(false);
-	let fading: ReturnType<typeof setTimeout> | undefined;
+	const moved = $derived(at.is === 'just moved' || (at.is === 'held' && at.moved));
 	function resize(px: number) {
 		onresize(px);
-		moved = true;
-		clearTimeout(fading);
-		if (!start) fading = setTimeout(() => (moved = false), 1200);
+		if (at.is === 'held') at = { ...at, moved: true };
+		else justMoved();
+	}
+	function justMoved() {
+		if (at.is === 'just moved') clearTimeout(at.until);
+		at = { is: 'just moved', until: setTimeout(() => (at = { is: 'still' }), 1200) };
 	}
 	function backToStart() {
 		if (onreset) onreset();
@@ -67,20 +74,20 @@
 		if (e.button !== 0) return;
 		e.preventDefault();
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-		start = { x: e.clientX, value };
+		if (at.is === 'just moved') clearTimeout(at.until);
+		at = { is: 'held', x: e.clientX, value, moved };
 		ondragging?.(true);
 	}
 
 	function move(e: PointerEvent) {
-		if (start) resize(start.value + (sign * (e.clientX - start.x)) / share);
+		if (at.is === 'held') resize(at.value + (sign * (e.clientX - at.x)) / share);
 	}
 
 	function up() {
-		if (!start) return;
-		start = null;
+		if (at.is !== 'held') return;
+		if (at.moved) justMoved();
+		else at = { is: 'still' };
 		ondragging?.(false);
-		clearTimeout(fading);
-		fading = setTimeout(() => (moved = false), 1200);
 	}
 
 	// The arrow keys move the edge the way they point, Shift for bigger

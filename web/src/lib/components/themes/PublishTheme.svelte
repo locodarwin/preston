@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Doing } from '../../doing.svelte';
 	import { resolve } from '$app/paths';
 	import { onMount, tick } from 'svelte';
 	import Announcer from '../Announcer.svelte';
@@ -32,8 +33,7 @@
 	let chosen = $state<string | null>(null);
 	let name = $state('');
 	let suggest = $state(false);
-	let error = $state('');
-	let busy = $state(false);
+	const doing = new Doing();
 
 	function choose(id: string) {
 		chosen = id;
@@ -54,13 +54,11 @@
 		e.preventDefault();
 		const t = chosen ? themes.get(chosen) : undefined;
 		if (!t) return;
-		busy = true;
-		const done = await publish(ws, t, { name, suggest });
-		busy = false;
-		if ('error' in done) {
-			error = done.error;
-			return;
-		}
+		await doing.run(async () => {
+			const done = await publish(ws, t, { name, suggest });
+			if ('error' in done) doing.fail(done.error);
+		});
+		if (doing.error) return;
 		dialog?.close();
 		toasts.show(
 			suggest
@@ -143,11 +141,14 @@
 				>
 			</span>
 		</label>
-		<p class="error" role="status">{error}</p>
+		<p class="error" role="status">{doing.error}</p>
 		<div class="actions">
 			<Button variant="ghost" onclick={() => dialog?.close()}>Cancel</Button>
-			<Button type="submit" variant="primary" data-first disabled={!chosen || !name.trim() || busy}
-				>Publish</Button
+			<Button
+				type="submit"
+				variant="primary"
+				data-first
+				disabled={!chosen || !name.trim() || doing.busy}>Publish</Button
 			>
 		</div>
 	</form>

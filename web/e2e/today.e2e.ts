@@ -291,12 +291,13 @@ test('at midnight an untouched day becomes the new one, and one written in stays
 	await page.clock.install();
 	await page.goto('/today');
 	await expect(text(page)).toBeVisible();
-	const [now, tomorrow, after] = [await dayAt(page), await dayAt(page, 1), await dayAt(page, 2)];
 	// Offline, the device's clock is what there is to go by.
 	await offline(context, true);
 	const day = 24 * 3600_000;
-	await expect(title(page)).toHaveAttribute('placeholder', now.name);
+	// Each is named on the day itself: from the year before, its name has the year.
+	await expect(title(page)).toHaveAttribute('placeholder', (await dayAt(page)).name);
 	await page.clock.fastForward(day);
+	const tomorrow = await dayAt(page);
 	await expect(title(page)).toHaveAttribute('placeholder', tomorrow.name);
 	await text(page).click();
 	await page.keyboard.type('Up late.');
@@ -307,7 +308,7 @@ test('at midnight an untouched day becomes the new one, and one written in stays
 	await page.clock.runFor(1000);
 	await expect(text(page)).toHaveText('Up late. Still here.');
 	await turn(page, 'Today').click();
-	await expect(title(page)).toHaveAttribute('placeholder', after.name);
+	await expect(title(page)).toHaveAttribute('placeholder', (await dayAt(page)).name);
 	await expect(text(page)).toHaveText('');
 });
 

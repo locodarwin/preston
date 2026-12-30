@@ -44,16 +44,18 @@
 	];
 	let choice = $state<Choice>('markdown');
 	let history = $state(false);
-	let working = $state<{ label: string; value: number } | null>(null);
-	let error = $state('');
+	let at = $state.raw<
+		| { is: 'choosing' }
+		| { is: 'working'; label: string; value: number }
+		| { is: 'failed'; why: string }
+	>({ is: 'choosing' });
 	let job: AbortController | undefined;
 	onDestroy(() => job?.abort());
 
 	async function save() {
-		if (working) return;
+		if (at.is === 'working') return;
 		const { signal } = (job = new AbortController());
-		error = '';
-		working = { label: 'Getting the notes…', value: 0 };
+		at = { is: 'working', label: 'Getting the notes…', value: 0 };
 		try {
 			if (choice === 'markdown') {
 				await saveExport(what, history);
@@ -62,12 +64,13 @@
 			}
 			const zip = await fetchExport(what, {
 				signal,
-				onProgress: (n) => (working = { label: `Getting the notes… ${fileSize(n)}`, value: 0 })
+				onProgress: (n) =>
+					(at = { is: 'working', label: `Getting the notes… ${fileSize(n)}`, value: 0 })
 			});
 			const { printPage, runExport } = await import('../../export/run');
 			const made = await runExport(zip, choice, {
 				signal,
-				onProgress: (value) => (working = { label: 'Making the file…', value })
+				onProgress: (value) => (at = { is: 'working', label: 'Making the file…', value })
 			});
 			signal.throwIfAborted();
 			const isPrinted = choice === 'print';
@@ -78,9 +81,9 @@
 				toasts.show(`Exported ${made.name}`);
 			}
 		} catch (err) {
-			if (!signal.aborted) error = messageOf(err);
+			if (!signal.aborted) at = { is: 'failed', why: messageOf(err) };
 		} finally {
-			working = null;
+			if (at.is === 'working') at = { is: 'choosing' };
 		}
 	}
 </script>
@@ -89,10 +92,10 @@
 	title="Export {what.name}"
 	onclose={close}
 	onsubmit={() => void save()}
-	step={working ? 'working' : 'choose'}
+	step={at.is === 'working' ? 'working' : 'choose'}
 >
-	{#if working}
-		<Progress label={working.label} value={working.value} />
+	{#if at.is === 'working'}
+		<Progress label={at.label} value={at.value} />
 	{:else}
 		<fieldset>
 			<legend class="visually-hidden">What kind of file</legend>
@@ -120,9 +123,9 @@
 		{/if}
 		<p><HelpLink topic="import-and-export">About exports</HelpLink></p>
 	{/if}
-	{#if error}<p class="error" role="alert">{error}</p>{/if}
+	{#if at.is === 'failed'}<p class="error" role="alert">{at.why}</p>{/if}
 	{#snippet foot()}
-		{#if !working}<Button type="submit" variant="primary">Export</Button>{/if}
+		{#if at.is !== 'working'}<Button type="submit" variant="primary">Export</Button>{/if}
 		<Button onclick={close}>Cancel</Button>
 	{/snippet}
 </ExchangeDialog>

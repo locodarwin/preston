@@ -9,6 +9,7 @@ import { versionUrl } from '../files';
 import { onSignOut } from '../forgetting';
 import { shownName } from '../noteName';
 import { keep, lostFile, Shelf } from '../recovered/keep';
+import { Rounds } from '../rounds';
 import { timedUuid, uuid } from '../uuid';
 import { blobOf, local, picturesHere, type Picture } from './db';
 import { isFrom, rightNow } from './deviceClock';
@@ -294,9 +295,8 @@ onSignOut(() => {
 /** Whether a picture is that of whoever is signed in. */
 const isMine = (p: Pick<Picture, 'user'>) => !p.user || p.user === engine.user;
 
-/** What is being sent, and whether it was asked for again meanwhile. */
-let sending: Promise<void> | null = null;
-let more = false;
+/** Sending them: one lot, and another after it if that was asked for meanwhile. */
+const rounds = new Rounds();
 
 /**
  * Sends the pictures that wait, one tab at a time. Says so when one cannot go. With a new
@@ -309,18 +309,10 @@ export async function sendPictures(because?: 'new reason'): Promise<void> {
 		// What was being sent has ended with the connection, or is about to.
 		window.addEventListener(
 			'online',
-			() => void Promise.resolve(sending).then(() => sendPictures('new reason'))
+			() => void rounds.done.then(() => sendPictures('new reason'))
 		);
 	}
-	if (sending) more = true;
-	sending ??= (async () => {
-		let goesOn;
-		do {
-			more = false;
-			goesOn = await sendAll();
-		} while (more && goesOn);
-	})().finally(() => (sending = null));
-	return sending;
+	return rounds.run(sendAll);
 }
 
 /** Sends what it can. False when the server can't be reached now, or has asked to be left alone. */
@@ -366,7 +358,7 @@ async function sendAll(): Promise<boolean> {
 				} else if (answer.forGood) {
 					// It went on to another note meanwhile (daily/again.ts).
 					if (((await local.pictures.get(id))?.note ?? p.note) !== p.note) {
-						more = true;
+						rounds.again();
 						continue;
 					}
 					if (!(await waits(p))) lost.push({ p, why: answer.refused });

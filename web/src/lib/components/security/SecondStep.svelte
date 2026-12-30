@@ -25,9 +25,9 @@
 
 	let { adding = false, onchange, sample }: Props = $props();
 	let status = $state<Schemas['SecondStepStatus'] | null>(null);
-	let setup = $state(false);
-	let keySetup = $state(false);
-	let codes = $state<string[] | null>(null);
+	/** The dialog that is open: one that adds a step, or the new recovery codes. */
+	let dialog = $state.raw<null | { is: 'app' | 'key' } | { is: 'codes'; codes: string[] }>(null);
+	const close = () => (dialog = null);
 	let confirming = $state<string | null>(null);
 	let busy = $state(false);
 	const email = $derived(session.user?.email ?? '');
@@ -46,7 +46,7 @@
 		load().catch((err) => toasts.error(messageOf(err)));
 	});
 	$effect(() => {
-		if (adding) setup = true;
+		if (adding) dialog = { is: 'app' };
 	});
 
 	function changed() {
@@ -55,10 +55,9 @@
 	}
 
 	async function added(result: Schemas['SecondStepAdded']) {
-		setup = false;
-		keySetup = false;
+		close();
 		toasts.show(`${result.step.name} is on`);
-		if (result.recoveryCodes) codes = result.recoveryCodes;
+		if (result.recoveryCodes) dialog = { is: 'codes', codes: result.recoveryCodes };
 		await changed();
 	}
 
@@ -102,7 +101,8 @@
 		if (sample) return;
 		busy = true;
 		try {
-			codes = (await call(api.POST('/me/second-step/recovery-codes'))).codes;
+			const { codes } = await call(api.POST('/me/second-step/recovery-codes'));
+			dialog = { is: 'codes', codes };
 			await changed();
 		} catch (err) {
 			showFailure(err);
@@ -112,8 +112,7 @@
 	}
 
 	function setupFailed(err: unknown) {
-		setup = false;
-		keySetup = false;
+		close();
 		showFailure(err);
 	}
 
@@ -167,14 +166,18 @@
 		<li>
 			<Smartphone size={16} />
 			<strong class="grow">Authenticator apps</strong>
-			<Button size="sm" onclick={() => (setup = !sample)}>Add an authenticator app</Button>
+			<Button size="sm" onclick={() => (dialog = sample ? null : { is: 'app' })}
+				>Add an authenticator app</Button
+			>
 		</li>
 		{#each apps as app (app.id)}{@render item(app, 'authenticator app')}{/each}
 		<li>
 			<KeyFob />
 			<strong class="grow">Security keys</strong>
 			{#if canKey}
-				<Button size="sm" onclick={() => (keySetup = !sample)}>Add a security key</Button>
+				<Button size="sm" onclick={() => (dialog = sample ? null : { is: 'key' })}
+					>Add a security key</Button
+				>
 			{:else if !session.passkeys}
 				<span class="left">Need this Preston to be served from a domain name</span>
 			{/if}
@@ -197,24 +200,19 @@
 	</p>
 </section>
 
-{#if setup}
-	{#await part( () => import('./AuthenticatorSetup.svelte'), () => (setup = false) ) then { default: AuthenticatorSetup }}
-		<AuthenticatorSetup
-			{email}
-			onfail={setupFailed}
-			onadded={added}
-			oncancel={() => (setup = false)}
-		/>
+{#if dialog?.is === 'app'}
+	{#await part(() => import('./AuthenticatorSetup.svelte'), close) then { default: AuthenticatorSetup }}
+		<AuthenticatorSetup {email} onfail={setupFailed} onadded={added} oncancel={close} />
 	{/await}
 {/if}
-{#if keySetup}
-	{#await part( () => import('./SecurityKeySetup.svelte'), () => (keySetup = false) ) then { default: SecurityKeySetup }}
-		<SecurityKeySetup onfail={setupFailed} onadded={added} oncancel={() => (keySetup = false)} />
+{#if dialog?.is === 'key'}
+	{#await part(() => import('./SecurityKeySetup.svelte'), close) then { default: SecurityKeySetup }}
+		<SecurityKeySetup onfail={setupFailed} onadded={added} oncancel={close} />
 	{/await}
 {/if}
-{#if codes}
+{#if dialog?.is === 'codes'}
 	{#await part(() => import('./RecoveryCodes.svelte')) then { default: RecoveryCodes }}
-		<RecoveryCodes {codes} {email} ondone={() => (codes = null)} />
+		<RecoveryCodes codes={dialog.codes} {email} ondone={close} />
 	{/await}
 {/if}
 

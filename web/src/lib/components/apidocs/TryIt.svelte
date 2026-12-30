@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Doing } from '../../doing.svelte';
 	import { resolve } from '$app/paths';
 	import { announce } from '../../announce.svelte';
 	import { exampleOf, requestPath, type Operation, type Spec } from '../../apidocs';
@@ -28,8 +29,7 @@
 	// The query parameters to send, empty or not.
 	let include = $state<Record<string, boolean>>({});
 	let body = $state('');
-	let error = $state('');
-	let busy = $state(false);
+	const doing = new Doing();
 	let answer = $state<Answer | null>(null);
 
 	$effect.pre(() => {
@@ -42,11 +42,11 @@
 
 	async function send(e: SubmitEvent) {
 		e.preventDefault();
-		error = '';
+		doing.clear();
 		const sent = new Set(Object.keys(include).filter((name) => include[name]));
 		const { path, missing } = requestPath(op, values, sent);
 		if (missing.length) {
-			error = `Fill in ${missing.join(' and ')}.`;
+			doing.fail(`Fill in ${missing.join(' and ')}.`);
 			return;
 		}
 		const headers: Record<string, string> = {};
@@ -59,35 +59,34 @@
 			try {
 				payload = JSON.stringify(JSON.parse(body));
 			} catch {
-				error = 'The body is not valid JSON.';
+				doing.fail('The body is not valid JSON.');
 				return;
 			}
 			headers['Content-Type'] = 'application/json';
 		}
-		busy = true;
-		try {
-			// Same origin, so the browser sends the session cookie and the
-			// Origin header the server asks of requests that change data.
-			const res = await fetch('/api/v1' + path, { method: op.method, headers, body: payload });
-			let text = await res.text();
+		await doing.run(async () => {
 			try {
-				text = JSON.stringify(JSON.parse(text), null, 2);
+				// Same origin, so the browser sends the session cookie and the
+				// Origin header the server asks of requests that change data.
+				const res = await fetch('/api/v1' + path, { method: op.method, headers, body: payload });
+				let text = await res.text();
+				try {
+					text = JSON.stringify(JSON.parse(text), null, 2);
+				} catch {
+					// not JSON: shown as it came
+				}
+				answer = {
+					status: res.status,
+					statusText: res.statusText,
+					etag: res.headers.get('ETag'),
+					location: res.headers.get('Location'),
+					text
+				};
+				announce(`The server answered ${res.status} ${res.statusText}.`);
 			} catch {
-				// not JSON: shown as it came
+				doing.fail('The server could not be reached. Check your connection.');
 			}
-			answer = {
-				status: res.status,
-				statusText: res.statusText,
-				etag: res.headers.get('ETag'),
-				location: res.headers.get('Location'),
-				text
-			};
-			announce(`The server answered ${res.status} ${res.statusText}.`);
-		} catch {
-			error = 'The server could not be reached. Check your connection.';
-		} finally {
-			busy = false;
-		}
+		});
 	}
 </script>
 
@@ -140,9 +139,9 @@
 						spellcheck="false"></textarea>
 				</label>
 			{/if}
-			{#if error}<p class="error" role="alert">{error}</p>{/if}
+			{#if doing.error}<p class="error" role="alert">{doing.error}</p>{/if}
 			<div>
-				<Button type="submit" variant="primary" disabled={busy}>Send {op.method}</Button>
+				<Button type="submit" variant="primary" disabled={doing.busy}>Send {op.method}</Button>
 			</div>
 		</form>
 		{#if answer}

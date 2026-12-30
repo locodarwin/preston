@@ -144,9 +144,18 @@ func (h *handlers) TryAskingSettings(w http.ResponseWriter, r *http.Request) {
 type pieces struct {
 	mu    sync.Mutex
 	w     http.ResponseWriter
-	began bool
-	done  chan struct{}
+	stage piecesStage
+	done  chan struct{} // closed when it ends
 }
+
+// piecesStage is how far an answer in pieces is.
+type piecesStage int
+
+const (
+	piecesUnsent piecesStage = iota // an error can still be the whole answer
+	piecesGoing
+	piecesEnded
+)
 
 // stillAtWork is how often an empty line goes out while the server is at work, so that no proxy
 // on the way takes it for gone.
@@ -172,18 +181,20 @@ func answerInPieces(w http.ResponseWriter) *pieces {
 func (p *pieces) write(line []byte) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	select {
-	case <-p.done:
+	return p.writeLocked(line)
+}
+
+func (p *pieces) writeLocked(line []byte) error {
+	switch p.stage {
+	case piecesEnded:
 		return nil
-	default:
-	}
-	if !p.began {
+	case piecesUnsent:
 		h := p.w.Header()
 		h.Set("Content-Type", "application/x-ndjson; charset=utf-8")
 		h.Set("Cache-Control", "no-store")
 		h.Set("X-Accel-Buffering", "no")
 		p.w.WriteHeader(http.StatusOK)
-		p.began = true
+		p.stage = piecesGoing
 	}
 	if _, err := p.w.Write(line); err != nil {
 		return err
@@ -204,28 +215,41 @@ func (p *pieces) line(x api.AskingPiece) error {
 
 // end is the last line, or the error itself where nothing was written yet.
 func (p *pieces) end(h *handlers, r *http.Request, err error) {
-	if err == nil {
-		_ = p.line(api.AskingPiece{End: new(true)})
+	if p.endUnsent(err) {
+		h.fail(p.w, r, err)
+		return
 	}
-	p.mu.Lock()
-	began := p.began
-	p.mu.Unlock()
-	if err != nil && began {
+	last := api.AskingPiece{End: new(true)}
+	if err != nil {
 		message := "Something went wrong on the way. Try again."
 		if e := (*apperr.Error)(nil); errors.As(err, &e) {
 			message = e.Message
 		} else if r.Context().Err() == nil {
 			h.log.Error("answering", "err", err)
 		}
-		_ = p.line(api.AskingPiece{Error: &message})
+		last = api.AskingPiece{Error: &message}
 	}
+	_ = p.line(last)
 	p.mu.Lock()
-	close(p.done)
-	began = p.began
-	p.mu.Unlock()
-	if err != nil && !began {
-		h.fail(p.w, r, err)
+	defer p.mu.Unlock()
+	p.endLocked()
+}
+
+// endUnsent ends one that failed before anything of it was written, and says whether it was
+// so. No empty line can come between the two.
+func (p *pieces) endUnsent(err error) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err == nil || p.stage != piecesUnsent {
+		return false
 	}
+	p.endLocked()
+	return true
+}
+
+func (p *pieces) endLocked() {
+	p.stage = piecesEnded
+	close(p.done)
 }
 
 // HearAttachment turns a recording into text. It can take as long as the recording is, so

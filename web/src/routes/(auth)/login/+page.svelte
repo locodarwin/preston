@@ -4,7 +4,8 @@
 	import Building from '@lucide/svelte/icons/building';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Smartphone from '@lucide/svelte/icons/smartphone';
-	import { api, call, messageOf } from '#lib/api/client.js';
+	import { api, call } from '#lib/api/client.js';
+	import { Doing } from '#lib/doing.svelte.js';
 	import { browserSupportsWebAuthn, signInWithPasskey } from '#lib/api/passkeys.js';
 	import Button from '#lib/components/Button.svelte';
 	import TextInput from '#lib/components/TextInput.svelte';
@@ -17,13 +18,12 @@
 	// visitor stays to do it, rather than going straight on.
 	const again = page.url.searchParams.get('again') === '1';
 	let email = $state('');
-	let sentTo = $state('');
-	// Signing in with the address and a code from an authenticator app,
-	// in place of the email link: no email is sent.
-	let withApp = $state(false);
+	// Asking for the email link, or signing in with the address and a code from an
+	// authenticator app in its place (no email is sent), or the link is on its way.
+	type Step = { is: 'link' } | { is: 'code' } | { is: 'sent'; to: string };
+	let step = $state.raw<Step>({ is: 'link' });
 	let code = $state('');
-	let error = $state('');
-	let busy = $state(false);
+	const doing = new Doing();
 	let canPasskey = $state(false);
 	// The organization's button, when an admin set one up: its words.
 	let organization = $state('');
@@ -55,50 +55,35 @@
 		loaded.then(show, () => {});
 	});
 
-	async function withPasskey() {
-		error = '';
-		busy = true;
-		try {
+	const withPasskey = () =>
+		doing.run(async () => {
 			await forgotten;
 			session.signedIn(await signInWithPasskey());
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- next is a checked same-site path
 			await goto(next, { replaceState: true });
-		} catch (err) {
-			error = messageOf(err);
-		} finally {
-			busy = false;
-		}
-	}
+		});
 
 	// Off to the organization's provider, which sends the browser back to
 	// /auth/oidc/callback; the server keeps where to go after.
-	async function withOrganization() {
-		error = '';
-		busy = true;
-		try {
+	const withOrganization = () =>
+		doing.run(async () => {
 			await forgotten;
 			const { url } = await call(api.POST('/auth/oidc/begin', { body: { next } }));
 			location.assign(url);
-		} catch (err) {
-			error = messageOf(err);
-			busy = false;
-		}
-	}
+			// This page is on its way out: nothing more is asked of it.
+			await new Promise(() => {});
+		});
 
 	/** To the code form (from the link's form or after a link was sent), or back. */
 	function useApp(on: boolean) {
-		withApp = on;
-		sentTo = '';
+		step = { is: on ? 'code' : 'link' };
 		code = '';
-		error = '';
+		doing.clear();
 	}
 
 	async function signInWithCode(e: SubmitEvent) {
 		e.preventDefault();
-		if (busy) return;
-		error = '';
-		busy = true;
-		try {
+		await doing.run(async () => {
 			await forgotten;
 			const user = await call(api.POST('/auth/app-code', { body: { email, code } }));
 			if (session.user && session.user.id !== user.id) {
@@ -109,47 +94,37 @@
 			session.signedIn(user);
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- next is a checked same-site path
 			await goto(next, { replaceState: true });
-		} catch (err) {
-			error = messageOf(err);
-		} finally {
-			busy = false;
-		}
+		});
 	}
 
 	async function sendLink(e: SubmitEvent) {
 		e.preventDefault();
-		error = '';
-		busy = true;
-		try {
+		await doing.run(async () => {
 			await forgotten;
 			// First: the link can arrive, and be opened, before the answer.
 			if (next !== '/') rememberNext(next);
 			askedForLink();
 			await call(api.POST('/auth/magic-link', { body: { email } }));
-			sentTo = email;
-		} catch (err) {
-			error = messageOf(err);
-		} finally {
-			busy = false;
-		}
+			step = { is: 'sent', to: email };
+		});
 	}
 </script>
 
 <svelte:head><title>Sign in · Preston</title></svelte:head>
 
-{#if sentTo}
+{#if step.is === 'sent'}
 	<div class="stack">
 		{#if session.noEmail}
 			<h1 tabindex="-1" {@attach focusNow}>Ask for your link</h1>
 			<p class="lead">
-				This Preston sends no email. If <strong>{sentTo}</strong> has an account, a sign-in link is in
+				This Preston sends no email. If <strong>{step.to}</strong> has an account, a sign-in link is in
 				the server's log: ask whoever runs it for the link. It works once and expires in 15 minutes.
 			</p>
 		{:else}
 			<h1 tabindex="-1" {@attach focusNow}>Check your email</h1>
 			<p class="lead">
-				If <strong>{sentTo}</strong> has an account, a sign-in link is on its way. It works once and expires
-				in 15 minutes.
+				If <strong>{step.to}</strong> has an account, a sign-in link is on its way. It works once and
+				expires in 15 minutes.
 			</p>
 		{/if}
 		{#if !again}
@@ -159,7 +134,7 @@
 				>
 			</p>
 		{/if}
-		<Button variant="ghost" onclick={() => (sentTo = '')}>Use a different address</Button>
+		<Button variant="ghost" onclick={() => (step = { is: 'link' })}>Use a different address</Button>
 	</div>
 {:else}
 	{#if again}
@@ -170,17 +145,17 @@
 	{/if}
 	{#if organization}
 		<!-- The organization's button first, then the email link and a passkey. -->
-		<Button variant="primary" onclick={withOrganization} disabled={busy}>
+		<Button variant="primary" onclick={withOrganization} disabled={doing.busy}>
 			<Building size={16} />{organization}
 		</Button>
 		<div class="divider">or</div>
 	{:else if canPasskey}
-		<Button variant="primary" onclick={withPasskey} disabled={busy}>
+		<Button variant="primary" onclick={withPasskey} disabled={doing.busy}>
 			<KeyRound size={16} />Sign in with a passkey
 		</Button>
 		<div class="divider">or</div>
 	{/if}
-	{#if withApp}
+	{#if step.is === 'code'}
 		<form onsubmit={signInWithCode}>
 			<TextInput label="Email" type="email" autocomplete="email" required bind:value={email} />
 			<TextInput
@@ -193,9 +168,9 @@
 				bind:value={code}
 				{@attach focusNow}
 			/>
-			<Button type="submit" variant="primary" disabled={busy}>Continue</Button>
+			<Button type="submit" variant="primary" disabled={doing.busy}>Continue</Button>
 		</form>
-		<button type="button" class="link" disabled={busy} onclick={() => useApp(false)}
+		<button type="button" class="link" disabled={doing.busy} onclick={() => useApp(false)}
 			>Email me a sign-in link instead</button
 		>
 	{:else}
@@ -204,24 +179,24 @@
 			<Button
 				type="submit"
 				variant={canPasskey || organization ? 'secondary' : 'primary'}
-				disabled={busy}
+				disabled={doing.busy}
 			>
 				{session.noEmail ? 'Ask for a sign-in link' : 'Email me a sign-in link'}
 			</Button>
 			<!-- Signing in again is for what an app's code alone can't do. -->
 			{#if !again}
-				<Button disabled={busy} onclick={() => useApp(true)}>
+				<Button disabled={doing.busy} onclick={() => useApp(true)}>
 					<Smartphone size={16} />Use my authenticator app
 				</Button>
 			{/if}
 		</form>
 	{/if}
 	{#if organization && canPasskey}
-		<Button onclick={withPasskey} disabled={busy}>
+		<Button onclick={withPasskey} disabled={doing.busy}>
 			<KeyRound size={16} />Sign in with a passkey
 		</Button>
 	{/if}
-	{#if error}<p class="error" role="alert">{error}</p>{/if}
+	{#if doing.error}<p class="error" role="alert">{doing.error}</p>{/if}
 {/if}
 
 <style>

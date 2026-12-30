@@ -408,7 +408,8 @@
 		wasOpen = menuOpen;
 	});
 
-	let picking = $state(false);
+	/** What is picked to put in, over the note. */
+	let picker = $state<null | 'image' | 'diagram' | 'drawing'>(null);
 	/** Takes out the `/` or `[[` typed, and what followed it. */
 	function clearTyped() {
 		if (at) editor.chain().focus().deleteRange({ from: at.from, to: at.to }).run();
@@ -417,8 +418,8 @@
 		clearTyped();
 		if (block.insert) block.insert(editor);
 		else if (block.id === 'image') pickImage();
-		else if (block.id === 'diagram') pickingDiagram = true;
-		else if (block.id === 'drawing') pickingDrawing = true;
+		else if (block.id === 'diagram') picker = 'diagram';
+		else if (block.id === 'drawing') picker = 'drawing';
 		else if (block.id === 'voice') return void record();
 		announce(
 			block.id === 'image'
@@ -546,7 +547,7 @@
 	let place = $state.raw<Place>();
 	function pickImage() {
 		place = new Place(editor, editor.state.selection.from, true);
-		picking = true;
+		picker = 'image';
 	}
 	/** Puts the images chosen in there, each with a line after it, the caret on the last. */
 	const insertImages = (at: Place) => (images: NewImage[], late?: boolean) => {
@@ -554,7 +555,10 @@
 		if (!late) at.editor.commands.focus();
 		putImages(at, images);
 	};
-	let pickingDrawing = $state(false);
+	/** Closes that one: another may be open by the time an image has come. */
+	const closePicker = (which: typeof picker) => (open: boolean) => {
+		if (!open && picker === which) picker = null;
+	};
 	async function insertDrawing(starter: NewDrawing) {
 		const me = session.user?.id ?? '';
 		if ((engine.replica(ws)?.drawingCount(noteId) ?? 0) >= MAX_DRAWINGS) {
@@ -581,7 +585,6 @@
 			.run();
 		announce(`Inserted a drawing`);
 	}
-	let pickingDiagram = $state(false);
 	function insertStarter(starter: Starter) {
 		editor.commands.focus();
 		insertDiagram(editor, starter.source);
@@ -625,14 +628,12 @@
 	const barShown = $derived(
 		!menuOpen &&
 			!away &&
-			!picking &&
-			!pickingDiagram &&
-			!pickingDrawing &&
+			!picker &&
 			(barFocus || summoned || (focused && !sel.inCode && !sel.empty))
 	);
 	$effect(() => {
 		// The bar gone, by a click elsewhere or Escape: so are its short lists and fields.
-		if (!barShown) untrack(() => ((choosing = null), (linking = false), (captioning = false)));
+		if (!barShown) untrack(() => (inBar = null));
 	});
 	// Back in the text from the bar, by a click: what the bar had open goes,
 	// so the bar follows the selection again.
@@ -642,9 +643,7 @@
 		untrack(() => {
 			if (now && !wasFocused && !barFocus) {
 				summoned = false;
-				choosing = null;
-				linking = false;
-				captioning = false;
+				inBar = null;
 			}
 			wasFocused = now;
 		});
@@ -835,8 +834,7 @@
 	// back a moment later, over whatever key came next; closing the bar focuses it.
 	const edit = () => editor.chain();
 	type Choice = { id: string; label: string; pressed: boolean; style?: string; run: () => void };
-	let choosing = $state<
-		| null
+	type Choosing =
 		| 'font'
 		| 'size'
 		| 'highlight'
@@ -845,8 +843,12 @@
 		| 'drawing-size'
 		| 'widths'
 		| 'layout'
-		| 'chart'
-	>(null);
+		| 'chart';
+	/** What the bar has in place of its tools: a link's address, a caption, or a short list. */
+	let inBar = $state<null | 'link' | 'caption' | Choosing>(null);
+	const linking = $derived(inBar === 'link');
+	const captioning = $derived(inBar === 'caption');
+	const choosing = $derived(inBar === 'link' || inBar === 'caption' ? null : inBar);
 	const word = () =>
 		editor.getAttributes('textStyle') as { font?: string | null; size?: string | null };
 	function setStyle(change: { font?: string | null; size?: string | null }) {
@@ -997,9 +999,9 @@
 		}
 		return [];
 	});
-	async function choose(kind: NonNullable<typeof choosing>) {
+	async function choose(kind: Choosing) {
 		if (kind === 'image-size') sizeValue = Math.round(imageWidth());
-		choosing = kind;
+		inBar = kind;
 		summoned = true;
 		await tick();
 		const buttons = bar?.querySelectorAll<HTMLButtonElement>('button');
@@ -1140,12 +1142,11 @@
 	];
 
 	// An image's caption, typed in the bar like a link's address.
-	let captioning = $state(false);
 	let caption = $state('');
 	let captionInput = $state<HTMLInputElement>();
 	async function startCaption() {
 		caption = image().caption ?? '';
-		captioning = true;
+		inBar = 'caption';
 		summoned = true;
 		await tick();
 		captionInput?.focus();
@@ -1202,7 +1203,6 @@
 	};
 
 	// A link's address, typed in the bar.
-	let linking = $state(false);
 	let href = $state('');
 	let linkInput = $state<HTMLInputElement>();
 	const findBlock = (id: string) => BLOCKS.find((b) => b.id === id);
@@ -1210,7 +1210,7 @@
 	/** Asks for a link's address in the bar: for the words selected, or to put in as a link. */
 	export async function startLink() {
 		href = (editor.getAttributes('link').href as string | undefined) ?? '';
-		linking = true;
+		inBar = 'link';
 		summoned = true;
 		await tick();
 		linkInput?.focus();
@@ -1240,9 +1240,7 @@
 		closeBar();
 	}
 	function closeBar() {
-		linking = false;
-		captioning = false;
-		choosing = null;
+		inBar = null;
 		summoned = false;
 		// At once, before the bar's buttons go, so that no key typed next is lost,
 		// and without putting back a selection that a key since has changed.
@@ -1264,7 +1262,7 @@
 			if (choosing) {
 				// The bar holds focus while the list goes, or the bar would go with it.
 				bar?.focus();
-				choosing = null;
+				inBar = null;
 				void focusBar();
 			} else putBarAway();
 			return;
@@ -1368,7 +1366,7 @@
 
 	$effect(() => {
 		// A bar summoned with nothing to act on goes when focus leaves it.
-		if (!barFocus && !linking && !captioning && !choosing) untrack(() => (summoned = false));
+		if (!barFocus && !inBar) untrack(() => (summoned = false));
 	});
 </script>
 
@@ -1562,21 +1560,29 @@
 	{/await}
 {/if}
 
-{#if picking && place}
+{#if picker === 'image' && place}
 	{@const at = place}
 	<ImagePicker
 		{ws}
 		{noteId}
-		bind:open={picking}
+		bind:open={() => picker === 'image', closePicker('image')}
 		onpick={insertImages(at)}
 		onend={() => at.stop()}
 	/>
 {/if}
-{#if pickingDiagram}
-	<DiagramPicker bind:open={pickingDiagram} onpick={insertStarter} />
+{#if picker === 'diagram'}
+	<DiagramPicker
+		bind:open={() => picker === 'diagram', closePicker('diagram')}
+		onpick={insertStarter}
+	/>
 {/if}
-{#if pickingDrawing}
-	<DrawingPicker {ws} {noteId} bind:open={pickingDrawing} onpick={insertDrawing} />
+{#if picker === 'drawing'}
+	<DrawingPicker
+		{ws}
+		{noteId}
+		bind:open={() => picker === 'drawing', closePicker('drawing')}
+		onpick={insertDrawing}
+	/>
 {/if}
 
 <style>
