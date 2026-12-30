@@ -61,6 +61,13 @@ test('a voice note is recorded, kept as a file of the note, and played', async (
 	await pasteFiles(ada, [{ name: 'tune.mp3', type: 'audio/mpeg', size: 10 }]);
 	await expect(ada.getByRole('region', { name: 'tune' })).toBeVisible();
 	await expect.poll(() => files(owen, ws)).toContain('tune.mp3');
+	// It is no sound at all: what can be done with it is to download it.
+	const tune = ada.getByRole('region', { name: 'tune' });
+	await expect(tune).toContainText('can’t play this kind of sound');
+	await expect(tune.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+	const saved = ada.waitForEvent('download');
+	await tune.getByRole('button', { name: 'Download' }).click();
+	expect((await saved).suggestedFilename()).toBe('tune.mp3');
 });
 
 test('a voice note outlives its page and a lost connection', async ({ browser }) => {

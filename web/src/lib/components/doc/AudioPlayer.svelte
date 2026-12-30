@@ -233,6 +233,8 @@
 		<button type="button" aria-label="Download" title="Download" onclick={() => void save()}
 			><Download size={14} /></button
 		>
+	{:else if sound.is === 'unplayable' && !isNow}
+		<button type="button" class="speed" onclick={() => void save()}>Download</button>
 	{:else if wrong}
 		<button type="button" class="speed" onclick={() => void load()}>Try again</button>
 	{/if}
