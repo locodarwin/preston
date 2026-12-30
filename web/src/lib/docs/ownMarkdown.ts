@@ -15,6 +15,7 @@ import {
 } from 'marked';
 import { decodeHtml } from './formatting';
 import { listWithTabs } from './listTabs';
+import { boundedTable } from './tableBudget';
 import { writeMarkdown } from './writeMarkdown';
 
 export type { MarkdownManager };
@@ -48,15 +49,17 @@ function named(tokenizer: Tokenizer, read: () => unknown) {
 }
 
 /**
- * The reader's own, but for three things. Next to strikethrough its rules for bold and italics
- * take the ~ for a letter, which neither Markdown nor the server does. The name of a link or a
- * picture keeps its escapes until it is read. And an address written out among words is a link,
- * without the escapes it has as words.
+ * The reader's own, but for four things. A table with far too many cells stays words
+ * (tableBudget.ts). Next to strikethrough its rules for bold and italics take the ~ for a
+ * letter, which neither Markdown nor the server does. The name of a link or a picture keeps
+ * its escapes until it is read. And an address written out among words is a link, without the
+ * escapes it has as words.
  */
 function own(): typeof marked {
 	const m = new Marked();
 	m.use({
 		tokenizer: {
+			table: boundedTable(),
 			emStrong(...at) {
 				const { rules } = this;
 				const inline = { ...rules.inline, emStrongLDelim, emStrongRDelimAst, emStrongRDelimUnd };

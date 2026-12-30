@@ -361,12 +361,17 @@ func table(n *Node) string {
 	if needsMarkers(n) {
 		return richTable(n)
 	}
-	cols := 0
+	cols, cells := 0, 0
 	for _, r := range n.Content {
 		cols = max(cols, len(r.Content))
+		cells += len(r.Content)
 	}
 	if cols == 0 {
 		return ""
+	}
+	if whole := cols * len(n.Content); whole > 1000 && whole > 4*cells {
+		// Filled up to its widest row, it would be far more than it is.
+		return richTable(n)
 	}
 	line := func(cells []string) string {
 		return "| " + strings.Join(cells, " | ") + " |"
@@ -971,7 +976,7 @@ var reader = goldmark.New(
 		parser.WithInlineParsers(inlineParsers()...),
 		parser.WithParagraphTransformers(paragraphTransformers()...),
 	)),
-	goldmark.WithExtensions(extension.Strikethrough, extension.Table, extension.TaskList),
+	goldmark.WithExtensions(extension.Strikethrough, tables{}, extension.TaskList),
 )
 
 // maxLineNesting is how many quotes and list items one line may open.

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/locodarwin/preston/server/internal/authz"
@@ -77,6 +79,26 @@ type AdminUser struct {
 	// LastActiveAt is when any of their sessions was last used, as far
 	// back as ended sessions are kept (30 days); nil before that.
 	LastActiveAt *time.Time
+	// FormerEmails are the addresses the account had in the last 30 days, the latest first.
+	FormerEmails []string
+}
+
+// formerEmailsFor is how long an admin may put back an address the account had.
+const formerEmailsFor = 30 * 24 * time.Hour
+
+// formerEmails are the addresses each account had not long ago, the latest first.
+func formerEmails(ctx context.Context, q store.Queries) (map[string][]string, error) {
+	changes, err := q.ListEmailChangesSince(ctx, store.Now().Add(-formerEmailsFor))
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for _, c := range changes {
+		if old, _, ok := strings.Cut(c.Detail, "\n"); ok && !slices.Contains(out[c.UserID], old) {
+			out[c.UserID] = append(out[c.UserID], old)
+		}
+	}
+	return out, nil
 }
 
 // Users lists every account on the instance, deleted ones left out, by
@@ -97,6 +119,10 @@ func (s *Service) users(ctx context.Context) ([]AdminUser, error) {
 	if err != nil {
 		return nil, err
 	}
+	former, err := formerEmails(ctx, s.st)
+	if err != nil {
+		return nil, err
+	}
 	now := store.Now()
 	devices := map[string]int{}
 	last := map[string]time.Time{}
@@ -113,6 +139,11 @@ func (s *Service) users(ctx context.Context) ([]AdminUser, error) {
 		out[i] = AdminUser{User: u, Devices: devices[u.ID]}
 		if t, ok := last[u.ID]; ok {
 			out[i].LastActiveAt = &t
+		}
+		for _, email := range former[u.ID] {
+			if email != u.Email {
+				out[i].FormerEmails = append(out[i].FormerEmails, email)
+			}
 		}
 	}
 	return out, nil
@@ -210,8 +241,11 @@ func (s *Service) MakeAdmin(ctx context.Context, rawEmail string) (store.User, e
 // sign-in links, every passkey and their second step (whoever took it may
 // have added one of their own, which would keep its owner out), so the
 // person signs in again by email and adds theirs back; they are emailed to
-// say so.
-func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string, c Client) (int, error) {
+// say so. Whoever took it may have changed its address too, and email would
+// then let in them alone: email puts back one it had not long ago
+// (AdminUser), or is "" to leave it.
+func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID, email string, c Client) (int, error) {
+	putBack := false
 	var ended []string
 	var actor, target store.User
 	var keys []sqlitedb.Passkey
@@ -232,6 +266,12 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 			return err
 		}
 		now := store.Now()
+		if email != "" && email != target.Email {
+			if err := s.putBackEmail(ctx, q, target, email, c, now); err != nil {
+				return err
+			}
+			putBack, target.Email = true, email
+		}
 		if ended, err = q.RevokeUserSessions(ctx, sqlitedb.RevokeUserSessionsParams{UserID: targetID, Now: sql.NullTime{Time: now, Valid: true}}); err != nil {
 			return err
 		}
@@ -296,6 +336,9 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 	if err != nil {
 		return 0, err
 	}
+	if putBack {
+		s.peopleChanged(ctx, targetID)
+	}
 	for _, id := range ended {
 		s.events.SessionEnded(id)
 	}
@@ -314,6 +357,9 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 	if invites > 0 {
 		more = " " + plural(int(invites), "An invitation you had sent and nobody had accepted was canceled.", fmt.Sprintf("%d invitations you had sent and nobody had accepted were canceled.", invites))
 	}
+	if putBack {
+		more += " Your account has this email address again."
+	}
 	if emailedIn {
 		more += " The address that turned your email into notes was turned off: you can make a new one in Settings."
 	}
@@ -328,6 +374,39 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 		s.log.Warn("signed out everywhere email not sent", "err", err)
 	}
 	return len(ended), nil
+}
+
+// putBackEmail gives an account an address it had not long ago.
+func (s *Service) putBackEmail(ctx context.Context, q store.Queries, user store.User, email string, c Client, now time.Time) error {
+	former, err := formerEmails(ctx, q)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(former[user.ID], email) {
+		return fail(Invalid, "The account didn't have that address in the last 30 days.")
+	}
+	if err := s.orgKeepsEmail(ctx, q, user.Email, email); err != nil {
+		return err
+	}
+	if _, err := q.GetUserByEmail(ctx, email); err == nil {
+		return fail(Conflict, "Another account uses %s now.", email)
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if err := q.UpdateUserEmail(ctx, sqlitedb.UpdateUserEmailParams{ID: user.ID, Email: email, Now: now}); err != nil {
+		return err
+	}
+	if err := q.DeleteMagicLinks(ctx, user.Email); err != nil {
+		return err
+	}
+	if err := q.DeleteAppCodeTries(ctx, email); err != nil {
+		return err
+	}
+	if err := q.DeleteUserAppCodeState(ctx, user.ID); err != nil {
+		return err
+	}
+	_, err = record(ctx, q, user.ID, EventEmailChanged, MethodAdmin, user.Email+"\n"+email, c, false, now)
+	return err
 }
 
 // OpenInvite is an open invitation as the admin page lists it.

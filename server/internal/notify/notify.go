@@ -422,6 +422,12 @@ func (s *Service) threadChanged(ctx context.Context, c change) error {
 	excerpt := s.excerpts(ctx, c.NotebookID, c.Body)
 	var out []Notice
 	for _, id := range mentioned {
+		// Anyone can be named. plan asks this too, but what they would read is made before that.
+		if sees, err := s.seesThread(ctx, id, c.NotebookID, thread); err != nil {
+			return err
+		} else if !sees {
+			continue
+		}
 		n := base
 		n.UserID, n.Kind, n.Title, n.Body = id, Mention, actor+" mentioned you in "+thread.NoteTitle, excerpt(id)
 		out = append(out, n)
@@ -714,6 +720,9 @@ func plainComment(body string, title func(href string) string) string {
 	return strings.Join(out, "\n")
 }
 
+// maxLooked is how many different notes an excerpt names by their titles.
+const maxLooked = 50
+
 // excerpts gives a comment's excerpt for each person told: a note it refers to
 // shows what it is called now to those who may see it, and as "a note" to
 // anyone else, as the app shows it. Each is looked up once.
@@ -736,13 +745,23 @@ func (s *Service) excerpts(ctx context.Context, notebookID, body string) func(us
 		return t
 	}
 	return func(userID string) string {
+		shown := map[string]string{}
 		return excerpt(body, 200, func(href string) string {
+			if title, asked := shown[href]; asked {
+				return title
+			}
+			title := "a note"
+			// Each takes at least a letter of the few that are shown.
+			if len(shown) >= maxLooked {
+				return title
+			}
 			if t := look(href); t.ok {
 				if sees, err := s.content.Sees(ctx, userID, notebookID, "note", t.id); err == nil && sees {
-					return t.title
+					title = t.title
 				}
 			}
-			return "a note"
+			shown[href] = title
+			return title
 		})
 	}
 }

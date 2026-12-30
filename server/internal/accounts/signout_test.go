@@ -42,7 +42,7 @@ func TestSignOutEverywhereLeavesNoWayBack(t *testing.T) {
 		}
 
 		sent := f.mail.count()
-		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, accounts.Client{}); err != nil {
+		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, "", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		_, err := f.svc.ConfirmEmailChange(ctx, dana.ID, change, accounts.Client{})
@@ -124,7 +124,7 @@ func TestSignOutEverywhereEndsInvitesAndDevices(t *testing.T) {
 		taken := f.mail.lastToken(t)
 		ownInvite := f.invite(t, owner, team.ID, "erin@example.com", authz.Member)
 		sent := f.mail.count()
-		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, accounts.Client{}); err != nil {
+		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, "", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := f.svc.PreviewInvite(ctx, taken); accounts.KindOf(err) != accounts.NotFound {
@@ -157,7 +157,7 @@ func TestSignOutEverywhereEndsTheEmailAddress(t *testing.T) {
 		if err := f.svc.SetEmailSenders(ctx, dana.ID, []string{"taker@example.com"}, accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, accounts.Client{}); err != nil {
+		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, "", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		if in, err := f.svc.EmailIn(ctx, dana.ID); err != nil || in.On || len(in.Senders) != 0 {
