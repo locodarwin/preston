@@ -8,7 +8,7 @@
 	import Pause from '@lucide/svelte/icons/pause';
 	import Play from '@lucide/svelte/icons/play';
 	import X from '@lucide/svelte/icons/x';
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { about } from '../../recording/about.svelte';
 	import { keptAt } from '../../attachmentUrl';
 	import { saveBlob } from '../../pictureAddress';
@@ -46,10 +46,15 @@
 
 	let frame = $state<HTMLElement>();
 	let audio = $state<HTMLAudioElement>();
-	let file: Blob | null = null;
-	let url = $state<string | null>(null);
-	let wrong = $state('');
-	let isLoading = $state(false);
+	let sound = $state.raw<
+		| { is: 'not read' | 'reading' }
+		| { is: 'not to be had'; why: string }
+		| { is: 'here'; file: Blob; url: string }
+		/** This browser can't play it. */
+		| { is: 'unplayable'; file: Blob; url: string; why: string }
+	>({ is: 'not read' });
+	const url = $derived('url' in sound ? sound.url : null);
+	const wrong = $derived('why' in sound ? sound.why : '');
 	let length = $state(0);
 	let at = $state(0);
 	let isPaused = $state(true);
@@ -92,32 +97,30 @@
 
 	/** Reads the file, and gives the player its address. False when it can't be had. */
 	async function load(): Promise<boolean> {
-		if (url) return true;
-		if (!kept || isLoading) return false;
-		isLoading = true;
-		wrong = '';
+		if ('url' in sound) return true;
+		if (!kept || sound.is === 'reading') return false;
+		sound = { is: 'reading' };
+		let file: Blob;
 		try {
 			const here = await local.pictures.get(kept.id).catch(() => undefined);
 			if (here && here.user === (engine.user ?? '')) file = blobOf(here);
 			else {
 				const answer = await fetch(src);
 				if (!answer.ok) {
-					wrong = 'This recording could not be loaded';
+					sound = { is: 'not to be had', why: 'This recording could not be loaded' };
 					return false;
 				}
 				file = await answer.blob();
 			}
 		} catch {
-			wrong = 'This recording needs a connection';
+			sound = { is: 'not to be had', why: 'This recording needs a connection' };
 			return false;
-		} finally {
-			isLoading = false;
 		}
 		if (gone) return false;
 		// A sound and nothing else: at an address of the app's own, nothing may be read as a page.
 		const mime = String(row?.values.mime ?? file.type);
 		const type = /^audio\/(?!.*xml)[\w.+-]+$/i.test(mime) ? mime : 'audio/mpeg';
-		url = URL.createObjectURL(new Blob([file], { type }));
+		sound = { is: 'here', file, url: URL.createObjectURL(new Blob([file], { type })) };
 		await tick();
 		return true;
 	}
@@ -140,7 +143,9 @@
 		return () => seen.disconnect();
 	});
 	$effect(() => {
-		if (isNear && !isNow && (isHere || (row && Number(row.values.size) <= SMALL))) void load();
+		if (isNear && !isNow && (isHere || (row && Number(row.values.size) <= SMALL)))
+			// Once: one that can't be had is asked for again by the person, not by this.
+			untrack(() => void load());
 	});
 
 	async function toggle() {
@@ -171,8 +176,8 @@
 		if (audio) audio.playbackRate = player.speed;
 	});
 	async function save() {
-		if ((await load()) && file)
-			saveBlob(file, String(row?.values.filename ?? row?.values.name ?? name));
+		if ((await load()) && 'file' in sound)
+			saveBlob(sound.file, String(row?.values.filename ?? row?.values.name ?? name));
 	}
 </script>
 
@@ -185,7 +190,7 @@
 			class="play"
 			aria-label={isPaused ? 'Play' : 'Pause'}
 			title={isPaused ? 'Play' : 'Pause'}
-			aria-busy={isLoading}
+			aria-busy={sound.is === 'reading'}
 			onclick={() => void toggle()}
 			>{#if isPaused}<Play size={16} />{:else}<Pause size={16} />{/if}</button
 		>
@@ -257,8 +262,14 @@
 			ontimeupdate={() => audio && audio.currentTime < 1e8 && (at = audio.currentTime)}
 			onplay={() => (isPaused = false)}
 			onpause={() => (isPaused = true)}
-			onerror={() =>
-				(wrong = 'This browser can’t play this kind of sound. Download it to hear it elsewhere')}
+			onerror={() => {
+				if (sound.is === 'here')
+					sound = {
+						...sound,
+						is: 'unplayable',
+						why: 'This browser can’t play this kind of sound. Download it to hear it elsewhere'
+					};
+			}}
 		></audio>
 	{/if}
 </section>
