@@ -5,6 +5,7 @@
 import { getSchema, type JSONContent } from '@tiptap/core';
 import type { Schema } from '@tiptap/pm/model';
 import { Marked, Tokenizer, type marked, type Tokens } from 'marked';
+import { boundedTable } from '../docs/tableBudget';
 import { docExtensions } from '../docs/extensions';
 import { markdownReader, type MarkdownManager } from '../docs/ownMarkdown';
 import { cleanText, type Notices, type Pace } from './common';
@@ -78,6 +79,7 @@ function reader(): typeof marked {
 	const m = new Marked({ gfm: true });
 	m.use({
 		tokenizer: {
+			table: boundedTable(),
 			// A block of HTML: its words, a paragraph for each block in it.
 			html(src) {
 				const hidden = HIDDEN.exec(src.trimStart());

@@ -285,6 +285,8 @@ type Querier interface {
 	ListDueJobsOfKind(ctx context.Context, arg ListDueJobsOfKindParams) ([]string, error)
 	// Jobs in the slow lane (backups), whose kinds share a prefix.
 	ListDueJobsOfLane(ctx context.Context, arg ListDueJobsOfLaneParams) ([]string, error)
+	// Every account's changes of address since a time, the latest first.
+	ListEmailChangesSince(ctx context.Context, since time.Time) ([]ListEmailChangesSinceRow, error)
 	// People whose work is in a notebook (notes, comments and files) but who are no
 	// longer members: those who left, and deleted accounts. What is in someone
 	// else's Unfiled says nothing here.

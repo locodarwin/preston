@@ -3524,6 +3524,40 @@ func (q *Queries) ListDueJobsOfLane(ctx context.Context, arg ListDueJobsOfLanePa
 	return items, nil
 }
 
+const listEmailChangesSince = `-- name: ListEmailChangesSince :many
+SELECT user_id, detail FROM security_events
+WHERE kind = 'email_changed' AND created_at >= $1 ORDER BY id DESC
+`
+
+type ListEmailChangesSinceRow struct {
+	UserID string
+	Detail string
+}
+
+// Every account's changes of address since a time, the latest first.
+func (q *Queries) ListEmailChangesSince(ctx context.Context, since time.Time) ([]ListEmailChangesSinceRow, error) {
+	rows, err := q.db.QueryContext(ctx, listEmailChangesSince, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEmailChangesSinceRow
+	for rows.Next() {
+		var i ListEmailChangesSinceRow
+		if err := rows.Scan(&i.UserID, &i.Detail); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFormerMembers = `-- name: ListFormerMembers :many
 SELECT u.id, u.name, u.deleted_at, u.bot_of, u.avatar FROM users u
 WHERE u.id IN (

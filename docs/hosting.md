@@ -59,7 +59,7 @@ The network is `172.30.94.0/24`. If that is taken, set `PRESTON_SUBNET` in `.env
 Download the release's files into one folder: `install.sh`, `SHA256SUMS`, and the `.tar.gz` for your processor. Or make them yourself, in `bin/release`, with Go 1.26 and Node 24:
 
 ```sh
-make release-bins VERSION=v0.9.3
+make release-bins VERSION=v0.9.4
 ```
 
 ### The install script
@@ -69,7 +69,7 @@ make release-bins VERSION=v0.9.3
 In the folder with the files:
 
 ```sh
-sudo sh install.sh --from . --version v0.9.3
+sudo sh install.sh --from . --version v0.9.4
 ```
 
 Without `--from`, it downloads the latest release by itself. `--help` lists its options. Run it again with a newer version to upgrade. `--uninstall` removes Preston and keeps its data; `--uninstall --purge` deletes the data too.
@@ -116,7 +116,7 @@ The setup link is in the container's log. For a domain with HTTPS, point the NAS
 
 The desktop app is for Windows and Linux. It keeps notebooks on the computer itself, with no server and no account, or connects to a server, and switches between them from its menu.
 
-Each release has it for both. `make desktop` and `make desktop-windows` build it in a container and leave it in `bin/desktop`. Add `APP_VERSION=0.9.3` for a version number.
+Each release has it for both. `make desktop` and `make desktop-windows` build it in a container and leave it in `bin/desktop`. Add `APP_VERSION=0.9.4` for a version number.
 
 | | Linux | Windows |
 |---|---|---|

@@ -1,8 +1,10 @@
 package notify_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -204,5 +206,30 @@ func TestAnUntitledNoteIsNamedByItsFirstWords(t *testing.T) {
 		w.threadComment("member", empty, w.thread("member", empty), "And "+w.mention("owner")+"?")
 		w.run()
 		want(t, w.inbox("owner"), "mention: Dana mentioned you in Untitled note", "mention: Dana mentioned you in Milk and eggs")
+	})
+}
+
+// A comment that names hundreds of people who aren't there, between many links, doesn't keep
+// everyone else's notifications waiting; those it names who are there hear of it.
+func TestACommentNamingHundreds(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		in := w.talk("member", "The lighthouse")
+		var body strings.Builder
+		body.WriteString(w.mention("owner"))
+		for i := range 120 {
+			fmt.Fprintf(&body, " [note](/notes?note=%s)", w.note("member", w.subnotebook, "Rope"))
+			for j := range 5 {
+				fmt.Fprintf(&body, "@[a](user:n%d)", 5*i+j)
+			}
+		}
+		w.comment("guest", in, body.String())
+		start := time.Now()
+		w.run()
+		// 0.04 seconds, and 2 when each of them had words made to read.
+		if took := time.Since(start); took > time.Second {
+			t.Errorf("it took %v", took)
+		}
+		want(t, w.inbox("owner"), "mention: Lee mentioned you in The lighthouse")
 	})
 }

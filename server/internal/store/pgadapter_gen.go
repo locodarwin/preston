@@ -806,6 +806,15 @@ func (p pgQueries) ListDueJobsOfLane(ctx context.Context, arg sqlitedb.ListDueJo
 	return p.q.ListDueJobsOfLane(ctx, pgdb.ListDueJobsOfLaneParams(arg))
 }
 
+func (p pgQueries) ListEmailChangesSince(ctx context.Context, since time.Time) ([]sqlitedb.ListEmailChangesSinceRow, error) {
+	v, err := p.q.ListEmailChangesSince(ctx, since)
+	out := make([]sqlitedb.ListEmailChangesSinceRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListEmailChangesSinceRow(v[i])
+	}
+	return out, err
+}
+
 func (p pgQueries) ListFormerMembers(ctx context.Context, arg sqlitedb.ListFormerMembersParams) ([]sqlitedb.ListFormerMembersRow, error) {
 	v, err := p.q.ListFormerMembers(ctx, pgdb.ListFormerMembersParams(arg))
 	out := make([]sqlitedb.ListFormerMembersRow, len(v))

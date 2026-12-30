@@ -119,7 +119,9 @@
 				return `No longer an admin, by ${e.detail}`;
 			case 'email_changed': {
 				const [from, to] = e.detail.split('\n');
-				return `Changed the email address from ${from} to ${to}`;
+				return e.method === 'admin'
+					? `An admin put the email address back from ${from} to ${to}`
+					: `Changed the email address from ${from} to ${to}`;
 			}
 			case 'token_made':
 				return `Made the API token ${e.detail}`;

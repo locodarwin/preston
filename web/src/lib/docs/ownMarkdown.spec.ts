@@ -25,6 +25,22 @@ describe('Markdown of its own for each editor', () => {
 		expect(one.options.marked).not.toBe(two.options.marked);
 		expect([one.options.marked, two.options.marked]).not.toContain(marked);
 	});
+
+	it('leaves a table that asks for far more cells than it has words as words', async () => {
+		const wide = (cols: number, rows: number) =>
+			`${'a|'.repeat(cols)}\n${'-|'.repeat(cols)}\n${'b\n'.repeat(rows)}`;
+		const imported = async (md: string) =>
+			(await importMarkdown(md, 'a.md', new Notices(), new Pace())).blocks.map((b) => b.node);
+		const huge = `Before.\n\n${wide(3000, 6000)}\nAfter.`;
+		const start = performance.now();
+		for (const read of [readMarkdown(huge), await imported(huge)]) {
+			expect(JSON.stringify(read)).not.toContain('"table"');
+			expect(JSON.stringify(read)).toContain('After.');
+		}
+		expect(performance.now() - start).toBeLessThan(10_000);
+		for (const read of [readMarkdown(wide(5, 200)), await imported(wide(5, 200))])
+			expect(JSON.stringify(read)).toContain('"table"');
+	});
 });
 
 describe('a line that begins with code naming a block', () => {
