@@ -36,12 +36,24 @@
 	let into = $state(subnotebookId);
 	let update = $state(false);
 	let error = $state('');
-	let working = $state<{ label: string; value: number } | null>(null);
 	/** What was sent and not imported yet, and what importing it would make. */
-	let sent = $state.raw<{ id: string; look: ImportLook } | null>(null);
-	/** Where it came from, and what was left behind on the way, when it is no export of Preston's. */
-	let foreign = $state.raw<{ app: string; notices: Notice[] } | null>(null);
-	let isLooking = $state(false);
+	interface Sent {
+		id: string;
+		look: ImportLook;
+		/** Where it came from, and what was left behind on the way, when it is no export of Preston's. */
+		foreign: { app: string; notices: Notice[] } | null;
+	}
+	type At =
+		| { is: 'choosing' }
+		| { is: 'reading'; label: string; value: number }
+		| { is: 'looked at' | 'looking again' | 'importing'; sent: Sent };
+	let at = $state.raw<At>({ is: 'choosing' });
+	const sent = $derived('sent' in at ? at.sent : null);
+	const foreign = $derived(sent?.foreign);
+	const working = $derived(
+		at.is === 'reading' ? at : at.is === 'importing' ? { label: 'Importing…', value: 1 } : null
+	);
+	const isLooking = $derived(at.is === 'looking again');
 	let job: AbortController | undefined;
 	onDestroy(() => {
 		job?.abort();
@@ -65,8 +77,11 @@
 	async function pick(files: PickedFile[]) {
 		const mine = (job = new AbortController());
 		error = '';
-		foreign = null;
-		working = { label: 'Reading the files…', value: 0 };
+		let foreign: Sent['foreign'] = null;
+		const reading = (label: string, value: number) => {
+			if (mine === job) at = { is: 'reading', label, value };
+		};
+		reading('Reading the files…', 0);
 		try {
 			let file = files[0]?.bytes as Blob;
 			// The server reads its own export, however large. All else is made into one here.
@@ -75,23 +90,22 @@
 				const { KINDS } = await import('../../import/kinds');
 				const read = await convertPicked(files, {
 					signal: mine.signal,
-					onProgress: (value) => (working = { label: 'Reading the files…', value })
+					onProgress: (value) => reading('Reading the files…', value)
 				});
 				file = read.zip;
 				if (read.kind !== 'preston') foreign = { app: KINDS[read.kind], notices: read.notices };
 			}
 			const made = await sendImport(ws, file, into, {
 				signal: mine.signal,
-				onProgress: (value) =>
-					(working = { label: value < 1 ? 'Sending the file…' : 'Reading it…', value })
+				onProgress: (value) => reading(value < 1 ? 'Sending the file…' : 'Reading it…', value)
 			});
 			if (mine.signal.aborted) return dropImport(ws, made.id);
-			sent = made;
+			at = { is: 'looked at', sent: { id: made.id, look: made.look, foreign } };
 			announce(lookSummary(made.look));
 		} catch (err) {
 			if (!mine.signal.aborted) error = messageOf(err);
 		} finally {
-			working = null;
+			if (at.is === 'reading') at = { is: 'choosing' };
 		}
 	}
 
@@ -110,33 +124,34 @@
 		return false;
 	}
 
-	let asked = 0;
 	/** Looks again, for another place or way. */
 	async function look() {
-		if (!sent) return;
-		const mine = ++asked;
-		isLooking = true;
+		if (at.is !== 'looked at' && at.is !== 'looking again') return;
+		const { sent } = at;
+		// Only the last look asked for counts, and none once they went back.
+		const mine: At = (at = { is: 'looking again', sent });
 		error = '';
 		try {
 			const look = await lookAt(ws, sent.id, { subnotebook: into, update });
-			if (mine !== asked || !sent) return;
-			sent = { ...sent, look };
+			if (at !== mine) return;
+			at = { is: 'looked at', sent: { ...sent, look } };
 			announce(lookSummary(look));
 		} catch (err) {
-			if (mine === asked) error = messageOf(err);
-		} finally {
-			if (mine === asked) isLooking = false;
+			if (at !== mine) return;
+			at = { is: 'looked at', sent };
+			error = messageOf(err);
 		}
 	}
 
 	async function save() {
-		if (!sent || working || isLooking) return;
+		if (at.is !== 'looked at') return;
+		const { sent } = at;
 		const { id, look } = sent;
-		working = { label: 'Importing…', value: 1 };
+		at = { is: 'importing', sent };
 		error = '';
 		try {
 			const made = await makeImport(ws, id, { subnotebook: into, update });
-			sent = null;
+			at = { is: 'choosing' };
 			const n = `${made.notes.toLocaleString('en-US')} ${made.notes === 1 ? 'note' : 'notes'}`;
 			toasts.show(`Imported ${look.name}: ${n}`, {
 				sticky: true,
@@ -150,14 +165,13 @@
 			close();
 		} catch (err) {
 			error = messageOf(err);
-		} finally {
-			working = null;
+			if (at.is === 'importing') at = { is: 'looked at', sent };
 		}
 	}
 
 	function back() {
 		if (sent) dropImport(ws, sent.id);
-		sent = null;
+		at = { is: 'choosing' };
 		update = false;
 		error = '';
 	}

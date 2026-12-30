@@ -108,35 +108,43 @@
 	}
 
 	// Dragging a note to a place in the left pane, with a mouse or a pen: a finger scrolls.
-	let drag = $state.raw<{ id: string; x: number; y: number; moved: boolean } | null>(null);
-	// A drag that ends over a note does not also open it.
-	let dragged = false;
+	type Drag =
+		| { is: 'none' }
+		/** Held down, and not moved far enough to be a drag. */
+		| { is: 'pressed'; id: string; x: number; y: number }
+		| { is: 'dragging' }
+		/** A click may follow one, and does not also open the note it ends over. */
+		| { is: 'let go' };
+	let drag: Drag = { is: 'none' };
 	function down(e: PointerEvent, id: string) {
-		dragged = false;
+		drag = { is: 'none' };
 		if (!carry || touch || e.button !== 0 || e.pointerType === 'touch') return;
-		drag = { id, x: e.clientX, y: e.clientY, moved: false };
+		drag = { is: 'pressed', id, x: e.clientX, y: e.clientY };
 		// From the start: a quick move is out of the list by the time it is first heard.
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 	}
 	function moveDrag(e: PointerEvent) {
-		if (!drag) return;
-		if (!drag.moved) {
+		if (drag.is === 'pressed') {
 			if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
 			const load = carry?.(drag.id);
-			if (!load) return void (drag = null);
-			drag = { ...drag, moved: true };
-			dragged = true;
+			if (!load) return void (drag = { is: 'none' });
+			drag = { is: 'dragging' };
 			carrying.lift(load);
 		}
+		if (drag.is !== 'dragging') return;
 		carrying.moved(e.clientX, e.clientY);
 	}
 	function up() {
-		if (drag?.moved) carrying.drop();
-		drag = null;
+		if (drag.is === 'dragging') carrying.drop();
+		letGo();
+	}
+	function letGo() {
+		if (drag.is === 'dragging') drag = { is: 'let go' };
+		else if (drag.is === 'pressed') drag = { is: 'none' };
 	}
 	function click(e: MouseEvent, id: string) {
-		if (dragged) {
-			dragged = false;
+		if (drag.is === 'let go') {
+			drag = { is: 'none' };
 			return e.preventDefault();
 		}
 		if (e.ctrlKey || e.metaKey || e.button !== 0) return;
@@ -185,7 +193,7 @@
 				onpointerdown={(e) => down(e, note.id)}
 				onpointermove={moveDrag}
 				onpointerup={up}
-				onpointercancel={() => (drag = null)}
+				onpointercancel={letGo}
 			>
 				<span
 					class="icon kind"

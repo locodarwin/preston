@@ -20,9 +20,11 @@
 
 	const phone = matchMedia('(max-width: 720px)').matches;
 	let paged = $state(!phone);
-	let ready = $state(false);
+	/** Its frame comes first; then the document is drawn in it, and again for another way to show it. */
+	let at = $state<'no frame yet' | 'drawing' | 'drawn'>('no frame yet');
+	const hasFrame = $derived(at !== 'no frame yet');
+	const isDrawn = $derived(at === 'drawn');
 	let frame = $state<HTMLIFrameElement>();
-	let loaded = $state(false);
 	let probe = $state<HTMLDivElement>();
 	let read: { src: string; bytes: Uint8Array } | null = null;
 
@@ -95,13 +97,13 @@ body.flowing td, body.flowing th { width: auto !important; overflow-wrap: anywhe
 	$effect(() => {
 		const from = src;
 		const pages = paged;
-		const doc = loaded ? frame?.contentDocument : null;
+		const doc = hasFrame ? frame?.contentDocument : null;
 		if (!frame || !doc || !probe) return;
 		const into = frame;
 		const look = probe;
 		const stop = new AbortController();
 		let letGo = () => {};
-		ready = false;
+		at = 'drawing';
 		void (async () => {
 			try {
 				if (read?.src !== from) read = { src: from, bytes: await readWord(from, stop.signal) };
@@ -120,7 +122,7 @@ body.flowing td, body.flowing th { width: auto !important; overflow-wrap: anywhe
 				own.textContent = `${appFonts()}\n${ownStyles(look)}`;
 				doc.querySelector('main')!.append(own);
 				fitPages(doc, into, pages);
-				ready = true;
+				at = 'drawn';
 			} catch (err) {
 				if (stop.signal.aborted) return;
 				doc.querySelector('main')?.replaceChildren();
@@ -150,7 +152,7 @@ body.flowing td, body.flowing th { width: auto !important; overflow-wrap: anywhe
 
 	// They fit anew as the view gets wider or narrower.
 	$effect(() => {
-		const doc = ready ? frame?.contentDocument : null;
+		const doc = isDrawn ? frame?.contentDocument : null;
 		if (!frame || !doc) return;
 		const into = frame;
 		const pages = paged;
@@ -169,7 +171,7 @@ body.flowing td, body.flowing th { width: auto !important; overflow-wrap: anywhe
 		if (!frame || !doc?.querySelector('main')) return;
 		forwardKeys(doc, frame);
 		goWithin(doc);
-		loaded = true;
+		if (!hasFrame) at = 'drawing';
 	}
 </script>
 
@@ -183,7 +185,7 @@ body.flowing td, body.flowing th { width: auto !important; overflow-wrap: anywhe
 			onclick={() => (paged = !paged)}>Page view</Button
 		>
 	</div>
-	{#if !ready}<p class="loading" role="status">Reading {name}…</p>{/if}
+	{#if !isDrawn}<p class="loading" role="status">Reading {name}…</p>{/if}
 	<div class="probe" bind:this={probe} aria-hidden="true"></div>
 	<iframe
 		class="body"

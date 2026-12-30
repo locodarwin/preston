@@ -37,12 +37,19 @@
 
 	let { ws, noteId, title, open = $bindable(), sample }: Props = $props();
 	let dialog = $state<HTMLDialogElement>();
-	let versions = $state.raw<Schemas['NoteVersion'][] | null>(null);
-	let error = $state('');
-	/** When the versions shown were kept on this device, where they are not the server's. */
-	let keptAt = $state<number | null>(null);
-	/** Whether that is for want of a connection, and not only of an answer so far. */
-	let away = $state(false);
+	type Versions = Schemas['NoteVersion'][];
+	let list = $state.raw<
+		| { is: 'loading' }
+		| { is: 'failed'; why: string }
+		/**
+		 * Those kept on this device then, and not the server's: for want of a connection where
+		 * it is away, or only of an answer so far.
+		 */
+		| { is: 'kept'; versions: Versions; at: number; away: boolean }
+		| { is: "the server's"; versions: Versions }
+	>({ is: 'loading' });
+	const versions = $derived('versions' in list ? list.versions : null);
+	const keptAt = $derived(list.is === 'kept' ? list.at : null);
 	/** How long the server is waited for before those are shown. */
 	const LATE = 2500;
 	/** Reads the note's text as this device has it, once that is loaded. */
@@ -68,30 +75,24 @@
 	$effect(() => {
 		if (!open) return;
 		const of = noteId;
-		versions = null;
-		error = '';
-		[keptAt, away] = [null, false];
+		list = sample ? { is: "the server's", versions: sample } : { is: 'loading' };
 		chosen = 0;
 		against = 'before';
 		naming = null;
-		if (sample) {
-			versions = sample;
-			return;
-		}
+		if (sample) return;
 		let gone = false;
+		// At once where there is known to be no connection.
+		let away = untrack(() => engine.state === 'offline') || navigator.onLine === false;
 		// What was typed a moment ago is part of it.
 		const showKept = async (): Promise<boolean> => {
 			const kept = await keptHistory(ws, of);
-			if (gone || versions || !kept) return false;
+			if (gone || 'versions' in list || !kept) return false;
 			({ textNow } = await import('./putBack'));
-			if (gone || versions) return false;
-			[versions, keptAt, error] = [kept.versions, kept.at, ''];
+			if (gone || 'versions' in list) return false;
+			list = { is: 'kept', versions: kept.versions, at: kept.at, away };
 			return true;
 		};
-		// At once where there is known to be no connection.
-		const off = untrack(() => engine.state === 'offline') || navigator.onLine === false;
-		away = off;
-		const late = setTimeout(() => void showKept(), off ? 0 : LATE);
+		const late = setTimeout(() => void showKept(), away ? 0 : LATE);
 		untrack(() => sendTyping(HISTORY_WAIT))
 			.then(fetched)
 			.then(
@@ -99,9 +100,10 @@
 				async (err) => {
 					if (gone) return;
 					away = err instanceof ApiError && err.code === 'network';
-					if (versions) return;
-					if ((away && (await showKept())) || gone) return;
-					error = away ? NOT_HERE : messageOf(err);
+					if (list.is === 'kept') list = { ...list, away };
+					if ('versions' in list) return;
+					if ((away && (await showKept())) || gone || 'versions' in list) return;
+					list = { is: 'failed', why: away ? NOT_HERE : messageOf(err) };
 				}
 			);
 		return () => {
@@ -114,7 +116,6 @@
 	/** Shows what the server has, and keeps the newest of it here. */
 	function arrived(v: Schemas['NoteVersion'][]) {
 		take(v, shown?.id);
-		[keptAt, error, away] = [null, '', false];
 		void keepHistory(ws, noteId, v);
 	}
 
@@ -128,15 +129,15 @@
 		const of = noteId;
 		void untrack(fetched).then(
 			(v) => {
-				if (open && of === noteId && (versions || error)) arrived(v);
+				if (open && of === noteId && list.is !== 'loading') arrived(v);
 			},
 			() => {} // those it has stay
 		);
 	});
 
-	/** Shows other versions than it did, with one of them chosen. */
+	/** Shows the server's versions, others than it did, with one of them chosen. */
 	function take(v: Schemas['NoteVersion'][], id: string | undefined) {
-		versions = v;
+		list = { is: "the server's", versions: v };
 		chosen = Math.max(
 			0,
 			bodies.findIndex((one) => one.id === id)
@@ -250,19 +251,19 @@
 			<Button size="sm" onclick={() => (naming = NOW)}>Name it as it is now…</Button>
 		{/if}
 	</div>
-	{#if keptAt}
+	{#if list.is === 'kept'}
 		<p class="hint" role="status">
-			{away ? 'No connection.' : 'The server has not answered yet.'}
+			{list.away ? 'No connection.' : 'The server has not answered yet.'}
 			{isCut ? 'These are the newest versions' : 'This is the history'} as of {moment(
-				new Date(keptAt)
+				new Date(list.at)
 			)}. {isCut ? 'Older and later ones need' : 'Later versions need'} a connection.
 		</p>
 	{/if}
 	{#if naming === NOW && mayName}
 		<NameForm onname={name} oncancel={() => (naming = null)} />
 	{/if}
-	{#if error}
-		<p class="hint" role="alert">{error}</p>
+	{#if list.is === 'failed'}
+		<p class="hint" role="alert">{list.why}</p>
 	{:else if !versions}
 		<p class="hint">Loading…</p>
 	{:else if !versions.length}

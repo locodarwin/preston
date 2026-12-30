@@ -50,13 +50,17 @@ class Uploads {
 	jobs = $state<UploadJob[]>([]);
 	/** The panel is folded away; it opens again with the next upload. */
 	hidden = $state(false);
-	question = $state<Question | null>(null);
+	/** The question that is asked, and what goes on once it is answered. */
+	#asked = $state.raw<(Question & { go: (a: Answer | 'cancel') => void }) | null>(null);
 	/** An answer that stands for the rest of the batch. */
 	#always: Answer | null = null;
 	#controllers = new Map<number, AbortController>();
-	#answer: ((a: Answer | 'cancel') => void) | null = null;
 	#running = 0;
 	#pulled = false;
+
+	get question(): Question | null {
+		return this.#asked;
+	}
 
 	/** The files still to go or going. */
 	get pending() {
@@ -108,17 +112,16 @@ class Uploads {
 	/** Answers the question shown: what to do with a file whose name is taken. */
 	answer(a: Answer | 'cancel', always = false) {
 		if (always && a !== 'cancel') this.#always = a;
-		const done = this.#answer;
-		this.#answer = null;
-		this.question = null;
-		done?.(a);
+		const asked = this.#asked;
+		this.#asked = null;
+		asked?.go(a);
 	}
 
 	/** Stops the batch: what waits is skipped, what is going is stopped. */
 	cancel() {
 		for (const j of this.jobs) if (j.state === 'waiting') this.#set(j, 'skipped', 'Canceled');
 		for (const c of this.#controllers.values()) c.abort();
-		if (this.#answer) this.answer('cancel');
+		if (this.#asked) this.answer('cancel');
 	}
 
 	/** Clears the finished ones from the panel. */
@@ -194,13 +197,10 @@ class Uploads {
 	async #ask(job: UploadJob, existing: StoredFile): Promise<Answer | 'cancel'> {
 		if (this.#always) return this.#always;
 		// One question at a time; the others wait their turn.
-		while (this.question) await new Promise((ok) => setTimeout(ok, 100));
+		while (this.#asked) await new Promise((ok) => setTimeout(ok, 100));
 		if (this.#always) return this.#always;
 		this.hidden = false;
-		return new Promise((ok) => {
-			this.#answer = ok;
-			this.question = { job, existing };
-		});
+		return new Promise((go) => (this.#asked = { job, existing, go }));
 	}
 
 	async #send(job: UploadJob) {

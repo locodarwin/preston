@@ -153,37 +153,46 @@
 
 	// Dragged with a pointer of our own rather than the browser's drag, which the page an editor
 	// is in may use for something else. A finger scrolls the list instead.
-	let dragging = $state<string | null>(null);
-	let over = $state<{ id: string; where: 'above' | 'below' | 'into' } | null>(null);
-	let start: { id: string; x: number; y: number } | null = null;
-	/** The click that ends a drag is none. */
-	let isDragEnd = false;
+	type Over = { id: string; where: 'above' | 'below' | 'into' };
+	type Drag =
+		| { is: 'none' }
+		/** Held down, and not moved far enough to be a drag. */
+		| { is: 'pressed'; id: string; x: number; y: number }
+		| { is: 'dragging'; id: string; over: Over | null }
+		/** The click that ends a drag is none. */
+		| { is: 'let go' };
+	let drag = $state.raw<Drag>({ is: 'none' });
+	const over = $derived(drag.is === 'dragging' ? drag.over : null);
 	function onpointerdown(e: PointerEvent, r: Row) {
-		isDragEnd = false;
+		drag = { is: 'none' };
 		if (e.button !== 0 || e.pointerType === 'touch' || board.readonly || r.of.locked) return;
 		if (naming === r.id || !(e.target as Element).closest('.name')) return;
-		start = { id: r.id, x: e.clientX, y: e.clientY };
+		drag = { is: 'pressed', id: r.id, x: e.clientX, y: e.clientY };
 	}
 	function onpointermove(e: PointerEvent) {
-		if (!start) return;
-		if (dragging === null && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 5) return;
-		dragging = start.id;
+		if (drag.is === 'pressed') {
+			if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
+			drag = { is: 'dragging', id: drag.id, over: null };
+		}
+		if (drag.is === 'dragging') drag = { ...drag, over: overAt(e, drag.id) };
+	}
+	function overAt(e: PointerEvent, dragged: string): Over | null {
 		const row = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-row]');
 		const r = row && list?.contains(row) ? rows.find((x) => x.id === row.dataset.row) : undefined;
-		if (!row || !r) return void (over = null);
+		if (!row || !r) return null;
 		const b = row.getBoundingClientRect();
 		const y = (e.clientY - b.top) / b.height;
-		const isLayer = rows.find((x) => x.id === dragging)?.layer;
-		if (r.layer && !isLayer) over = { id: r.id, where: 'into' };
-		else if (r.group && !isLayer && y > 0.3 && y < 0.7) over = { id: r.id, where: 'into' };
-		else over = { id: r.id, where: y < 0.5 ? 'above' : 'below' };
+		const isLayer = rows.find((x) => x.id === dragged)?.layer;
+		if (r.layer && !isLayer) return { id: r.id, where: 'into' };
+		if (r.group && !isLayer && y > 0.3 && y < 0.7) return { id: r.id, where: 'into' };
+		return { id: r.id, where: y < 0.5 ? 'above' : 'below' };
 	}
 	function onpointerup() {
-		if (dragging !== null) {
-			isDragEnd = true;
-			if (over) void board.drop(dragging, over.id, over.where);
-		}
-		start = dragging = over = null;
+		const d = drag;
+		if (d.is === 'pressed') drag = { is: 'none' };
+		if (d.is !== 'dragging') return;
+		drag = { is: 'let go' };
+		if (d.over) void board.drop(d.id, d.over.id, d.over.where);
 	}
 </script>
 
@@ -250,7 +259,7 @@
 						tabindex={stop}
 						aria-label={r.layer ? `${r.name}, a layer` : undefined}
 						aria-pressed={board.selection.has(r.id)}
-						onclick={(e) => !isDragEnd && pick(r, e.shiftKey || e.ctrlKey || e.metaKey)}
+						onclick={(e) => drag.is !== 'let go' && pick(r, e.shiftKey || e.ctrlKey || e.metaKey)}
 						ondblclick={() => !board.readonly && rename(r)}
 						onfocus={() => (at = r.id)}
 						onkeydown={(e) => onkeydown(e, r)}

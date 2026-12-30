@@ -48,9 +48,9 @@
 	let plain = $state<HTMLTextAreaElement>();
 	let title = $state('');
 	let editor = $state<ReturnType<typeof DocEditor>>();
-	/** Whether the editor shows, and whether it has taken the plain field's place. */
-	let drawn = $state(false);
-	let taken = $state(false);
+	/** What is written in: the plain field, then the editor beside it as it takes over, then only that. */
+	let field = $state<'plain' | 'both' | 'editor'>('plain');
+	const taken = $derived(field === 'editor');
 	let composing = false;
 	const loading = part(() => import('../doc/DocEditor.svelte'));
 
@@ -89,19 +89,19 @@
 
 	/** The editor has drawn: it goes on from the plain field, with no key between the two. */
 	function takeOver() {
-		if (taken || composing || !editor || !plain) return;
+		if (field !== 'plain' || composing || !editor || !plain) return;
 		session.typed(plain.value);
 		session.save();
 		editor.catchUp();
 		editor.adopt(session.plain.client, session.left());
 		const places = document.activeElement === plain ? plainPlaces(plain) : null;
 		const top = plain.scrollTop;
-		drawn = true;
+		field = 'both';
 		flushSync();
 		if (places) editor.focusAt(places);
 		const text = dialog?.querySelector('.doc-body');
 		if (text) text.scrollTop = top;
-		taken = true;
+		field = 'editor';
 	}
 
 	/** Saves all that is typed here, now. */
@@ -112,15 +112,15 @@
 		editor?.catchUp();
 	}
 
-	/** Whether it is to stay even with nothing in it: it is being opened in full. */
-	let kept = false;
-	let over = false;
+	/** It is written in, or being opened in full, where it stays even with nothing in it; then it is over. */
+	let life: 'going on' | 'to open in full' | 'over' = 'going on';
 	/** Closed, and nothing on its way: a note with nothing in it goes. */
 	function finish() {
-		if (over || open || arriving(id)) return;
-		over = true;
+		if (life === 'over' || open || arriving(id)) return;
+		const stays = life === 'to open in full';
+		life = 'over';
 		save();
-		if (!kept) session.letGoIfBlank(editor?.isBlank() ?? null);
+		if (!stays) session.letGoIfBlank(editor?.isBlank() ?? null);
 		onover();
 	}
 	// However it is closed: by its buttons, by Escape, or by the palette opening.
@@ -134,14 +134,14 @@
 		});
 	});
 	onDestroy(() => {
-		if (over) return;
+		if (life === 'over') return;
 		// Signed out, or the like: as a page that goes.
 		save();
 		onover();
 	});
 	// A page that goes for good while it is open, with nothing in it, leaves nothing either.
 	function leaving() {
-		if (over || arriving(id)) return;
+		if (life === 'over' || arriving(id)) return;
 		save();
 		session.letGoIfBlank(editor?.isBlank() ?? null);
 	}
@@ -158,7 +158,7 @@
 	async function full() {
 		save();
 		session.make();
-		kept = true;
+		life = 'to open in full';
 		const inTitle = document.activeElement === titleInput;
 		const at = taken ? (editor?.cursorAt() ?? undefined) : plain && plainPlaces(plain);
 		const nothing = !title.trim() && (editor?.isBlank() ?? !plain?.value.trim());
@@ -254,7 +254,7 @@
 				}}></textarea>
 		{/if}
 		{#await loading then { default: Editor }}
-			<div class="live" class:drawn inert={!drawn}>
+			<div class="live" class:drawn={field !== 'plain'} inert={field === 'plain'}>
 				<Editor
 					{ws}
 					noteId={id}
