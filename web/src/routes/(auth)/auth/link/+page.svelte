@@ -10,22 +10,28 @@
 	import { local } from '#lib/sync/db.js';
 
 	const token = page.url.searchParams.get('token') ?? '';
-	let error = $state('');
-	// Set when the link is for another account than the one signed in here,
-	// with how many of that account's changes this device has yet to send.
-	let switching = $state<{ from: string; to: string; unsent: number } | null>(null);
-	// Set when this browser did not ask for a link: someone may have sent
-	// it to sign the person in as themselves, or a mail scanner opened it.
-	let confirming = $state<string | null>(null);
-	// Set when this Preston requires a second step and none is set up yet: when
-	// the days to set one up end.
-	let due = $state<string | null>(null);
+	let at = $state.raw<
+		| { is: 'signing in' }
+		| { is: 'failed'; why: string }
+		/**
+		 * It is for another account than the one signed in here, which has so many
+		 * changes that this device has yet to send.
+		 */
+		| { is: 'switching'; from: string; to: string; unsent: number }
+		/**
+		 * This browser did not ask for a link: someone may have sent it to sign the
+		 * person in as themselves, or a mail scanner opened it.
+		 */
+		| { is: 'confirming'; email: string }
+		/** They are in. This Preston requires a second step, and the days to set one up end then. */
+		| { is: 'second step due'; by: string }
+	>({ is: 'signing in' });
+	const failed = (err: unknown) => (at = { is: 'failed', why: messageOf(err) });
 	const focusNow = (el: HTMLElement) => el.focus();
 
 	async function signIn() {
 		const was = session.user?.id;
-		switching = null;
-		confirming = null;
+		at = { is: 'signing in' };
 		try {
 			// A copy here from before the device knew whose it was is the
 			// account signed in now's.
@@ -48,13 +54,13 @@
 			// counted here, at each sign-in by email link, until there is one.
 			const step = await call(api.GET('/me/second-step')).catch(() => null);
 			if (step?.dueAt && !step.pastDue) {
-				due = step.dueAt;
+				at = { is: 'second step due', by: step.dueAt };
 				return;
 			}
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- takeNext gives a checked same-site path
 			await goto(takeNext(), { replaceState: true });
 		} catch (err) {
-			error = messageOf(err);
+			failed(err);
 		}
 	}
 
@@ -86,55 +92,55 @@
 				const asked = tookAskedLink();
 				if (!signedIn && !asked) {
 					const { email } = await call(api.POST('/auth/magic-link/peek', { body: { token } }));
-					confirming = email;
+					at = { is: 'confirming', email };
 					return;
 				}
 				if (signedIn) {
 					const { email } = await call(api.POST('/auth/magic-link/peek', { body: { token } }));
 					if (email !== signedIn) {
 						const unsent = await local.outbox.count().catch(() => 0);
-						switching = { from: signedIn, to: email, unsent };
+						at = { is: 'switching', from: signedIn, to: email, unsent };
 						return;
 					}
 				}
 				await signIn();
 			})
-			.catch((err) => (error = messageOf(err)));
+			.catch(failed);
 	});
 </script>
 
 <svelte:head><title>Signing in · Preston</title></svelte:head>
 
 <div class="stack">
-	{#if error}
+	{#if at.is === 'failed'}
 		<h1>That link did not work</h1>
-		<p class="error" role="alert">{error}</p>
+		<p class="error" role="alert">{at.why}</p>
 		<a class="link" href={resolve('/(auth)/login')}>Back to sign in</a>
-	{:else if switching}
+	{:else if at.is === 'switching'}
 		<h1>Switch accounts?</h1>
 		<p class="lead">
-			This link signs in to <strong>{switching.to}</strong>. This browser is signed in to
-			<strong>{switching.from}</strong>.
+			This link signs in to <strong>{at.to}</strong>. This browser is signed in to
+			<strong>{at.from}</strong>.
 		</p>
 		<p>
-			Switching removes the notebooks of {switching.from} from this device, as signing out does.
-			{#if switching.unsent}{waits(switching.unsent)}{/if}
+			Switching removes the notebooks of {at.from} from this device, as signing out does.
+			{#if at.unsent}{waits(at.unsent)}{/if}
 		</p>
-		<Button variant="primary" onclick={signIn}>Sign in to {switching.to}</Button>
-		<a class="link" href={resolve('/(app)')}>Stay signed in to {switching.from}</a>
-	{:else if confirming}
+		<Button variant="primary" onclick={signIn}>Sign in to {at.to}</Button>
+		<a class="link" href={resolve('/(app)')}>Stay signed in to {at.from}</a>
+	{:else if at.is === 'confirming'}
 		<h1>Sign in to Preston?</h1>
-		<p class="lead">This link signs in to <strong>{confirming}</strong>.</p>
-		<Button variant="primary" onclick={signIn}>Sign in to {confirming}</Button>
-	{:else if due}
+		<p class="lead">This link signs in to <strong>{at.email}</strong>.</p>
+		<Button variant="primary" onclick={signIn}>Sign in to {at.email}</Button>
+	{:else if at.is === 'second step due'}
 		<h1 tabindex="-1" {@attach focusNow}>Set up a second step</h1>
 		<p>
 			This Preston asks for a second step after the email link: a code from an authenticator app, a
 			security key or a passkey.
 		</p>
 		<p class="due">
-			{daysLeft(due) === 1 ? '1 day' : `${daysLeft(due)} days`} left to set one up. After that you can't
-			sign in by email link without one.
+			{daysLeft(at.by) === 1 ? '1 day' : `${daysLeft(at.by)} days`} left to set one up. After that you
+			can't sign in by email link without one.
 		</p>
 		<Button variant="primary" onclick={setUpNow}>Set one up now</Button>
 		<Button onclick={later}>Later</Button>

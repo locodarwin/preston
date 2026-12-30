@@ -5,6 +5,7 @@
 	import { announce } from '#lib/announce.svelte.js';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import { api, ApiError, call, messageOf, type Schemas } from '#lib/api/client.js';
+	import { Doing } from '#lib/doing.svelte.js';
 	import { browserSupportsWebAuthn, registerPasskey } from '#lib/api/passkeys.js';
 	import Button from '#lib/components/Button.svelte';
 	import TextInput from '#lib/components/TextInput.svelte';
@@ -12,17 +13,24 @@
 	import { session } from '#lib/session.svelte.js';
 
 	const token = page.url.searchParams.get('token') ?? '';
-	let preview = $state<Schemas['InvitePreview'] | null>(null);
+	type Invite = Schemas['InvitePreview'];
+	let at = $state.raw<
+		| { is: 'loading' }
+		/** It can't be read: too old, taken back, or used. */
+		| { is: 'unusable'; why: string }
+		| { is: 'asked'; to: Invite }
+		/** They are in, and have to sign in: with the organization's button only, where there is one. */
+		| { is: 'in, signed out'; to: Invite; orgButton: string }
+		/** They are in, with a new account, and have yet to choose how they sign in next time. */
+		| { is: 'in, new'; to: Invite }
+	>({ is: 'loading' });
+	const preview = $derived('to' in at ? at.to : null);
 	let name = $state('');
-	let error = $state('');
-	let busy = $state(false);
-	let joinedNeedsSignIn = $state(false);
-	/** The organization's button, when the new account signs in with it only. */
-	let orgButton = $state('');
-	/** They are in, with a new account, and have yet to choose how they sign in next time. */
-	let isNew = $state(false);
+	const doing = new Doing();
 	/** The address has an account, which has to be signed in to first. */
-	let hasAccount = $state(false);
+	const hasAccount = $derived(
+		doing.cause instanceof ApiError && doing.cause.code === 'sign_in_first'
+	);
 	const canPasskey = $derived(session.passkeys && browserSupportsWebAuthn());
 	/** What it is to: all that someone invited to a subnotebook is told. */
 	const place = $derived(preview?.subnotebookName ?? preview?.notebookName ?? '');
@@ -50,32 +58,24 @@
 			.load()
 			.then(() => (session.user ? session.loadNotebooks().catch(() => {}) : undefined));
 		Promise.all([signedIn, call(api.POST('/invites/preview', { body: { token } }))])
-			.then(([, p]) => (preview = p))
-			.catch((err) => (error = messageOf(err)));
+			.then(([, to]) => (at = { is: 'asked', to }))
+			.catch((err) => (at = { is: 'unusable', why: messageOf(err) }));
 	});
 
 	async function accept(e?: SubmitEvent) {
 		e?.preventDefault();
-		error = '';
-		busy = true;
-		try {
+		if (at.is !== 'asked') return;
+		const { to } = at;
+		await doing.run(async () => {
 			const result = await call(
 				api.POST('/invites/accept', { body: { token, name: name || undefined } })
 			);
 			session.select(result.notebookId);
 			// No email link will bring them back in, so this is the time for a passkey.
-			if (result.signedIn && !me && session.noEmail) isNew = true;
+			if (result.signedIn && !me && session.noEmail) at = { is: 'in, new', to };
 			else if (result.signedIn) await goto(resolve('/(app)'), { replaceState: true });
-			else {
-				orgButton = result.organizationButton ?? '';
-				joinedNeedsSignIn = true;
-			}
-		} catch (err) {
-			hasAccount = err instanceof ApiError && err.code === 'sign_in_first';
-			error = messageOf(err);
-		} finally {
-			busy = false;
-		}
+			else at = { is: 'in, signed out', to, orgButton: result.organizationButton ?? '' };
+		});
 	}
 
 	async function open() {
@@ -89,18 +89,11 @@
 		await goto(`${resolve('/(app)/settings/security')}?add=app`, { replaceState: true });
 	}
 
-	async function addPasskey() {
-		error = '';
-		busy = true;
-		try {
+	const addPasskey = () =>
+		doing.run(async () => {
 			await registerPasskey(deviceName(navigator.userAgent));
 			await open();
-		} catch (err) {
-			error = messageOf(err);
-		} finally {
-			busy = false;
-		}
-	}
+		});
 
 	// Signing out here deletes what this device holds, as signing out does
 	// anywhere. Edits not sent yet exist nowhere else, and Preston isn't running
@@ -108,28 +101,25 @@
 	// Preston first rather than losing them.
 	async function signOutToJoin() {
 		if (!preview) return;
-		error = '';
-		busy = true;
-		try {
+		const { email } = preview;
+		await doing.run(async () => {
 			const { signOutHere, waitingHere, whatWaits } = await import('#lib/signout.js');
 			const waits = await waitingHere();
 			if (waits.ids.size) {
-				error = `This device has ${whatWaits(waits)}, which signing out would delete. Open Preston so ${waits.ids.size === 1 ? 'it goes' : 'they go'}, then come back to this link.`;
+				doing.fail(
+					`This device has ${whatWaits(waits)}, which signing out would delete. Open Preston so ${waits.ids.size === 1 ? 'it goes' : 'they go'}, then come back to this link.`
+				);
 				return;
 			}
 			await signOutHere();
-			announce(`Signed out. Join as ${preview.email}.`);
-		} catch (err) {
-			error = messageOf(err);
-		} finally {
-			busy = false;
-		}
+			announce(`Signed out. Join as ${email}.`);
+		});
 	}
 </script>
 
 <svelte:head><title>Invitation · Preston</title></svelte:head>
 
-{#if isNew}
+{#if at.is === 'in, new'}
 	<div class="stack">
 		<h1 tabindex="-1" {@attach focusNow}>You're in</h1>
 		{#if canPasskey}
@@ -137,7 +127,7 @@
 				Add a passkey now: it signs you in with your fingerprint, face or screen lock. This Preston
 				sends no email, so without one you can't sign in again by yourself.
 			</p>
-			<Button variant="primary" onclick={addPasskey} disabled={busy}>
+			<Button variant="primary" onclick={addPasskey} disabled={doing.busy}>
 				<KeyRound size={16} />Add a passkey
 			</Button>
 		{:else}
@@ -150,17 +140,17 @@
 		<Button title="Do it later, in Settings, Security" variant="ghost" onclick={open}>
 			Skip for now
 		</Button>
-		{#if error}<p class="error" role="alert">{error}</p>{/if}
+		{#if doing.error}<p class="error" role="alert">{doing.error}</p>{/if}
 	</div>
-{:else if joinedNeedsSignIn}
+{:else if at.is === 'in, signed out'}
 	<div class="stack">
 		<h1 tabindex="-1" {@attach focusNow}>You're in</h1>
-		{#if orgButton}
+		{#if at.orgButton}
 			<p class="lead">
 				You joined {place}. Addresses at your organization sign in with it: choose
-				{orgButton} on the sign-in page to get started.
+				{at.orgButton} on the sign-in page to get started.
 			</p>
-			<a class="link" href={resolve('/(auth)/login')}>{orgButton}</a>
+			<a class="link" href={resolve('/(auth)/login')}>{at.orgButton}</a>
 		{:else}
 			<p class="lead">
 				You joined {place}. Sign in as {preview?.email} to get started.
@@ -188,7 +178,9 @@
 					it as {preview.email}, sign out first.
 				</p>
 				<div class="row">
-					<Button variant="primary" disabled={busy} onclick={signOutToJoin}>Sign out first</Button>
+					<Button variant="primary" disabled={doing.busy} onclick={signOutToJoin}
+						>Sign out first</Button
+					>
 					<Button onclick={open}>Open {preview.notebookName}</Button>
 				</div>
 			{/if}
@@ -202,9 +194,11 @@
 				out first{onlyThem ? '' : `, or join as ${me.name}`}.
 			</p>
 			<div class="row">
-				<Button variant="primary" disabled={busy} onclick={signOutToJoin}>Sign out first</Button>
+				<Button variant="primary" disabled={doing.busy} onclick={signOutToJoin}
+					>Sign out first</Button
+				>
 				{#if !onlyThem}
-					<Button disabled={busy} onclick={() => accept()}>Join as {me.name}</Button>
+					<Button disabled={doing.busy} onclick={() => accept()}>Join as {me.name}</Button>
 				{/if}
 			</div>
 		</div>
@@ -220,10 +214,10 @@
 					placeholder="If you are new to Preston"
 				/>
 			{/if}
-			<Button type="submit" variant="primary" disabled={busy}>Join {place}</Button>
+			<Button type="submit" variant="primary" disabled={doing.busy}>Join {place}</Button>
 		</form>
 	{/if}
-	{#if error}<p class="error" role="alert">{error}</p>{/if}
+	{#if doing.error}<p class="error" role="alert">{doing.error}</p>{/if}
 	{#if hasAccount}
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved -->
 		<a
@@ -234,10 +228,10 @@
 		>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{/if}
-{:else if error}
+{:else if at.is === 'unusable'}
 	<div class="stack">
 		<h1>This invitation can't be used</h1>
-		<p class="error" role="alert">{error}</p>
+		<p class="error" role="alert">{at.why}</p>
 	</div>
 {:else}
 	<h1>Loading invitation…</h1>

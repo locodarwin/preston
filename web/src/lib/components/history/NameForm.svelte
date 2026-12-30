@@ -1,7 +1,7 @@
 <script lang="ts">
 	// What to call a version of a note, or the note as it is now, in its history.
 	import { untrack } from 'svelte';
-	import { messageOf } from '../../api/client';
+	import { Doing } from '../../doing.svelte';
 	import Button from '../Button.svelte';
 	import { LONGEST_NAME } from './name';
 
@@ -15,20 +15,9 @@
 	let { name = '', onname, oncancel }: Props = $props();
 	const uid = $props.id();
 	let value = $state(untrack(() => name));
-	let busy = $state(false);
-	let error = $state('');
+	const doing = new Doing();
 
-	async function save(to: string) {
-		if (busy) return;
-		busy = true;
-		error = '';
-		try {
-			await onname(to);
-		} catch (err) {
-			error = messageOf(err);
-		}
-		busy = false;
-	}
+	const save = (to: string) => doing.run(() => onname(to));
 	function submit(e: SubmitEvent) {
 		e.preventDefault();
 		const to = value.trim();
@@ -53,18 +42,20 @@
 		maxlength={LONGEST_NAME}
 		placeholder="Before the rewrite"
 		autocomplete="off"
-		aria-describedby={error ? `${uid}-error` : undefined}
+		aria-describedby={doing.error ? `${uid}-error` : undefined}
 		onkeydown={keys}
 		{@attach focus}
 	/>
 	<div class="do">
-		<Button size="sm" variant="primary" type="submit" disabled={busy || !value.trim()}>Save</Button>
+		<Button size="sm" variant="primary" type="submit" disabled={doing.busy || !value.trim()}
+			>Save</Button
+		>
 		<Button size="sm" onclick={oncancel}>Cancel</Button>
 		{#if name}
-			<Button size="sm" disabled={busy} onclick={() => void save('')}>Remove the name</Button>
+			<Button size="sm" disabled={doing.busy} onclick={() => void save('')}>Remove the name</Button>
 		{/if}
 	</div>
-	{#if error}<p id="{uid}-error" role="alert">{error}</p>{/if}
+	{#if doing.error}<p id="{uid}-error" role="alert">{doing.error}</p>{/if}
 </form>
 
 <style>

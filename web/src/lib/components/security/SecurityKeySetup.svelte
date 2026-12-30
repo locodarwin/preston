@@ -1,7 +1,8 @@
 <script lang="ts">
 	// Adding a security key: a name, then the key touched at the browser's
 	// prompt. Loaded only when chosen.
-	import { messageOf, type Schemas } from '../../api/client';
+	import { type Schemas } from '../../api/client';
+	import { Doing } from '../../doing.svelte';
 	import { registerSecurityKey } from '../../api/passkeys';
 	import Button from '../Button.svelte';
 	import Modal from '../files/Modal.svelte';
@@ -17,22 +18,17 @@
 
 	let { onfail, onadded, oncancel }: Props = $props();
 	let name = $state('');
-	let error = $state('');
-	let busy = $state(false);
+	const doing = new Doing();
 
-	async function add() {
-		if (busy) return;
-		error = '';
-		busy = true;
-		try {
-			onadded(await registerSecurityKey(name));
-		} catch (err) {
-			if (err instanceof Error && 'code' in err && err.code === 'sign_in_again') onfail(err);
-			else error = messageOf(err);
-		} finally {
-			busy = false;
-		}
-	}
+	const add = () =>
+		doing.run(async () => {
+			try {
+				onadded(await registerSecurityKey(name));
+			} catch (err) {
+				if (err instanceof Error && 'code' in err && err.code === 'sign_in_again') onfail(err);
+				else throw err;
+			}
+		});
 </script>
 
 <Modal title="Add a security key" onclose={oncancel} onsubmit={add}>
@@ -51,10 +47,10 @@
 		maxlength={60}
 		bind:value={name}
 	/>
-	{#if error}<p class="error" role="alert">{error}</p>{/if}
+	{#if doing.error}<p class="error" role="alert">{doing.error}</p>{/if}
 	{#snippet foot()}
 		<Button onclick={oncancel}>Cancel</Button>
-		<Button type="submit" variant="primary" disabled={busy}>Add</Button>
+		<Button type="submit" variant="primary" disabled={doing.busy}>Add</Button>
 	{/snippet}
 </Modal>
 

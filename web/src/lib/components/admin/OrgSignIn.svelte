@@ -10,7 +10,8 @@
 	// it was saved with.
 	import Copy from '@lucide/svelte/icons/copy';
 	import { announce } from '../../announce.svelte';
-	import { api, ApiError, call, messageOf, type Schemas } from '../../api/client';
+	import { api, ApiError, call, type Schemas } from '../../api/client';
+	import { Doing } from '../../doing.svelte';
 	import { copyText } from '../../clipboard';
 	import { showFailure } from '../../signInAgain';
 	import { toasts } from '../../toasts.svelte';
@@ -45,8 +46,7 @@
 	let clientId = $state('');
 	let secret = $state('');
 	let domain = $state('');
-	let busy = $state(false);
-	let error = $state('');
+	const doing = new Doing();
 	let status = $state('');
 	/** The try's address, when the browser kept its new tab from opening. */
 	let tryAt = $state('');
@@ -66,7 +66,7 @@
 
 	/** Says a failure; one asking for a recent sign-in offers it too. */
 	function failed(err: unknown) {
-		error = messageOf(err);
+		doing.fail(err);
 		if (err instanceof ApiError && err.code === 'sign_in_again') showFailure(err);
 	}
 
@@ -84,7 +84,7 @@
 	$effect(() => {
 		void call(api.GET('/admin/sign-in/organization'))
 			.then(fill)
-			.catch((err) => (error = messageOf(err)));
+			.catch((err) => doing.fail(err));
 	});
 
 	/** A new provider brings its own button words, unless they were changed. */
@@ -117,59 +117,51 @@
 	// the provider once the server has made the try. It must not reach back
 	// into this page: it is the provider's for a while.
 	async function tryIt() {
-		error = '';
+		if (doing.busy) return;
 		status = '';
 		tryAt = '';
 		const tab = window.open('', '_blank');
-		busy = true;
-		try {
-			const { url } = await call(api.POST('/admin/sign-in/organization/try', { body: settings() }));
-			if (tab && !tab.closed) {
-				tab.opener = null;
-				tab.location.href = url;
-				status = 'Trying in a new tab. Once it says it worked, come back here and save.';
-			} else {
-				tryAt = url;
-				status = 'Your browser kept the new tab from opening. Open the try from the link below.';
+		await doing.run(async () => {
+			try {
+				const { url } = await call(
+					api.POST('/admin/sign-in/organization/try', { body: settings() })
+				);
+				if (tab && !tab.closed) {
+					tab.opener = null;
+					tab.location.href = url;
+					status = 'Trying in a new tab. Once it says it worked, come back here and save.';
+				} else {
+					tryAt = url;
+					status = 'Your browser kept the new tab from opening. Open the try from the link below.';
+				}
+				announce(status);
+			} catch (err) {
+				tab?.close();
+				failed(err);
 			}
-			announce(status);
-		} catch (err) {
-			tab?.close();
-			failed(err);
-		} finally {
-			busy = false;
-		}
+		});
 	}
 
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
-		error = '';
 		status = '';
-		busy = true;
-		try {
-			fill(await call(api.PUT('/admin/sign-in/organization', { body: settings() })));
-			toasts.show(`Signing in with ${named(provider)} is on`);
-		} catch (err) {
-			failed(err);
-			if (err instanceof ApiError && err.code === 'try_first') announce(error);
-		} finally {
-			busy = false;
-		}
+		await doing.run(async () => {
+			try {
+				fill(await call(api.PUT('/admin/sign-in/organization', { body: settings() })));
+				toasts.show(`Signing in with ${named(provider)} is on`);
+			} catch (err) {
+				failed(err);
+				if (err instanceof ApiError && err.code === 'try_first') announce(doing.error);
+			}
+		});
 	}
 
-	async function turnOff() {
-		error = '';
-		busy = true;
-		try {
+	const turnOff = () =>
+		doing.run(async () => {
 			await call(api.POST('/admin/sign-in/organization/off'));
 			fill(await call(api.GET('/admin/sign-in/organization')));
 			toasts.show('Signing in with your organization is off');
-		} catch (err) {
-			error = messageOf(err);
-		} finally {
-			busy = false;
-		}
-	}
+		});
 </script>
 
 <section aria-labelledby="{id}-title">
@@ -287,14 +279,14 @@
 				link. Separate more than one domain with commas.
 			</p>
 
-			{#if error}<p class="problem" role="alert">{error}</p>{/if}
+			{#if doing.error}<p class="problem" role="alert">{doing.error}</p>{/if}
 			<div class="actions">
 				{#if saved.on}
-					<Button variant="danger" disabled={busy} onclick={turnOff}>Turn off</Button>
+					<Button variant="danger" disabled={doing.busy} onclick={turnOff}>Turn off</Button>
 				{/if}
 				<span class="gap"></span>
-				<Button disabled={busy} onclick={tryIt}>Try signing in</Button>
-				<Button type="submit" variant="primary" disabled={busy}>Save</Button>
+				<Button disabled={doing.busy} onclick={tryIt}>Try signing in</Button>
+				<Button type="submit" variant="primary" disabled={doing.busy}>Save</Button>
 			</div>
 			<p class="hint">
 				Try signing in runs the whole sign-in in a new tab without saving, so a mistake can't lock
@@ -311,10 +303,10 @@
 			{/if}
 			<p class="status" role="status">{status}</p>
 		</form>
-	{:else if !error}
+	{:else if !doing.error}
 		<p class="hint">Loading…</p>
 	{:else}
-		<p class="problem" role="alert">{error}</p>
+		<p class="problem" role="alert">{doing.error}</p>
 	{/if}
 </section>
 

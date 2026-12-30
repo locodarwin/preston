@@ -5,7 +5,7 @@
 	// pixels. Loaded only when a picture is chosen (ProfilePicture).
 	import { onMount, tick } from 'svelte';
 	import { announce } from '../announce.svelte';
-	import { messageOf } from '../api/client';
+	import { Doing } from '../doing.svelte';
 	import {
 		clampPan,
 		coverScale,
@@ -46,8 +46,7 @@
 	let width = $state(0);
 	let bitmap = $state.raw<ImageBitmap | null>(null);
 	let view = $state<View>({ scale: 1, x: 0, y: 0 });
-	let saving = $state(false);
-	let error = $state('');
+	const doing = new Doing();
 
 	const img = $derived(bitmap ? { w: bitmap.width, h: bitmap.height } : null);
 	const cover = $derived(img ? coverScale(img.w, img.h, STAGE) : 1);
@@ -221,19 +220,13 @@
 		ctx.drawImage(bitmap, r.sx, r.sy, r.side, r.side, 0, 0, side, side);
 		const png = await new Promise<Blob | null>((done) => out.toBlob(done, 'image/png'));
 		if (!png) {
-			error = "Preston can't read that picture here. Try a JPEG or PNG.";
+			doing.fail("Preston can't read that picture here. Try a JPEG or PNG.");
 			return;
 		}
-		saving = true;
-		error = '';
-		try {
+		await doing.run(async () => {
 			await onsave(png);
 			dialog?.close();
-		} catch (err) {
-			error = messageOf(err);
-		} finally {
-			saving = false;
-		}
+		});
 	}
 </script>
 
@@ -243,7 +236,7 @@
 	aria-labelledby="crop-title"
 	oncancel={(e) => {
 		// Once sent, the picture is on its way: the dialog waits for it.
-		if (saving) e.preventDefault();
+		if (doing.busy) e.preventDefault();
 	}}
 	onclose={() => onclose()}
 >
@@ -284,11 +277,11 @@
 			oninput={slide}
 		/>
 	</label>
-	{#if error}<p class="error" role="alert">{error}</p>{/if}
+	{#if doing.error}<p class="error" role="alert">{doing.error}</p>{/if}
 	<div class="actions">
-		<Button variant="ghost" disabled={saving} onclick={() => dialog?.close()}>Cancel</Button>
-		<Button variant="primary" disabled={saving || !bitmap} onclick={() => void save()}>
-			{saving ? 'Saving…' : 'Save'}
+		<Button variant="ghost" disabled={doing.busy} onclick={() => dialog?.close()}>Cancel</Button>
+		<Button variant="primary" disabled={doing.busy || !bitmap} onclick={() => void save()}>
+			{doing.busy ? 'Saving…' : 'Save'}
 		</Button>
 	</div>
 	{#if bitmap}<Announcer inDialog />{/if}

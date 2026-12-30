@@ -1,7 +1,8 @@
 <script lang="ts">
 	// Adding an authenticator app: the key as a QR code and as text, then a
 	// code from the app to show it works. Loaded only when chosen.
-	import { api, call, messageOf, type Schemas } from '../../api/client';
+	import { api, call, type Schemas } from '../../api/client';
+	import { Doing } from '../../doing.svelte';
 	import Button from '../Button.svelte';
 	import Modal from '../files/Modal.svelte';
 	import TextInput from '../TextInput.svelte';
@@ -19,8 +20,7 @@
 	let setup = $state<Schemas['AuthenticatorSetup'] | null>(null);
 	let code = $state('');
 	let name = $state('');
-	let error = $state('');
-	let busy = $state(false);
+	const doing = new Doing();
 
 	$effect(() => {
 		call(api.POST('/me/second-step/apps')).then(
@@ -30,22 +30,18 @@
 	});
 
 	async function turnOn() {
-		if (!setup || busy) return;
-		error = '';
-		busy = true;
-		try {
-			const added = await call(
-				api.POST('/me/second-step/apps/{setupId}', {
-					params: { path: { setupId: setup.setupId } },
-					body: { code, name }
-				})
-			);
-			onadded(added);
-		} catch (err) {
-			error = messageOf(err);
-		} finally {
-			busy = false;
-		}
+		if (!setup) return;
+		const { setupId } = setup;
+		await doing.run(async () =>
+			onadded(
+				await call(
+					api.POST('/me/second-step/apps/{setupId}', {
+						params: { path: { setupId } },
+						body: { code, name }
+					})
+				)
+			)
+		);
 	}
 </script>
 
@@ -88,11 +84,11 @@
 					bind:value={name}
 				/>
 			</div>
-			{#if error}<p class="error" role="alert">{error}</p>{/if}
+			{#if doing.error}<p class="error" role="alert">{doing.error}</p>{/if}
 		</div>
 		{#snippet foot()}
 			<Button onclick={oncancel}>Cancel</Button>
-			<Button type="submit" variant="primary" disabled={busy}>Turn it on</Button>
+			<Button type="submit" variant="primary" disabled={doing.busy}>Turn it on</Button>
 		{/snippet}
 	</Modal>
 {/if}

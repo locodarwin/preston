@@ -3,7 +3,8 @@
 	// and key. The key is never sent back here.
 	import { resolve } from '$app/paths';
 	import { announce } from '../../announce.svelte';
-	import { api, ApiError, call, messageOf, type Schemas } from '../../api/client';
+	import { api, ApiError, call, type Schemas } from '../../api/client';
+	import { Doing } from '../../doing.svelte';
 	import { showFailure } from '../../signInAgain';
 	import { toasts } from '../../toasts.svelte';
 	import { uuid } from '../../uuid';
@@ -14,8 +15,7 @@
 	let saved = $state<Schemas['AskingModelState'] | null>(null);
 	let typed = $state({ address: '', model: '', key: '' });
 	let tried = $state<Schemas['AskingTried'] | null>(null);
-	let busy = $state<'' | 'try' | 'save'>('');
-	let error = $state('');
+	const doing = new Doing();
 
 	function fill(s: Schemas['AskingModelState']) {
 		saved = s;
@@ -24,21 +24,14 @@
 	$effect(() => {
 		void call(api.GET('/admin/asking'))
 			.then(fill)
-			.catch((err) => (error = messageOf(err)));
+			.catch((err) => doing.fail(err));
 	});
 
 	async function work(what: 'try' | 'save', run: () => Promise<void>) {
-		error = '';
 		tried = null;
-		busy = what;
-		try {
-			await run();
-		} catch (err) {
-			error = messageOf(err);
-			if (err instanceof ApiError && err.code === 'sign_in_again') showFailure(err);
-		} finally {
-			busy = '';
-		}
+		await doing.run(run, what);
+		const { cause } = doing;
+		if (cause instanceof ApiError && cause.code === 'sign_in_again') showFailure(cause);
 	}
 	const tryIt = () =>
 		work('try', async () => {
@@ -108,16 +101,16 @@
 					</p>
 				{/if}
 			</fieldset>
-			{#if error}<p class="problem" role="alert">{error}</p>{/if}
+			{#if doing.error}<p class="problem" role="alert">{doing.error}</p>{/if}
 			<div class="actions">
-				<Button disabled={!!busy || !isSet} onclick={tryIt}
-					>{busy === 'try' ? 'Trying…' : 'Try it'}</Button
+				<Button disabled={doing.busy || !isSet} onclick={tryIt}
+					>{doing.on === 'try' ? 'Trying…' : 'Try it'}</Button
 				>
-				<Button type="submit" variant="primary" disabled={!!busy}>Save</Button>
+				<Button type="submit" variant="primary" disabled={doing.busy}>Save</Button>
 			</div>
 		</form>
-	{:else if error}
-		<p class="problem" role="alert">{error}</p>
+	{:else if doing.error}
+		<p class="problem" role="alert">{doing.error}</p>
 	{:else}
 		<p class="hint">Loading…</p>
 	{/if}
