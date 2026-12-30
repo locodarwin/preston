@@ -18,6 +18,10 @@ const (
 	// smallWrite is what may still be written while the disk is low: an
 	// edit, a deletion to make room; never a document written whole.
 	smallWrite = 64 << 10
+	// pushBudget is how many seconds of work one person's pushes may take: this much at
+	// once, then this much an hour. A small edit of a very heavy note takes long, and the
+	// bytes don't show it. Nobody's own writing comes near it.
+	pushBudget = 20 * 60
 )
 
 const lowDiskMessage = "The server is almost out of disk space, so it is taking only small changes now. Tell whoever runs it."
@@ -44,6 +48,16 @@ func (h *handlers) spend(w http.ResponseWriter, r *http.Request, userID string, 
 		return false
 	}
 	return true
+}
+
+// spendCopy is spend for what some notes hold, which a copy or a merge writes again.
+func (h *handlers) spendCopy(w http.ResponseWriter, r *http.Request, userID, notebookID string, noteIDs []string, under bool) bool {
+	n, err := h.sync.SizeOf(r.Context(), userID, notebookID, noteIDs, under)
+	if err != nil {
+		h.fail(w, r, err)
+		return false
+	}
+	return h.spend(w, r, userID, n)
 }
 
 // opsSize is what a push asks to write, roughly as it was sent.

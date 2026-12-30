@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -44,11 +45,17 @@ func (t TextEdit) edited(body string) (string, error) {
 	if t.Append != "" {
 		return "", fieldError("append", "Add to the text or replace a part of it, one at a time.")
 	}
-	switch n := strings.Count(body, t.Find); {
+	n := strings.Count(body, t.Find)
+	switch {
 	case n == 0:
 		return "", &apperr.Error{Kind: apperr.Conflict, Field: "find", Code: "text_not_found", Message: "The note's text has no such words now. Read it again: they must be exactly as they are there."}
 	case n > 1 && !t.All:
 		return "", &apperr.Error{Kind: apperr.Conflict, Field: "find", Code: "text_not_unique", Message: "The note's text has those words in more than one place. Give more of what is around them, or replace all."}
+	}
+	// Counted first: a short text in many places can become far more than the server holds.
+	most := entities["note"].field("body").max
+	if utf8.RuneCountInString(body)+n*(utf8.RuneCountInString(t.Replace)-utf8.RuneCountInString(t.Find)) > most {
+		return "", fieldError("replace", "The note's text would be longer than %d characters.", most)
 	}
 	return strings.ReplaceAll(body, t.Find, t.Replace), nil
 }

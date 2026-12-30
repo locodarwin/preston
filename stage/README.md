@@ -16,7 +16,8 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 
 ## What to keep in mind for now
 
-- **New in this build: voice notes and uploads.** When the device has no room left, every recording says so and ends, not only the first. Signing out while the browser asks for the microphone ends the recording. A voice note that can't be loaded waits for Try again, and a sound the browser can't play has Download. Stopping uploads while they ask about a name that is taken stops them all. Everything else should look and work as before: the code behind sync, sign-in, dialogs and dragging was put in better order, so tell if anything behaves differently.
+- **New in this build: safer in many small ways,** after a security review. Nothing should look or work differently. What you may notice: an import can only be taken back by someone who may still change those notes, a file that someone else has checked out gets no new version from an import, and one person makes one export at a time.
+- **Voice notes and uploads.** When the device has no room left, every recording says so and ends. A voice note that can't be loaded waits for Try again, and a sound the browser can't play has Download. Stopping uploads while they ask about a name that is taken stops them all.
 - **Also new: pasting.** Text copied from a chat, a web page or a Markdown preview keeps its checkboxes, code and math, and Markdown pasted as plain text is read as Markdown. Ctrl+Shift+V pastes the text exactly as it is.
 - **Still new: more than one person.** Two people can write in one note, also in the same line, and on two devices of your own. It is new, so begin with a notebook made for trying it, and keep the notes that matter most out of a shared one for a few days.
 - **Reload every window after an update,** on everyone's devices. A window on the old version still writes the old way.

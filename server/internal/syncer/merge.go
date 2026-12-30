@@ -70,11 +70,12 @@ func (s *Service) writeDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v *
 // renamedIn is a block that names the copies of what it named: in its addresses and IDs,
 // and never in its words.
 func (c *copying) renamedIn(n *ydoc.Node) *ydoc.Node {
-	renamed := strings.NewReplacer(c.pairs...)
 	attrs := func(a map[string]any) {
 		for k, val := range a {
 			if text, ok := val.(string); ok {
-				a[k] = renamed.Replace(text)
+				if a[k] = c.renamedID(text); a[k] == val {
+					a[k] = c.renamed(text)
+				}
 			}
 		}
 	}
@@ -277,7 +278,7 @@ func (s *Service) MergeNotes(ctx context.Context, userID, notebookID, intoID str
 				}
 			}
 			if picture, _ := r.values["picture_id"].(string); picture != "" && into.values["picture_id"] == nil && set["picture_id"] == nil {
-				if own := c.renamed(picture); own != picture {
+				if own := c.renamedID(picture); own != picture {
 					set["picture_id"] = own
 				}
 			}
@@ -400,7 +401,7 @@ func (c *copying) fieldsInto(ctx context.Context, from, into *row, add func(Op) 
 		if value == "" {
 			continue
 		}
-		value = c.renamed(value)
+		value, _ = renamedValue(entities["note_field"], entities["note_field"].field("value"), f, c.ids).(string)
 		i := slices.IndexFunc(has, func(h *row) bool {
 			if f.values["field_id"] != nil && h.values["field_id"] == f.values["field_id"] {
 				return true
@@ -461,7 +462,7 @@ func pictureAt(notebookID, id string) string {
 // fields and in comments, whoever wrote them, but for those of some notes. Their words stay.
 func (s *Service) leadTo(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, notebookID, was, is string, but map[string]*row, now time.Time) error {
 	d := s.st.DB()
-	c := &copying{pairs: []string{was, is}}
+	c := &copying{ids: map[string]string{was: is}}
 	ids, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT note_id FROM note_links WHERE notebook_id = ? AND target_id = ? AND note_id <> ? ORDER BY note_id"), notebookID, was, was)
 	if err != nil {
 		return err
@@ -486,10 +487,23 @@ func (s *Service) leadTo(ctx context.Context, q store.Queries, tx *sql.Tx, v *vi
 			return err
 		}
 	}
-	// A field that is a link holds the ID alone.
+	// A field that is a link holds the ID alone, whatever it is. A text has it in an address,
+	// where only a UUID names a note (LinkTarget): any other is somebody's words.
+	inText := isPlainID(was) && isPlainID(is)
 	for _, at := range []struct{ entity, field string }{{"note_field", "value"}, {"note_comment", "body"}} {
+		var where []string
+		args := []any{notebookID, was}
+		if at.entity == "note_field" {
+			where, args = append(where, "(kind = 'link' AND value = ?)"), append(args, was)
+		}
+		if inText {
+			where, args = append(where, at.field+" LIKE ?"), append(args, "%note="+was+"%")
+		}
+		if len(where) == 0 {
+			continue
+		}
 		e := entities[at.entity]
-		list, err := queryRows(ctx, tx, d.Dialect, e, " WHERE notebook_id = ? AND deleted_at IS NULL AND ("+at.field+" LIKE ? OR "+at.field+" = ?) AND note_id <> ? ORDER BY id", notebookID, "%note="+was+"%", was, was)
+		list, err := queryRows(ctx, tx, d.Dialect, e, " WHERE notebook_id = ? AND note_id <> ? AND deleted_at IS NULL AND ("+strings.Join(where, " OR ")+") ORDER BY id", args...)
 		if err != nil {
 			return err
 		}
@@ -504,8 +518,8 @@ func (s *Service) leadTo(ctx context.Context, q store.Queries, tx *sql.Tx, v *vi
 			if on, _ := r.values["note_id"].(string); but[on] != nil {
 				continue
 			}
-			text, _ := r.values[at.field].(string)
-			if err := s.followKeepingTime(ctx, q, tx, v.userID, notebookID, e, r.id, serverHLC(now), map[string]any{at.field: c.renamed(text)}, in[r.id], now); err != nil {
+			text := renamedValue(e, e.field(at.field), r, c.ids)
+			if err := s.followKeepingTime(ctx, q, tx, v.userID, notebookID, e, r.id, serverHLC(now), map[string]any{at.field: text}, in[r.id], now); err != nil {
 				return err
 			}
 		}
@@ -660,7 +674,7 @@ func (s *Service) SplitNote(ctx context.Context, userID, notebookID, noteID stri
 				return err
 			}
 			// Each part has its own copies, though two of them show one picture.
-			c.pairs = nil
+			c.ids = nil
 			named := attrsText(p.blocks)
 			if err := c.rows(ctx, noteID, to, []string{"note_attachment", "note_drawing", "drawing_shape", "note_thread", "note_comment"}, func(e *entity, r *row) bool {
 				of := r.id

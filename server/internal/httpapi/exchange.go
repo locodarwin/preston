@@ -3,6 +3,7 @@ package httpapi
 // Preston's own export and import (syncer/exchange.go), as downloads and uploads.
 
 import (
+	"errors"
 	"fmt"
 	mimelib "mime"
 	"net/http"
@@ -16,17 +17,65 @@ import (
 // maxExports is how many exports are written at once: each holds the texts of a notebook.
 const maxExports = 2
 
+// exportWait is how long an export waits for its turn, and exportStall how long the other
+// side may take nothing of one before it is given up, so that nobody can hold a turn.
+var exportWait, exportStall = 45 * time.Second, time.Minute
+
+// exportTurn waits for a turn to export: one at a time for each person, and maxExports for
+// all. It answers for itself when there is none.
+func (h *handlers) exportTurn(w http.ResponseWriter, r *http.Request, userID string) (done func(), ok bool) {
+	const often = 200 * time.Millisecond
+	for began := time.Now(); ; {
+		h.exportsMu.Lock()
+		if !h.exporting[userID] {
+			select {
+			case h.exports <- struct{}{}:
+				h.exporting[userID] = true
+				h.exportsMu.Unlock()
+				return func() {
+					h.exportsMu.Lock()
+					defer h.exportsMu.Unlock()
+					delete(h.exporting, userID)
+					<-h.exports
+				}, true
+			default:
+			}
+		}
+		h.exportsMu.Unlock()
+		if time.Since(began) > exportWait {
+			w.Header().Set("Retry-After", "60")
+			writeError(w, http.StatusServiceUnavailable, "unavailable", "Other exports are being made now. Try again in a minute.")
+			return nil, false
+		}
+		select {
+		case <-time.After(often):
+		case <-r.Context().Done():
+			return nil, false
+		}
+	}
+}
+
+// movingWriter gives each write its own time to be taken.
+type movingWriter struct {
+	http.ResponseWriter
+	to *http.ResponseController
+}
+
+func (m movingWriter) Write(p []byte) (int, error) {
+	_ = m.to.SetWriteDeadline(time.Now().Add(exportStall))
+	return m.ResponseWriter.Write(p)
+}
+
 func (h *handlers) ExportNotebook(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, params api.ExportNotebookParams) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	select {
-	case h.exports <- struct{}{}:
-		defer func() { <-h.exports }()
-	case <-r.Context().Done():
+	done, ok := h.exportTurn(w, r, a.User.ID)
+	if !ok {
 		return
 	}
+	defer done()
 	of := syncer.ExportOf{Subnotebook: deref(params.Subnotebook), History: deref(params.History), Notes: deref(params.Note)}
 	x, err := h.sync.Export(r.Context(), a.User.ID, notebookID, of)
 	if err != nil {
@@ -38,7 +87,8 @@ func (h *handlers) ExportNotebook(w http.ResponseWriter, r *http.Request, notebo
 	hdr.Set("Cache-Control", "no-store")
 	hdr.Set("Content-Disposition", mimelib.FormatMediaType("attachment", map[string]string{
 		"filename": fmt.Sprintf("%s %s.zip", x.Name, time.Now().Format(time.DateOnly))}))
-	z := syncer.NewZipSink(w)
+	to := http.NewResponseController(w)
+	z := syncer.NewZipSink(movingWriter{w, to})
 	if err := x.Write(r.Context(), h.files, z); err != nil {
 		if r.Context().Err() == nil {
 			h.log.Error("write an export", "err", err)
@@ -49,6 +99,12 @@ func (h *handlers) ExportNotebook(w http.ResponseWriter, r *http.Request, notebo
 	if err := z.Close(); err != nil {
 		panic(http.ErrAbortHandler)
 	}
+	// What is still held back goes out now, and the connection is as it was for the next.
+	_ = to.SetWriteDeadline(time.Now().Add(exportStall))
+	if err := to.Flush(); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		panic(http.ErrAbortHandler)
+	}
+	_ = to.SetWriteDeadline(time.Time{})
 }
 
 func deref[T any](p *T) T {

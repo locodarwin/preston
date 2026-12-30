@@ -159,7 +159,10 @@ fn mirror(dir: &Path, zip: impl Read + Seek, files: &mut BTreeMap<String, Kept>)
     let mut left_out = 0;
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i).map_err(|e| format!("What the server sent can't be read: {e}"))?;
-        let name = entry.name().to_string();
+        let Ok(name) = entry.name().map(|name| name.to_string()) else {
+            left_out += 1;
+            continue;
+        };
         // What only Preston reads, to import it again.
         if entry.is_dir() || name == "preston.json" || name.starts_with("preston/") {
             continue;

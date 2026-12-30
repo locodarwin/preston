@@ -202,11 +202,25 @@ func renameIDs(b []byte, ids map[string]string) []byte {
 	return out
 }
 
+// renameText is renameIDs for a text, where the new ones may be of another length.
 func renameText(s string, ids map[string]string) string {
-	if !strings.Contains(s, "-") {
+	var out strings.Builder
+	from := 0
+	for i := 0; i+36 <= len(s); i++ {
+		if s[i+8] != '-' || s[i+13] != '-' || s[i+18] != '-' || s[i+23] != '-' {
+			continue
+		}
+		if now := ids[s[i:i+36]]; now != "" {
+			out.WriteString(s[from:i])
+			out.WriteString(now)
+			from = i + 36
+			i += 35
+		}
+	}
+	if from == 0 {
 		return s
 	}
-	return string(renameIDs([]byte(s), ids))
+	return out.String() + s[from:]
 }
 
 // keptAddress is the address of a note's own file or of a version of one in Files.

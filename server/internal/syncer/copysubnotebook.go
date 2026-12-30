@@ -10,8 +10,8 @@ package syncer
 import (
 	"context"
 	"database/sql"
+	"maps"
 	"slices"
-	"strings"
 
 	"github.com/google/uuid"
 
@@ -69,17 +69,14 @@ func (s *Service) copySubnotebook(ctx context.Context, q store.Queries, tx *sql.
 	}
 	// IDs are named inside texts and values too: a picture's address, a link
 	// to a note, a drawing's place.
-	pairs := []string{from, to}
-	for was, is := range fresh {
-		pairs = append(pairs, was, is)
-	}
-	renamed := strings.NewReplacer(pairs...)
+	named := maps.Clone(fresh)
+	named[from] = to
 	v := serverViewer(ownerID)
 	made := map[string]bool{}
 	type text struct{ id, body string }
 	var texts []text
 	for _, o := range rows {
-		c, ok := copyOf(o.e, o.r, fresh, made, renamed, ownerID)
+		c, ok := copyOf(o.e, o.r, fresh, made, named, ownerID)
 		if !ok {
 			continue // it hangs off what was not copied
 		}
@@ -113,7 +110,7 @@ var ahead = []string{"picture_id", "from_id", "to_id"}
 // copyOf is a row of the copy: what it names is the copy's, it is the new
 // owner's, and it is held by nobody. It is false for one that needs what the
 // copy lacks.
-func copyOf(e *entity, r *row, fresh map[string]string, made map[string]bool, renamed *strings.Replacer, ownerID string) (*row, bool) {
+func copyOf(e *entity, r *row, fresh map[string]string, made map[string]bool, named map[string]string, ownerID string) (*row, bool) {
 	c := &row{id: fresh[r.id], values: map[string]any{}, clocks: map[string]string{}}
 	for _, f := range e.fields {
 		val := r.values[f.name]
@@ -137,14 +134,8 @@ func copyOf(e *entity, r *row, fresh map[string]string, made map[string]bool, re
 			}
 		case kUser:
 			val = ownerID
-		case kJSON:
-			if j, ok := val.(jsonText); ok {
-				val = jsonText(renamed.Replace(string(j)))
-			}
-		case kString, kText:
-			if str, ok := val.(string); ok && f.name != "storage_key" {
-				val = renamed.Replace(str)
-			}
+		case kJSON, kString, kText:
+			val = renamedValue(e, &f, r, named)
 		}
 		c.values[f.name] = val
 	}
