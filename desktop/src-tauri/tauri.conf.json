@@ -23,7 +23,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "PUT-THE-PUBLIC-KEY-HERE",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM3QzhEQUVGNUZERkQ2NTAKUldSUTF0OWY3OXJJeDd1SmFDMmVYTkZJTmlCcUVaU0NwOU5sU3RORmRPL2NEbm5FRFEyWWJ5RHEK",
       "endpoints": ["https://github.com/locodarwin/preston/releases/latest/download/latest.json"],
       "requireSignedVersion": true,
       "windows": { "installMode": "passive" }

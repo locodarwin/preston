@@ -2,7 +2,7 @@
 
 Preston is one program with the app, the server and its database inside. Its data is one folder. It uses little memory when idle, so a small server, a Raspberry Pi or a NAS is enough.
 
-[Each release](https://github.com/locodarwin/preston/releases) has the server program, packages for Debian and Fedora, and the desktop app. While the repository is private, only those with access to it can download them. There is no container image to download: the steps with Docker or Podman build it from a copy of this repository.
+[Each release](https://github.com/locodarwin/preston/releases) has the server program, packages for Debian and Fedora, and the desktop app. There is no container image to download: the steps with Docker or Podman build it from a copy of this repository.
 
 - [What you need](#what-you-need)
 - [With Docker or Podman](#with-docker-or-podman)
@@ -59,7 +59,7 @@ The network is `172.30.94.0/24`. If that is taken, set `PRESTON_SUBNET` in `.env
 Download the release's files into one folder: `install.sh`, `SHA256SUMS`, and the `.tar.gz` for your processor. Or make them yourself, in `bin/release`, with Go 1.26 and Node 24:
 
 ```sh
-make release-bins VERSION=v0.9.2
+make release-bins VERSION=v0.9.3
 ```
 
 ### The install script
@@ -69,10 +69,10 @@ make release-bins VERSION=v0.9.2
 In the folder with the files:
 
 ```sh
-sudo sh install.sh --from . --version v0.9.2
+sudo sh install.sh --from . --version v0.9.3
 ```
 
-Without `--from`, it downloads the latest release by itself, which works only once the repository is public. `--help` lists its options. Run it again with a newer version to upgrade. `--uninstall` removes Preston and keeps its data; `--uninstall --purge` deletes the data too.
+Without `--from`, it downloads the latest release by itself. `--help` lists its options. Run it again with a newer version to upgrade. `--uninstall` removes Preston and keeps its data; `--uninstall --purge` deletes the data too.
 
 Settings are in `/etc/preston/preston.toml`, which only root and Preston can read, so passwords belong there. Apply a change with `sudo systemctl restart preston`. The data is in `/var/lib/preston`.
 
@@ -116,7 +116,7 @@ The setup link is in the container's log. For a domain with HTTPS, point the NAS
 
 The desktop app is for Windows and Linux. It keeps notebooks on the computer itself, with no server and no account, or connects to a server, and switches between them from its menu.
 
-Each release has it for both. `make desktop` and `make desktop-windows` build it in a container and leave it in `bin/desktop`. Add `APP_VERSION=0.9.2` for a version number.
+Each release has it for both. `make desktop` and `make desktop-windows` build it in a container and leave it in `bin/desktop`. Add `APP_VERSION=0.9.3` for a version number.
 
 | | Linux | Windows |
 |---|---|---|
@@ -127,7 +127,7 @@ Each release has it for both. `make desktop` and `make desktop-windows` build it
 
 The Windows app is built on Linux and has not been started on Windows yet. Its installer isn't signed by a certificate Windows knows, so Windows may warn about it: More info, then Run anyway.
 
-**Updates.** The app doesn't update itself yet: see [The app's own updates](#the-apps-own-updates). Put a newer release's in place of the old.
+**Updates.** The app updates itself: see [The app's own updates](#the-apps-own-updates).
 
 **Backing it up.** Close the app and copy the folder your notes are in.
 
@@ -194,7 +194,7 @@ Each setting is an environment variable, a flag to `preston serve`, or a line in
 | `PRESTON_INVITE_RATE` | `2` | Invitations a person may send an hour, after a burst of ten times as many. |
 | `PRESTON_OIDC_ALLOW_PRIVATE` | `off` | `on` lets signing in with your organization reach a provider inside your own network. |
 | `PRESTON_IMAGE_LINK_ALLOW` | none | Addresses inside your network, as `IP:port`, that an image put in by its link may be fetched from. Everyone with an account can then have Preston fetch from them, so name only what holds nothing private. |
-| `PRESTON_UPDATE_CHECK` | `off` | `on` asks GitHub once a day whether a newer Preston is out, sending nothing else. It finds nothing while the repository is private. |
+| `PRESTON_UPDATE_CHECK` | `off` | `on` asks GitHub once a day whether a newer Preston is out, sending nothing else. |
 | `PRESTON_SPEECH_URL`, `PRESTON_SPEECH_MODEL`, `PRESTON_SPEECH_KEY` | none | A server that turns voice notes into text. See [Voice notes as text](#voice-notes-as-text). |
 | `PRESTON_FORGET_SEALED` | `off` | `on`, for one start, gives up secrets that a lost `secret.key` can't open. See [Backups](#backups). |
 | `PRESTON_LOG_FORMAT` | `json` | `json` or `text`. |
@@ -323,24 +323,33 @@ podman run --rm -p 127.0.0.1:8094:8094 -v preston-data:/data localhost/preston
 
 ## The app's own updates
 
-The desktop app has the code to update itself from Preston's releases on GitHub, when it is closed or when you say so. It is off: the repository is private, and the app has no key to check releases with. A copy installed before there is a key never updates itself, and has to be replaced by hand.
+The desktop app updates itself from Preston's releases on GitHub. It asks for the newest one shortly after it starts and then once a day, and sends nothing about you or your notes. Every update is signed, and the app installs only one signed with Preston's own key and newer than itself.
 
-For the maintainer, what it takes to turn it on:
+"Install updates", on the page with all your places, says when:
 
-1. Make the key pair, somewhere outside the repository, with a password:
+- **When I close the app:** it downloads a newer version as soon as it finds one, and puts it in place as you close it. This is how it starts out.
+- **When I choose:** it only names the newer version in its menu. You press Update there.
+- **Never:** it doesn't ask GitHub at all.
 
-   ```sh
-   cd desktop && npm ci --ignore-scripts
-   npx tauri signer generate -w ~/preston-updates.key
-   ```
+With the first two, the app's menu can also update at once: the app closes, updates and opens again.
 
-2. Put the contents of `~/preston-updates.key.pub` in `desktop/src-tauri/tauri.conf.json`, in place of `PUT-THE-PUBLIC-KEY-HERE`, and commit it. This key is Preston's alone: never use another app's.
-3. Keep the key file and its password in a safe place, such as a password manager, with a second copy. If either is lost, no installed copy can be updated again.
-4. For a release, build both apps with the same `APP_VERSION`, and sign them:
+These copies don't update themselves, and have to be replaced by hand:
 
-   ```sh
-   export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/preston-updates.key)" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=...
-   desktop/scripts/sign-updates.sh bin/desktop 1.0.0
-   ```
+- 0.9.2 and older, on both systems. Put 0.9.3 or newer in their place once.
+- The portable zip for Windows.
+- An AppImage in a folder you may not write to, such as `/opt`.
 
-   That writes `latest.json`, which belongs in the release beside the two apps. The repository has to be public for installed copies to reach it.
+The AppImage keeps its file name when it updates itself, so one named after a version soon says the wrong one. Rename it to `Preston.AppImage`. The version is in the window's title and in its menu.
+
+### Signing a release
+
+For the maintainer. The key pair was made with `npx tauri signer generate`, for Preston alone. Its public half is in `desktop/src-tauri/tauri.conf.json`. The key file and its password are kept outside the repository, with a second copy: if either is lost, no installed copy can be updated again, and whoever has both can put any program on everyone's computer.
+
+Build both apps with the same `APP_VERSION`, and sign them:
+
+```sh
+export TAURI_SIGNING_PRIVATE_KEY="$(cat <the key file>)" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$(cat <the password file>)"
+desktop/scripts/sign-updates.sh bin/desktop 1.0.0
+```
+
+That writes `latest.json`, which belongs in the release beside the two apps. Installed copies read it from the latest release, so every release needs one: without it they find no update until the next.

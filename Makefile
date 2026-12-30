@@ -213,7 +213,7 @@ generate: web/node_modules
 
 # The desktop app for Linux, built and tried with no screen in a container of Ubuntu
 # 24.04, so nothing need be installed here. It goes to bin/desktop, as APP_VERSION=1.2.3
-# or with no version.
+# or with no version. UPDATES_AT is only for a test (desktop/scripts/in-container.sh).
 DESKTOP_DIR := $(CURDIR)/tmp/desktop
 APP_VERSION ?=
 desktop: build
@@ -223,7 +223,7 @@ desktop: build
 	$(CONTAINER) run --rm --network=host --security-opt label=disable \
 		-v "$(CURDIR)/desktop:/app" -v "$(DESKTOP_DIR)/cargo:/cargo" -v "$(DESKTOP_DIR)/linux:/target" \
 		-v "$(DESKTOP_DIR)/smoke:/smoke" -v "$(CURDIR)/bin/desktop:/out" \
-		-e APP_VERSION='$(APP_VERSION)' preston-desktop-linux bash scripts/in-container.sh
+		-e APP_VERSION='$(APP_VERSION)' -e UPDATES_AT='$(UPDATES_AT)' preston-desktop-linux bash scripts/in-container.sh
 
 # The desktop app for Windows, built on Linux: the installer and the portable zip, in
 # bin/desktop. Nothing here can start it. The build downloads Microsoft's C runtime and
