@@ -194,10 +194,16 @@ class Uploads {
 		return [...replica.files(job.place.subnotebookId, folder).map((f) => f.name), ...going];
 	}
 
-	async #ask(job: UploadJob, existing: StoredFile): Promise<Answer | 'cancel'> {
+	async #ask(
+		job: UploadJob,
+		existing: StoredFile,
+		stopped: AbortSignal
+	): Promise<Answer | 'cancel'> {
 		if (this.#always) return this.#always;
 		// One question at a time; the others wait their turn.
 		while (this.#asked) await new Promise((ok) => setTimeout(ok, 100));
+		// The batch was stopped meanwhile: there is nothing left to ask.
+		if (stopped.aborted) throw new FilesError('Canceled.');
 		if (this.#always) return this.#always;
 		this.hidden = false;
 		return new Promise((go) => (this.#asked = { job, existing, go }));
@@ -227,7 +233,7 @@ class Uploads {
 			const existing = this.#taken(job);
 			if (existing) {
 				this.#set(job, 'taken', 'Name is taken');
-				const a = await this.#ask(job, existing);
+				const a = await this.#ask(job, existing, controller.signal);
 				if (a === 'cancel') {
 					this.cancel();
 					this.#set(job, 'skipped', 'Canceled');

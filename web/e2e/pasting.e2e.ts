@@ -37,6 +37,8 @@ const inside =
 	async (page) => {
 		await noteText(page).locator('li p, pre code').last().click();
 		await page.keyboard.press('End');
+		// The browser says that the cursor moved a moment after it did. Nobody pastes sooner.
+		await page.waitForTimeout(100);
 		await paste(page);
 	};
 
