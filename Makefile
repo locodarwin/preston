@@ -212,7 +212,7 @@ generate: web/node_modules
 	cd web && npm run generate
 
 # The desktop app for Linux, built and tried with no screen in a container of Ubuntu
-# 22.04, so nothing need be installed here. It goes to bin/desktop, as APP_VERSION=1.2.3
+# 24.04, so nothing need be installed here. It goes to bin/desktop, as APP_VERSION=1.2.3
 # or with no version.
 DESKTOP_DIR := $(CURDIR)/tmp/desktop
 APP_VERSION ?=
