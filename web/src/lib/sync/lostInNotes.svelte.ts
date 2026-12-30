@@ -214,9 +214,9 @@ export function watchNote(ws: string, doc: LiveDoc): (refused?: boolean) => void
 	const notes = notesIn(ws);
 	const { id, clients } = doc;
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	/** Its record is still being read, or it is watched, or its editor has gone. */
+	let at: 'reading' | 'watching' | 'closed' = 'reading';
 	let typed = false;
-	let ready = false;
-	let closed = false;
 	notes.open.set(id, doc);
 	doc.tends = true;
 	const record = () => {
@@ -228,7 +228,7 @@ export function watchNote(ws: string, doc: LiveDoc): (refused?: boolean) => void
 	doc.onlost = (dropped) => lose(ws, id, dropped, 'text-removed');
 	doc.onchange = (here) => {
 		typed ||= here;
-		if (!ready) return;
+		if (at !== 'watching') return;
 		const had = notes.records.get(id);
 		// The first time at once, on each visit: were the app closed before the rest,
 		// whose words these are is known.
@@ -237,20 +237,21 @@ export function watchNote(ws: string, doc: LiveDoc): (refused?: boolean) => void
 		timer ??= setTimeout(record, RECORD_AFTER);
 	};
 	void notes.ready.then(() => {
-		if (closed) return;
-		ready = true;
+		if (at === 'closed') return;
+		at = 'watching';
 		for (const c of notes.records.get(id)?.clients ?? []) doc.clients.add(c);
 		notes.check(id);
 		if (typed) record();
 	});
 	return (refused = false) => {
-		closed = true;
+		const was = at;
+		at = 'closed';
 		doc.onlost = doc.onchange = undefined;
 		if (notes.open.get(id) === doc) notes.open.delete(id);
 		clearTimeout(timer);
 		if (refused) notes.recordRows(id);
 		// Closed before its record was read: that is held against the rows first, as any other's is.
-		else if (!ready) void (typed && notes.ready.then(() => notes.typedOn(id, clients)));
+		else if (was === 'reading') void (typed && notes.ready.then(() => notes.typedOn(id, clients)));
 		else if (timer !== undefined || typed) notes.record(doc);
 	};
 }

@@ -134,9 +134,9 @@ export interface HelperOptions {
 /** The page's half. It starts its worker when it is first asked for something. */
 export class Helper {
 	#options: HelperOptions;
-	#open: Promise<Port> | null = null;
+	/** Its worker, or what stands in for it: none yet, or none any more until the next ask, or for good. */
+	#port: Promise<Port> | 'none' | 'closed' = 'none';
 	#end = () => {};
-	#closed = false;
 	#last = 0;
 	#waiting = new Map<number, Waiting>();
 
@@ -154,10 +154,11 @@ export class Helper {
 				this.#waiting.set(id, { ...options, resolve, reject });
 				const stop = () => {
 					// What it is doing ends when it next looks; nobody waits for that.
-					void this.#open?.then(
-						(port) => this.#post(port, { say: 'stop', id }),
-						() => {}
-					);
+					if (this.#port instanceof Promise)
+						void this.#port.then(
+							(port) => this.#post(port, { say: 'stop', id }),
+							() => {}
+						);
 					reject(signal!.reason);
 				};
 				signal?.addEventListener('abort', stop);
@@ -176,14 +177,14 @@ export class Helper {
 
 	/** Ends the worker, and with it whatever it was doing. */
 	close() {
-		this.#closed = true;
 		this.#stop(new DOMException('It was closed.', 'AbortError'));
+		this.#port = 'closed';
 	}
 
 	#stop(why: unknown) {
 		this.#end();
 		this.#end = () => {};
-		this.#open = null;
+		if (this.#port !== 'closed') this.#port = 'none';
 		for (const w of this.#waiting.values()) w.reject(why);
 		this.#waiting.clear();
 	}
@@ -202,9 +203,9 @@ export class Helper {
 	}
 
 	#connect(): Promise<Port> {
-		if (this.#closed) return Promise.reject(new Error('It was closed.'));
-		this.#open ??= this.#startWorker().catch(() => this.#stayInPage());
-		return this.#open;
+		if (this.#port === 'closed') return Promise.reject(new Error('It was closed.'));
+		if (this.#port === 'none') this.#port = this.#startWorker().catch(() => this.#stayInPage());
+		return this.#port;
 	}
 
 	#startWorker(): Promise<Port> {
@@ -234,7 +235,7 @@ export class Helper {
 
 	async #stayInPage(): Promise<Port> {
 		const answering = await this.#options.inPage();
-		if (this.#closed) throw new Error('It was closed.');
+		if (this.#port === 'closed') throw new Error('It was closed.');
 		const { port1, port2 } = new MessageChannel();
 		const stop = answering(port2);
 		this.#end = () => {
