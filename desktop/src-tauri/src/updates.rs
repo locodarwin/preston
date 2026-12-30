@@ -91,7 +91,8 @@ pub fn menu_words(offer: Option<&Offer>) -> Option<(Option<String>, Option<Strin
     })
 }
 
-/// Whether tauri.conf.json holds a real public key, not the words that keep its place.
+/// Whether tauri.conf.json holds a real public key: a copy of this app built without one
+/// has nothing to check an update with.
 fn is_public_key(key: &str) -> bool {
     STANDARD
         .decode(key.trim())
@@ -309,15 +310,15 @@ mod tests {
         let key = STANDARD.encode("untrusted comment: minisign public key: 0123456789ABCDEF\nRWQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n");
         assert!(is_public_key(&key));
         assert!(!is_public_key(""));
-        assert!(!is_public_key("PUT-THE-PUBLIC-KEY-HERE"));
+        assert!(!is_public_key("a key"));
         assert!(!is_public_key(&STANDARD.encode("something else")));
     }
 
     #[test]
-    fn the_keys_place_is_marked_until_there_is_one() {
+    fn updates_are_checked_against_a_key_and_come_from_the_releases() {
         let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         let key = conf["plugins"]["updater"]["pubkey"].as_str().unwrap();
-        assert!(is_public_key(key) || key == "PUT-THE-PUBLIC-KEY-HERE", "{key}");
+        assert!(is_public_key(key), "{key}");
         assert_eq!(conf["plugins"]["updater"]["requireSignedVersion"], true, "an old release can't pass for a new one");
         for at in conf["plugins"]["updater"]["endpoints"].as_array().unwrap() {
             assert!(at.as_str().unwrap().starts_with("https://github.com/locodarwin/preston/releases/"), "{at}");

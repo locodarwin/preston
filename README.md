@@ -24,7 +24,7 @@ A notebook, a subnotebook or a few notes can be exported, and imported into any 
 
 ## Running it
 
-[Each release](https://github.com/locodarwin/preston/releases) has the server program for Linux and Windows, packages for Debian and Fedora, and the desktop app. While this repository is private, only those with access to it can download them. To build Preston yourself and look around, with Go 1.26 and Node 24:
+[Each release](https://github.com/locodarwin/preston/releases) has the server program for Linux and Windows, packages for Debian and Fedora, and the desktop app. To build Preston yourself and look around, with Go 1.26 and Node 24:
 
 ```sh
 make build

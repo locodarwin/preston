@@ -21,7 +21,7 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 - **Also new: pasting.** Text copied from a chat, a web page or a Markdown preview keeps its checkboxes, code and math, and Markdown pasted as plain text is read as Markdown. Ctrl+Shift+V pastes the text exactly as it is.
 - **Still new: more than one person.** Two people can write in one note, also in the same line, and on two devices of your own. It is new, so begin with a notebook made for trying it, and keep the notes that matter most out of a shared one for a few days.
 - **Reload every window after an update,** on everyone's devices. A window on the old version still writes the old way.
-- **Not in this test build:** the desktop app, which is built on its own.
+- **Not in this test build:** the desktop app, which is built on its own. From 0.9.3 on it updates itself.
 
 ## Things to try
 

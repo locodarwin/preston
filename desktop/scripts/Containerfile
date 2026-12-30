@@ -23,7 +23,8 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca
 
 # The Linux app, which is also tried here with no screen. The AppImage carries this
 # system's .so files and needs its glibc or a newer one: Ubuntu 24.04 is the oldest whose
-# libsoup still gets security fixes. Debian 13 and Fedora 40 run what it makes.
+# libsoup still gets security fixes. Debian 13 and Fedora 40 run what it makes. Installed
+# copies update themselves: one on a system older than a new choice here would stop working.
 FROM docker.io/library/ubuntu:24.04 AS linux
 RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
     curl ca-certificates build-essential pkg-config file xz-utils libwebkit2gtk-4.1-dev libssl-dev libgtk-3-dev \
