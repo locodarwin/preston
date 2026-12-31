@@ -507,7 +507,7 @@
 				{#key src}
 					{#if kind === 'pdf'}
 						{#await viewer(() => import('./viewers/PdfView.svelte')) then { default: View }}
-							<View {src} name={file.name} onfail={() => (failed = true)} />
+							<View {src} name={file.name} onfail={(why) => (failed = why ?? true)} />
 						{/await}
 					{:else if kind === 'word'}
 						{#await viewer(() => import('./viewers/WordView.svelte')) then { default: View }}

@@ -20,10 +20,11 @@ import { TaskItem } from '@tiptap/extension-list';
 import BaseParagraph, { type ParagraphOptions } from '@tiptap/extension-paragraph';
 import { Link } from '@tiptap/extension-link';
 import { Fragment, type Node as PMNode } from '@tiptap/pm/model';
-import { Table, TableKit } from '@tiptap/extension-table';
+import { Table, TableCell, TableHeader, TableKit } from '@tiptap/extension-table';
 import StarterKit from '@tiptap/starter-kit';
 import { formattingExtensions, IMAGE_SIDES, imageSize, imageMarkers } from './formatting';
 import { common, createLowlight } from 'lowlight';
+import { withinLimits } from './colored';
 import { safeLanguage } from './diagrams';
 import { asBlocks, ListItem } from './listItem';
 import { ListJoin } from './listJoin';
@@ -175,7 +176,7 @@ const SizedImage = Image.extend({
 });
 
 /** Code blocks highlighted in the languages highlight.js counts as common. */
-export const lowlight = createLowlight(common);
+export const lowlight = withinLimits(createLowlight(common));
 
 /**
  * Code blocks whose language is only ever a plain name (safeLanguage): read so
@@ -315,6 +316,34 @@ function width(w: unknown): number {
 	return Number.isFinite(n) && n > 0 && n < 100_000 ? n : 0;
 }
 
+/** The most cells a pasted table is filled up to, as on the server (ydoc's maxCells). */
+const MOST_CELLS = 50_000;
+
+/**
+ * How many columns or rows a cell on a pasted page takes. The editor makes a cell for each
+ * column that the other rows lack, so a page could ask for millions with one.
+ */
+function pastedSpan(cell: HTMLElement, name: 'colspan' | 'rowspan'): number {
+	const n = Number(cell.getAttribute(name));
+	if (!Number.isInteger(n) || n < 1) return 1;
+	const rows = cell.closest('table')?.querySelectorAll('tr').length ?? 1;
+	return Math.min(n, name === 'rowspan' ? rows : Math.max(1, Math.floor(MOST_CELLS / rows)), 1000);
+}
+const spans = () => ({
+	colspan: { default: 1, parseHTML: (el: HTMLElement) => pastedSpan(el, 'colspan') },
+	rowspan: { default: 1, parseHTML: (el: HTMLElement) => pastedSpan(el, 'rowspan') }
+});
+const SafeCell = TableCell.extend({
+	addAttributes() {
+		return { ...this.parent?.(), ...spans() };
+	}
+});
+const SafeHeader = TableHeader.extend({
+	addAttributes() {
+		return { ...this.parent?.(), ...spans() };
+	}
+});
+
 // A table is drawn from its cells' widths, which a hand-made update could make
 // style text instead of numbers (`1px;position:fixed`); they are numbers here.
 const SafeTable = Table.extend({
@@ -370,7 +399,9 @@ export function docExtensions(
 			nested: true,
 			a11y: { checkboxLabel: (node) => node.textContent.trim() || 'Checklist item' }
 		}),
-		TableKit.configure({ table: false }),
+		TableKit.configure({ table: false, tableCell: false, tableHeader: false }),
+		SafeCell,
+		SafeHeader,
 		// In a box of its own (doctext.css's .tableWrapper), which scrolls a wide one sideways.
 		SafeTable.configure({ resizable: false, renderWrapper: true }),
 		SizedImage.configure({ inline: true }),

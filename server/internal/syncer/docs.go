@@ -71,6 +71,9 @@ const FullCode = "doc_full"
 // offers the typing to copy, as for FullCode.
 const RefusedCode = "doc_refused"
 
+// tooMuchToShow refuses text that would stop the page of whoever opens it (ydoc.Drawable).
+const tooMuchToShow = "This has a table too large to show, or goes too deep, so it was not saved."
+
 // badUpdate is validUpdate's refusal, which a push names RefusedCode.
 type badUpdate string
 
@@ -334,6 +337,10 @@ func (s *Service) renderDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v 
 		if errors.Is(err, ydoc.ErrDangling) {
 			return &rejection{msg: "This change builds on edits the server does not have, so it was not saved.", kind: apperr.Invalid, field: "data", code: RefusedCode}
 		}
+		// Whoever has the note open gets the change too, so one that would stop their page goes no further.
+		if err == nil && !ydoc.Drawable(doc) {
+			return &rejection{msg: tooMuchToShow, kind: apperr.Invalid, field: "data", code: RefusedCode}
+		}
 	} else {
 		doc, err = ydoc.Read(updatesOf(rows)...)
 	}
@@ -511,7 +518,11 @@ func (s *Service) markdownWritten(ctx context.Context, q store.Queries, tx *sql.
 	if err != nil {
 		return err
 	}
-	update, err := ydoc.Replace(updatesOf(rows), ydoc.Parse(md), freshClient())
+	next := ydoc.Parse(md)
+	if !ydoc.Drawable(next) {
+		return &rejection{msg: tooMuchToShow, kind: apperr.Invalid, field: "body"}
+	}
+	update, err := ydoc.Replace(updatesOf(rows), next, freshClient())
 	if err != nil || update == nil {
 		return err
 	}

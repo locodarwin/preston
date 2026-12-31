@@ -6,7 +6,6 @@
 	import { copyText } from '../../../clipboard';
 	import { toasts } from '../../../toasts.svelte';
 	import Button from '../../Button.svelte';
-	import { insist } from '../../../part';
 
 	interface Props {
 		src: string;
@@ -56,7 +55,17 @@
 		cls: string;
 	}
 
-	// The colors, from lowlight, which the editor loads too.
+	/** What lowlight makes of a file. */
+	type Node = {
+		type: string;
+		value?: string;
+		children?: Node[];
+		properties?: { className?: string[] };
+	};
+	/** How long a file's colors may take, in milliseconds. One that takes longer stays plain. */
+	const COLORING = 4000;
+
+	// The colors, from lowlight, read in a worker (files/colorWorker.ts).
 	let lines = $state.raw<Piece[][]>([]);
 	$effect(() => {
 		const t = text;
@@ -69,18 +78,16 @@
 		lines = plain();
 		const lang = languageOf(name);
 		if (!lang || shown.length > 500_000) return;
-		let stale = false;
-		void insist(() => import('lowlight')).then(({ common, createLowlight }) => {
-			if (stale) return;
-			const low = createLowlight(common);
-			if (!low.registered(lang)) return;
+		const reader = new Worker(new URL('../../../files/colorWorker.ts', import.meta.url), {
+			type: 'module',
+			name: 'colors'
+		});
+		const late = setTimeout(() => reader.terminate(), COLORING);
+		reader.onmessage = ({ data }: MessageEvent<Node | null>) => {
+			clearTimeout(late);
+			reader.terminate();
+			if (!data) return;
 			const out: Piece[][] = [[]];
-			type Node = {
-				type: string;
-				value?: string;
-				children?: Node[];
-				properties?: { className?: string[] };
-			};
 			const walk = (node: Node, cls: string) => {
 				if (node.type === 'text') {
 					const parts = (node.value ?? '').split('\n');
@@ -93,11 +100,13 @@
 				const own = node.properties?.className?.join(' ') ?? '';
 				for (const c of node.children ?? []) walk(c, own || cls);
 			};
-			walk(low.highlight(lang, shown) as unknown as Node, '');
+			walk(data, '');
 			lines = out;
-		});
+		};
+		reader.postMessage({ language: lang, text: shown });
 		return () => {
-			stale = true;
+			clearTimeout(late);
+			reader.terminate();
 		};
 	});
 

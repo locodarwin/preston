@@ -41,7 +41,7 @@ const share = (layout: unknown, i: number) => {
 export function formula(source: string, isBlock: boolean): string {
 	try {
 		if (source.length > 5000) throw new Error('too long');
-		return katex
+		const made = katex
 			.renderToString(source, {
 				output: 'mathml',
 				throwOnError: true,
@@ -52,6 +52,13 @@ export function formula(source: string, isBlock: boolean): string {
 				displayMode: isBlock
 			})
 			.replace(/^<span class="katex">([\s\S]*)<\/span>$/, '$1');
+		// What goes too deep ends the page that shows it (docs/mathDraw.ts).
+		let depth = 0;
+		for (const [tag] of made.matchAll(/<\/?[a-z][^>]*>/g)) {
+			if (tag.startsWith('</')) depth--;
+			else if (!tag.endsWith('/>') && ++depth > 300) throw new Error('too deep');
+		}
+		return made;
 	} catch {
 		return isBlock ? `<pre><code>${escape(source)}</code></pre>` : `<code>${escape(source)}</code>`;
 	}

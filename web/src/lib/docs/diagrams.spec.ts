@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { tooMuch } from './mermaid';
 import { accessibleText, isDiagram, kindName, mistakeOf, sourceKind, STARTERS } from './diagrams';
 
 describe('diagrams', () => {
@@ -45,5 +46,13 @@ describe('diagrams', () => {
 			expect(sourceKind(s.source), s.id).toBeTruthy();
 			expect(accessibleText(s.source).title || s.id === 'mindmap', s.id).toBeTruthy();
 		}
+	});
+
+	it('are not drawn where a few characters ask for minutes of drawing', () => {
+		expect(tooMuch('block-beta\n columns 1\n space:100000\n a')).toContain('1,000 places');
+		expect(tooMuch('---\ntitle: x\n---\nblock\n' + ' space:600\n'.repeat(2))).toContain('places');
+		expect(tooMuch('block-beta\n columns 3\n a:2 b space:2\n c')).toBeNull();
+		expect(tooMuch('gantt\n dateFormat YYYY-MM-DD\n a :a1, 2026-01-01, 9999d')).toBeNull();
+		for (const s of STARTERS) expect(tooMuch(s.source), s.id).toBeNull();
 	});
 });
