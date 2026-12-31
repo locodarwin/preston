@@ -14,10 +14,14 @@
 		type PDFDocumentLoadingTask,
 		type PDFDocumentProxy
 	} from '../../../files/pdf';
+	import type { OfficeReason } from '../../../files/office';
 
-	let { src, name, onfail }: { src: string; name: string; onfail?: () => void } = $props();
+	let { src, name, onfail }: { src: string; name: string; onfail?: (why?: OfficeReason) => void } =
+		$props();
 
 	const ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+	/** The most pages shown. A file of a few hundred bytes can say that it has millions. */
+	const MOST_PAGES = 10_000;
 	/** The room around the pages: less on a phone. */
 	const GAP = matchMedia('(max-width: 720px)').matches ? 8 : 16;
 
@@ -67,6 +71,11 @@
 				loading = task;
 				const opened = await task.promise;
 				if (stale) return;
+				if (opened.numPages > MOST_PAGES) {
+					failed = 'This PDF has more pages than Preston shows.';
+					onfail?.('large');
+					return;
+				}
 				doc = opened;
 				const first = (await opened.getPage(1)).getViewport({ scale: 1 });
 				sizes = Array.from({ length: opened.numPages }, () => ({

@@ -355,6 +355,46 @@ func TestARowNamingWhatTheDocumentLacksIsRefused(t *testing.T) {
 	})
 }
 
+// A row that asks the editor for a million cells is refused, and so is Markdown that does:
+// either would stop the page of everyone who opens the note.
+func TestATableTooLargeToShowIsRefused(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		now := time.Now()
+		note := uuid.NewString()
+		subnotebook := w.subnotebook("Garden")
+		wantStatus(t, w.push("owner", op("note", note, hlcAt(now, "a"), newNote(subnotebook, nil, "Beds")))[0], "applied")
+		cell := func(cols int) *ydoc.Node {
+			return &ydoc.Node{Type: "tableRow", Content: []*ydoc.Node{{Type: "tableCell", Attrs: map[string]any{"colspan": cols, "rowspan": 1}, Content: []*ydoc.Node{{Type: "paragraph"}}}}}
+		}
+		u, err := ydoc.Replace(nil, ydoc.Doc(&ydoc.Node{Type: "table", Content: []*ydoc.Node{cell(1_000_000), cell(1)}}), 11)
+		must(t, err)
+		res := w.push("member", op("note_update", uuid.NewString(), hlcAt(now, "b"), noteRow(note, u)))[0]
+		wantStatus(t, res, "rejected")
+		if res.Code != syncer.RefusedCode || !strings.Contains(res.Message, "table") {
+			t.Fatalf("message %q, code %q", res.Message, res.Code)
+		}
+		if n := w.count("note_updates", "note_id = ?", note); n != 0 {
+			t.Fatalf("%d rows", n)
+		}
+		// One of an ordinary size goes in.
+		u, err = ydoc.Replace(nil, ydoc.Doc(&ydoc.Node{Type: "table", Content: []*ydoc.Node{cell(3), cell(1)}}), 11)
+		must(t, err)
+		wantStatus(t, w.push("member", op("note_update", uuid.NewString(), hlcAt(now, "b"), noteRow(note, u)))[0], "applied")
+		var wide []*ydoc.Node
+		for range 60 {
+			wide = append(wide, cell(999))
+		}
+		md := ydoc.Markdown(ydoc.Doc(&ydoc.Node{Type: "table", Content: wide}))
+		if ydoc.Drawable(ydoc.Parse(md)) {
+			t.Fatal("Markdown no longer says how wide a cell is")
+		}
+		if _, _, err := w.write("owner", syncer.Write{Entity: "note", ID: note, Mode: syncer.Update, Fields: fields(map[string]any{"body": md})}); err == nil || !strings.Contains(err.Error(), "table") {
+			t.Fatalf("Markdown for it: %v", err)
+		}
+	})
+}
+
 // A row giving a link an address that is not text is refused: the editor
 // could not draw the document for anyone.
 func TestARowWithALinkToANumberIsRefused(t *testing.T) {

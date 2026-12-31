@@ -15,6 +15,7 @@
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { announce } from '../../announce.svelte';
 	import { copyText } from '../../clipboard';
+	import { openLink } from '../../desktop';
 	import { accessibleText, kindName, mistakeOf, sourceKind } from '../../docs/diagrams';
 	import { pictureAddress, saveBlob } from '../../pictureAddress';
 	import { anchored } from '../../popover';
@@ -107,7 +108,23 @@
 			if (s && drawnWidth > 0) s.style.minWidth = `min(${Math.round(drawnWidth)}px, 560px)`;
 		};
 		put(markup);
+		el.addEventListener('click', followLink);
 		return { update: put };
+	}
+
+	/**
+	 * A link in a diagram opens as one in the text does: another site in a tab of its own, which
+	 * learns nothing of this one. Mermaid's would take Preston's place in this tab.
+	 */
+	function followLink(e: MouseEvent) {
+		const link = (e.target as Element).closest('a');
+		if (!link) return;
+		const href = link.getAttribute('xlink:href') ?? link.getAttribute('href') ?? '';
+		const to = URL.canParse(href, location.href) ? new URL(href, location.href) : null;
+		if (to?.origin === location.origin) return;
+		e.preventDefault();
+		if (to && /^(?:https?|mailto):$/.test(to.protocol))
+			openLink(to.href, link.textContent?.trim() ?? '');
 	}
 
 	async function copySource() {

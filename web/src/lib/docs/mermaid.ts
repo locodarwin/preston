@@ -8,6 +8,22 @@ import type { Mermaid } from 'mermaid';
 /** The longest source drawn, in characters. */
 export const SOURCE_LIMIT = 20_000;
 
+/** How many places a block diagram may have or skip in all. */
+const PLACES_LIMIT = 1_000;
+
+/**
+ * Why a source isn't drawn though it is short enough, or null. Mermaid draws in the page,
+ * which stands still meanwhile, and a few characters can ask for minutes of that.
+ */
+export function tooMuch(source: string): string | null {
+	if (!/^\s*block(?:-beta)?\b/m.test(source)) return null;
+	let places = 0;
+	for (const [, n] of source.matchAll(/:\s*(\d+)/g)) places += Number(n);
+	return places > PLACES_LIMIT
+		? `This diagram has more than ${PLACES_LIMIT.toLocaleString('en-US')} places.`
+		: null;
+}
+
 // Every rule is scoped to the diagram's own SVG by Mermaid, and comes after
 // its theme's, so these win.
 const THEME_CSS = `
@@ -136,6 +152,8 @@ export function draw(source: string, font: string): Promise<Drawn> {
 			throw new Error(
 				`This diagram is longer than ${SOURCE_LIMIT.toLocaleString('en-US')} characters.`
 			);
+		const why = tooMuch(source);
+		if (why) throw new Error(why);
 		const mermaid = await load();
 		if (font !== fontFamily || !count) configure(mermaid, font);
 		const id = `preston-diagram-${++count}`;

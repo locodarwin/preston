@@ -6,6 +6,7 @@ import { docExtensions } from './extensions';
 import { headless, type Headless } from './headless';
 import { MarkdownCopy } from './markdownCopy';
 import { drawnMath, formulasIn, InlineMath } from './math';
+import { formula } from '../export/html';
 import { HOW } from './mathDraw';
 import { markdownReader } from './ownMarkdown';
 
@@ -90,5 +91,12 @@ describe('what math may do', () => {
 	});
 	it('stops at a definition that goes on for ever', () => {
 		expect(() => draw('\\def\\a{\\a\\a}\\a')).toThrow();
+	});
+	// A browser ends a page whose elements go some thousand deep. In a note: e2e/tooMuch.e2e.ts.
+	it('draws nothing that goes too deep in an export', () => {
+		const roots = (n: number) => '\\sqrt{'.repeat(n) + 'x' + '}'.repeat(n);
+		expect(formula(roots(400), false)).toBe(`<code>${roots(400)}</code>`);
+		expect(formula(roots(8), true)).toContain('<math');
+		expect(formula('\\frac{a}{b}+'.repeat(300) + 'c', true)).toContain('<math');
 	});
 });
