@@ -30,6 +30,7 @@
 	import type { MarkdownCopy } from '../../docs/markdownCopy';
 	import type { DocToolsApi, ToolbarParts } from '../../docs/toolbar';
 	import type { NoteSpelling } from './spelling';
+	import { preferences } from '../../preferences.svelte';
 	import { part } from '../../part';
 
 	interface Props {
@@ -709,6 +710,14 @@
 	// The language and the words that count follow the note to another subnotebook, and
 	// what is added on other devices.
 	$effect(() => spelling?.follow());
+	$effect(() => {
+		const on = preferences.current.spellCheck;
+		const ed = shownEditor;
+		const checker = spelling;
+		untrack(() => {
+			if (ed && !ed.isDestroyed) checker?.turn(ed, on);
+		});
+	});
 
 	// Rows from other devices, and the server's merges of them.
 	$effect(() => {

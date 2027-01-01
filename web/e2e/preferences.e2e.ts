@@ -1,6 +1,15 @@
 import { expect, test, unstarted, type Browser, type Page } from './test';
 import { axe } from './axe';
-import { atHome, newPerson, OWNER, saved, SIGNED_OUT } from './helpers';
+import {
+	atHome,
+	makeSubnotebook,
+	newPerson,
+	noteText,
+	noteTitle,
+	OWNER,
+	saved,
+	SIGNED_OUT
+} from './helpers';
 
 // Preferences belong to a person, and every test here changes them, so
 // each test signs up someone new rather than touching the owner other
@@ -61,6 +70,49 @@ test('a setting changed just before the page closes reaches the other devices', 
 	await page.close();
 	await expect(other.getByLabel('Times', { exact: true })).toHaveValue('24');
 	await other.context().close();
+});
+
+test('with the spell check off nothing is marked, and no dictionary loads', async ({ browser }) => {
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ines');
+	const sub = { name: 'Low Water' };
+	const { id, notes } = await makeSubnotebook(page, notebook.id, sub, [{ title: 'Arrival' }]);
+	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}&note=${notes[0]}`);
+	await noteText(page).click();
+	await page.keyboard.type('She recieved it. ');
+	const wrong = noteText(page).locator('.misspelled');
+	await expect(wrong).toHaveCount(1, { timeout: 15_000 });
+	const html = page.locator('html');
+	await expect(html).not.toHaveAttribute('spellcheck');
+
+	// Turned off in another window, in the note that is open too.
+	const settings = await page.context().newPage();
+	await settings.goto('/settings/preferences');
+	const box = settings.getByRole('checkbox', { name: 'Check spelling' });
+	const label = settings.getByText('Check spelling', { exact: true });
+	await expect(box).toBeChecked();
+	await label.click();
+	await saved(settings, 'spellCheck', false);
+	await expect(wrong).toHaveCount(0);
+	const checks = () => noteTitle(page).evaluate((el) => (el as HTMLElement).spellcheck);
+	expect(await checks()).toBe(false);
+
+	const asked: string[] = [];
+	page.on('request', (r) => r.url().includes('/dictionaries/') && asked.push(r.url()));
+	await page.reload();
+	await noteText(page).click();
+	await page.keyboard.press('End');
+	await page.keyboard.type('And beleived it. ');
+	await page.keyboard.press('F7');
+	await page.waitForTimeout(1500);
+	await expect(wrong).toHaveCount(0);
+	expect(asked).toEqual([]);
+
+	// On again: both words, without opening the note anew.
+	await label.click();
+	await expect(wrong).toHaveCount(2, { timeout: 15_000 });
+	expect(asked).not.toEqual([]);
+	expect(await checks()).toBe(true);
+	await page.context().close();
 });
 
 unstarted('XL and XXL make text and rows larger, and paint first', async ({ browser }) => {

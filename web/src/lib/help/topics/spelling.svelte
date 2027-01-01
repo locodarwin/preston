@@ -45,3 +45,10 @@
 	Web addresses, file names, numbers, Roman numerals and short words in capitals are not checked.
 	Nor are words in another alphabet.
 </p>
+
+<h2 id="off" tabindex="-1">Turning it off</h2>
+<p>
+	Turn off Check spelling in Settings, Preferences, and nothing is underlined any more: not in
+	notes, and not by your browser in titles, comments and other fields. It is for you alone, on every
+	device you sign in on. The words you added are kept for when you turn it on again.
+</p>

@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ago } from './ago';
 
 const now = new Date(2026, 11, 22, 15, 0);
 const at = (...d: [number, number, number, number, number]) => ago(new Date(...d), now);
 
 describe('how long ago', () => {
+	// A date of another year has its year, by the clock: this one's.
+	beforeAll(() => void vi.useFakeTimers({ now }));
+	afterAll(() => void vi.useRealTimers());
+
 	it('is minutes, hours, days by name, then a date', () => {
 		expect(ago(now, now)).toBe('Now');
 		// Another device's clock can be ahead.

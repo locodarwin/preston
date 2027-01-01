@@ -562,8 +562,12 @@ export async function goToMisspelling(
 	direction: 'next' | 'previous' = 'next'
 ): Promise<Misspelling | null> {
 	const state = spellingKey.getState(view.state);
-	if (!state?.enabled) return null;
+	if (!state) return null;
 	const { announce, service } = state.options;
+	if (!state.enabled) {
+		announce?.('Spell check is off');
+		return null;
+	}
 	if (service.status !== 'ready') {
 		announce?.(
 			service.status === 'no-dictionary'

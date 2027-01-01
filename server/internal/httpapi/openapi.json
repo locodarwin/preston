@@ -11218,6 +11218,7 @@
           "customTheme",
           "themeAnswers",
           "noteToolbar",
+          "spellCheck",
           "hideRead",
           "linkTitles",
           "voiceText",
@@ -11297,6 +11298,10 @@
           "noteToolbar": {
             "type": "boolean",
             "description": "Whether notes show the formatting toolbar in the note's bar (and above the keyboard on a phone)."
+          },
+          "spellCheck": {
+            "type": "boolean",
+            "description": "Whether misspelled words are marked, in notes and in every other field. On by default."
           },
           "hideRead": {
             "type": "boolean",
@@ -11449,6 +11454,10 @@
           "noteToolbar": {
             "type": "boolean",
             "description": "Whether notes show the formatting toolbar in the note's bar (and above the keyboard on a phone)."
+          },
+          "spellCheck": {
+            "type": "boolean",
+            "description": "Whether misspelled words are marked, in notes and in every other field. On by default."
           },
           "hideRead": {
             "type": "boolean",

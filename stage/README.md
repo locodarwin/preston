@@ -16,7 +16,8 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 
 ## What to keep in mind for now
 
-- **New in this build: notes and files that ask for too much.** A formula nested hundreds deep, a table with a cell across a million columns, a huge block diagram or a PDF that says it has millions of pages no longer freezes or closes the page: it shows as written, or as a download. Long code blocks open and type quickly, and show no colors past 20,000 characters (4,000 with no language chosen). A link in a diagram opens in a new tab.
+- **New in this build: the spell check can be turned off.** Settings, Preferences, Check spelling. Off, nothing is underlined in notes, titles, comments or other fields, on all your devices. The words you added are kept.
+- **Notes and files that ask for too much.** A formula nested hundreds deep, a table with a cell across a million columns, a huge block diagram or a PDF that says it has millions of pages no longer freezes or closes the page: it shows as written, or as a download. Long code blocks open and type quickly, and show no colors past 20,000 characters (4,000 with no language chosen). A link in a diagram opens in a new tab.
 - **Voice notes and uploads.** When the device has no room left, every recording says so and ends. A voice note that can't be loaded waits for Try again, and a sound the browser can't play has Download. Stopping uploads while they ask about a name that is taken stops them all.
 - **Also new: pasting.** Text copied from a chat, a web page or a Markdown preview keeps its checkboxes, code and math, and Markdown pasted as plain text is read as Markdown. Ctrl+Shift+V pastes the text exactly as it is.
 - **Still new: more than one person.** Two people can write in one note, also in the same line, and on two devices of your own. It is new, so begin with a notebook made for trying it, and keep the notes that matter most out of a shared one for a few days.

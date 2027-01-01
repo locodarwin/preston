@@ -17,6 +17,7 @@
 	import { leftOnPage } from '#lib/recovered/leftOnPage.svelte.js';
 	import { hurryStyles, watchParts } from '#lib/part.js';
 	import { markReady } from '#lib/perf.js';
+	import { preferences } from '#lib/preferences.svelte.js';
 	import { appearance } from '#lib/theme/appearance.svelte.js';
 	import { updates, watchUpdates } from '#lib/update.svelte.js';
 	import type { LayoutProps } from './$types';
@@ -29,6 +30,13 @@
 		void appearance.scheme;
 		void appearance.custom;
 		appearance.apply();
+	});
+
+	// Every field takes this from the page, but those that say their own. A note's text, which has
+	// Preston's checker (components/doc/spelling.ts), never has the browser's.
+	$effect(() => {
+		if (preferences.current.spellCheck) document.documentElement.removeAttribute('spellcheck');
+		else document.documentElement.setAttribute('spellcheck', 'false');
 	});
 
 	afterNavigate(() => void (leaving.on = false));

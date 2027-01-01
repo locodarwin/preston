@@ -40,6 +40,8 @@ type Preferences struct {
 	ThemeAnswers []string `json:"themeAnswers"`
 	// NoteToolbar is whether notes show the formatting toolbar.
 	NoteToolbar bool `json:"noteToolbar"`
+	// SpellCheck is whether misspelled words are marked, in notes and in every other field.
+	SpellCheck bool `json:"spellCheck"`
 	// HideRead is whether the notifications panel leaves out the ones
 	// already read. Nothing is deleted: turned off, they show again.
 	HideRead bool `json:"hideRead"`
@@ -71,7 +73,7 @@ func DefaultPreferences() Preferences {
 		Theme: themes[0], Scheme: schemes[0], Density: densities[0], FontSize: fontSizes[0],
 		WeekStart: weekStarts[0], DateFormat: dateFormats[0], Clock: clocks[0],
 		SingleKeyShortcuts: true, Shortcuts: map[string][]string{}, ThemeAnswers: []string{},
-		NoteToolbar: true, DailyTemplates: map[string]string{},
+		NoteToolbar: true, SpellCheck: true, DailyTemplates: map[string]string{},
 	}
 }
 
@@ -124,6 +126,8 @@ func (p *Preferences) set(key string, raw json.RawMessage) error {
 		return flag(&p.SingleKeyShortcuts)
 	case "noteToolbar":
 		return flag(&p.NoteToolbar)
+	case "spellCheck":
+		return flag(&p.SpellCheck)
 	case "hideRead":
 		return flag(&p.HideRead)
 	case "linkTitles":

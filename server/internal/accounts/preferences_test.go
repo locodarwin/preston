@@ -84,6 +84,14 @@ func TestPreferences(t *testing.T) {
 			t.Fatalf("formatting toolbar off = %+v, %v", p, err)
 		}
 
+		// Spelling is checked until it is turned off.
+		if !accounts.DefaultPreferences().SpellCheck {
+			t.Fatal("spelling isn't checked by default")
+		}
+		if p, u, err = f.svc.SavePreferences(ctx, id, patch(t, `{"spellCheck":false}`)); err != nil || p.SpellCheck || accounts.PreferencesOf(u).SpellCheck {
+			t.Fatalf("spell check off = %+v, %v", p, err)
+		}
+
 		// Read notifications show until the person hides them, and come back
 		// when they turn it off again.
 		if accounts.DefaultPreferences().HideRead {
@@ -110,6 +118,7 @@ func TestPreferences(t *testing.T) {
 			`{"accentHue":360}`,
 			`{"accentHue":"red"}`,
 			`{"noteToolbar":"no"}`,
+			`{"spellCheck":"no"}`,
 			`{"hideRead":"yes"}`,
 			`{"linkTitles":"yes"}`,
 			`{"voiceText":"yes"}`,
@@ -180,7 +189,7 @@ func TestPreferences(t *testing.T) {
 
 		// The user's other devices hear of each saved change.
 		events.mu.Lock()
-		if len(events.changed) != 16 || events.changed[0] != id {
+		if len(events.changed) != 17 || events.changed[0] != id {
 			t.Fatalf("settings events = %v", events.changed)
 		}
 		events.mu.Unlock()

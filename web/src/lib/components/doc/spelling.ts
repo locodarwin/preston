@@ -4,10 +4,12 @@
 // opened at once and the dictionary takes a moment to load.
 import '../../spelling/spelling.css';
 import { Extension, type Editor } from '@tiptap/core';
+import { untrack } from 'svelte';
 import type { UndoManager } from 'yjs';
 import { announce } from '../../announce.svelte';
 import { contextMenu, type MenuItem, type MenuSpec } from '../../contextMenu.svelte';
 import { keymap } from '../../keys/keymap.svelte';
+import { preferences } from '../../preferences.svelte';
 import { mayEdit } from '../../subnotebookRole';
 import { canOrganize } from '../../roles';
 import { session } from '../../session.svelte';
@@ -16,6 +18,7 @@ import {
 	ignoreHere,
 	misspellingAt,
 	replaceMisspelling,
+	setSpellingEnabled,
 	Spelling,
 	spellingPlugin,
 	suggestionsFor,
@@ -75,7 +78,14 @@ export class NoteSpelling {
 		this.#held.spelling.setLists(
 			listsFor(replica.words(), engine.user ?? session.user?.id ?? '', note.subnotebookId)
 		);
-		void this.#held.spelling.setLanguage(subnotebook?.language || LANGUAGE);
+		// The dictionary isn't loaded for someone who has the spell check off.
+		if (preferences.current.spellCheck)
+			void this.#held.spelling.setLanguage(subnotebook?.language || LANGUAGE);
+	}
+
+	/** Marks misspellings in the editor, or takes the marks away. */
+	turn(editor: Editor, on: boolean) {
+		setSpellingEnabled(editor.view, on);
 	}
 
 	/** What the editor is made with. */
@@ -86,7 +96,12 @@ export class NoteSpelling {
 			name: 'spelling',
 			addProseMirrorPlugins: () => [
 				// A word put right is a step of its own to undo.
-				spellingPlugin({ service, announce, beforeReplace: () => undo.stopCapturing() })
+				spellingPlugin({
+					service,
+					enabled: untrack(() => preferences.current.spellCheck),
+					announce,
+					beforeReplace: () => undo.stopCapturing()
+				})
 			]
 		});
 	}

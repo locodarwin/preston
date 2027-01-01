@@ -3771,6 +3771,8 @@ export interface components {
 			clock: 'auto' | '12' | '24';
 			/** @description Whether notes show the formatting toolbar in the note's bar (and above the keyboard on a phone). */
 			noteToolbar: boolean;
+			/** @description Whether misspelled words are marked, in notes and in every other field. On by default. */
+			spellCheck: boolean;
 			/** @description Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again. */
 			hideRead: boolean;
 			/** @description Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default. */
@@ -3830,6 +3832,8 @@ export interface components {
 			clock?: 'auto' | '12' | '24';
 			/** @description Whether notes show the formatting toolbar in the note's bar (and above the keyboard on a phone). */
 			noteToolbar?: boolean;
+			/** @description Whether misspelled words are marked, in notes and in every other field. On by default. */
+			spellCheck?: boolean;
 			/** @description Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again. */
 			hideRead?: boolean;
 			/** @description Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default. */

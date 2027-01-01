@@ -5333,8 +5333,11 @@ type Preferences struct {
 	Shortcuts map[string][]string `json:"shortcuts"`
 
 	// SingleKeyShortcuts Whether shortcuts of one key without a modifier work.
-	SingleKeyShortcuts bool             `json:"singleKeyShortcuts"`
-	Theme              PreferencesTheme `json:"theme"`
+	SingleKeyShortcuts bool `json:"singleKeyShortcuts"`
+
+	// SpellCheck Whether misspelled words are marked, in notes and in every other field. On by default.
+	SpellCheck bool             `json:"spellCheck"`
+	Theme      PreferencesTheme `json:"theme"`
 
 	// ThemeAnswers The notebook themes suggested to you that you have answered (used it, or said no thanks), by id, oldest first: the app asks about each one once. It keeps the last 100.
 	ThemeAnswers []openapi_types.UUID `json:"themeAnswers"`
@@ -5400,8 +5403,11 @@ type PreferencesPatch struct {
 	Shortcuts *map[string][]string `json:"shortcuts,omitempty"`
 
 	// SingleKeyShortcuts Whether shortcuts of one key without a modifier work.
-	SingleKeyShortcuts *bool                  `json:"singleKeyShortcuts,omitempty"`
-	Theme              *PreferencesPatchTheme `json:"theme,omitempty"`
+	SingleKeyShortcuts *bool `json:"singleKeyShortcuts,omitempty"`
+
+	// SpellCheck Whether misspelled words are marked, in notes and in every other field. On by default.
+	SpellCheck *bool                  `json:"spellCheck,omitempty"`
+	Theme      *PreferencesPatchTheme `json:"theme,omitempty"`
 
 	// ThemeAnswers The notebook themes suggested to you that you have answered (used it, or said no thanks), by id, oldest first: the app asks about each one once. It keeps the last 100.
 	ThemeAnswers *[]openapi_types.UUID `json:"themeAnswers,omitempty"`
