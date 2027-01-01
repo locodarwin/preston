@@ -124,14 +124,25 @@ test("D opens today's note, which the first letter makes", async ({ browser }) =
 	await page.keyboard.type('Late, about yesterday.');
 	await turn(page, 'Next').click();
 	await expect(text(page)).toHaveText('Frost on the car.');
-	await expect(await list(page)).toHaveText([name, before.name]);
+	// On the first of January the day before has its year, and is short to fit its row.
+	const { day: was } = before;
+	const row = await page.evaluate(
+		(d) =>
+			new Date(`${d}T12:00`).toLocaleDateString(undefined, {
+				...{ weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }
+			} as Intl.DateTimeFormatOptions),
+		was
+	);
+	const isSameYear = was.slice(0, 4) === day.slice(0, 4);
+	const beforeInList = isSameYear ? before.name : row;
+	await expect(await list(page)).toHaveText([name, beforeInList]);
 	await axe(page);
 
 	// Its title is the day until there is another, and again once that is taken out.
 	await days(page).first().click();
 	await title(page).fill('First frost');
 	await title(page).blur();
-	await expect(await list(page)).toHaveText([/^\s*First frost/, before.name]);
+	await expect(await list(page)).toHaveText([/^\s*First frost/, beforeInList]);
 	await days(page).first().click();
 	await title(page).fill('');
 	await title(page).blur();
