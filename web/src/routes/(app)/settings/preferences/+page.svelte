@@ -18,6 +18,18 @@
 </section>
 
 <section class="half">
+	<h2>Spelling</h2>
+	<Checkbox
+		label="Check spelling"
+		bind:checked={() => preferences.current.spellCheck, (on) => preferences.set({ spellCheck: on })}
+	/>
+	<p class="hint">
+		Underlines misspelled words as you write. Turned off, nothing is underlined in notes, titles,
+		comments or any other field. The words you added are kept.
+	</p>
+</section>
+
+<section class="half">
 	<h2>Links</h2>
 	<Checkbox
 		label="Give a pasted link the title of its page"

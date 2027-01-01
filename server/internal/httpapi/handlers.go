@@ -361,8 +361,8 @@ func preferencesJSON(p accounts.Preferences) api.Preferences {
 		Clock: api.PreferencesClock(p.Clock), SingleKeyShortcuts: p.SingleKeyShortcuts,
 		Shortcuts: shortcuts, CustomTheme: customThemeJSON(p.CustomTheme),
 		ThemeAnswers: themeAnswersJSON(p.ThemeAnswers),
-		NoteToolbar:  p.NoteToolbar,
-		HideRead:     p.HideRead, LinkTitles: p.LinkTitles, VoiceText: p.VoiceText, DailyTemplates: p.DailyTemplates,
+		NoteToolbar:  p.NoteToolbar, SpellCheck: p.SpellCheck,
+		HideRead: p.HideRead, LinkTitles: p.LinkTitles, VoiceText: p.VoiceText, DailyTemplates: p.DailyTemplates,
 	}
 }
 

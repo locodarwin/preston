@@ -349,6 +349,11 @@ export const HELP: Topic[] = [
 				id: 'language',
 				title: 'The language of a subnotebook',
 				keywords: ['english', 'british', 'american', 'code']
+			},
+			{
+				id: 'off',
+				title: 'Turning it off',
+				keywords: ['turn off', 'disable', 'switch', 'preferences', 'underline']
 			}
 		],
 		related: ['writing', 'subnotebooks']

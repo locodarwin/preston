@@ -27,6 +27,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
 	customTheme: null,
 	themeAnswers: [],
 	noteToolbar: true,
+	spellCheck: true,
 	hideRead: false,
 	linkTitles: false,
 	voiceText: false,
@@ -63,6 +64,7 @@ function valid(key: Key, v: unknown): boolean {
 			);
 		case 'singleKeyShortcuts':
 		case 'noteToolbar':
+		case 'spellCheck':
 		case 'hideRead':
 		case 'linkTitles':
 		case 'voiceText':

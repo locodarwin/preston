@@ -5898,7 +5898,7 @@ components:
       type: object
       required:
         [theme, scheme, accentHue, density, fontSize, weekStart, dateFormat, clock,
-         singleKeyShortcuts, shortcuts, customTheme, themeAnswers, noteToolbar, hideRead,
+         singleKeyShortcuts, shortcuts, customTheme, themeAnswers, noteToolbar, spellCheck, hideRead,
          linkTitles, voiceText, dailyTemplates]
       properties: &preferenceFields
         theme: { type: string, enum: [standard, calm, playful, contrast] }
@@ -5926,6 +5926,9 @@ components:
         noteToolbar:
           type: boolean
           description: Whether notes show the formatting toolbar in the note's bar (and above the keyboard on a phone).
+        spellCheck:
+          type: boolean
+          description: Whether misspelled words are marked, in notes and in every other field. On by default.
         hideRead:
           type: boolean
           description: Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again.
